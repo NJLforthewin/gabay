@@ -1,0 +1,52 @@
+import React from 'react';
+import { Paper, Stack, Typography } from '@mui/material';
+import LocationOnIcon from '@mui/icons-material/LocationOn'; // Icon for location
+import LoadingValue from '../../utils/LoadingValue'; // Assuming this component is compatible
+import { useTheme } from '@mui/material/styles';
+
+const MobileLocation: React.FC<{ locationLabel?: string | null; lastSeen?: string | null; loading?: boolean }> = ({ locationLabel, lastSeen, loading = false }) => {
+     const street = locationLabel && locationLabel.trim() ? locationLabel : '';
+     const place = lastSeen && lastSeen.trim() ? lastSeen : '';
+
+     const theme = useTheme();
+
+  return (
+    <Paper 
+      elevation={2} 
+      sx={{ 
+        p: 2, 
+        borderRadius: 3, 
+        height: 180, 
+        minHeight: 180, 
+        display: 'flex', 
+        flexDirection: 'column', 
+        justifyContent: 'space-between' 
+      }}
+    >
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
+        <Typography variant="body2" fontWeight="600" color="text.secondary">
+          LOCATION
+        </Typography>
+        <LocationOnIcon sx={{ color: theme.palette.primary.main, fontSize: '1.60rem' }} />
+      </Stack>
+      <Stack spacing={0.5}>
+        <Typography variant="caption" color="text.secondary">
+          Street
+        </Typography>
+        <Typography variant="h6" fontWeight="600" noWrap title={street} component="span" sx={{ height: '1.6em', display: 'inline-block' }}>
+          <LoadingValue loading={loading} value={street} height="1.6em" />
+        </Typography>
+      </Stack>
+      <Stack spacing={0.5} sx={{ mt: 1 }}>
+        <Typography variant="caption" color="text.secondary">
+          Place
+        </Typography>
+        <Typography variant="body2" noWrap title={place} component="span" sx={{ height: '1.53em', display: 'inline-block' }}>
+          <LoadingValue loading={loading} value={place} height="1.53em" />
+        </Typography>
+      </Stack>
+    </Paper>
+  );
+};
+
+export default MobileLocation;

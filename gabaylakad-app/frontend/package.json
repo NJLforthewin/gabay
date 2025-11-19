@@ -1,0 +1,76 @@
+{
+  "name": "gabaylakad-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "react-scripts start",
+    "dev": "npm start",
+    "build": "react-scripts build",
+    "test": "react-scripts test",
+    "eject": "react-scripts eject"
+  },
+  "dependencies": {
+    "@date-io/date-fns": "^3.2.1",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@fortawesome/fontawesome-free": "^7.0.1",
+    "@fortawesome/free-solid-svg-icons": "^7.0.1",
+    "@fortawesome/react-fontawesome": "^3.0.2",
+    "@mui/icons-material": "^7.3.4",
+    "@mui/material": "^7.3.4",
+    "@mui/system": "^7.3.3",
+    "@mui/utils": "^7.3.5",
+    "@mui/x-date-pickers": "^8.17.0",
+    "@types/recharts": "^1.8.29",
+    "axios": "^0.21.1",
+    "date-fns": "^4.1.0",
+    "jspdf": "^3.0.3",
+    "jspdf-autotable": "^5.0.2",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^0.546.0",
+    "mapbox-gl": "^3.16.0",
+    "notistack": "^3.0.2",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "react-leaflet": "^5.0.0",
+    "react-map-gl": "^8.1.0",
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.9.1",
+    "react-scripts": "^5.0.1",
+    "react-scrollbars-custom": "^4.1.1",
+    "react-shepherd": "^6.1.9",
+    "react-transition-group": "^4.4.5",
+    "recharts": "^3.3.0",
+    "shepherd.js": "^14.5.1",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.21",
+    "@types/mapbox-gl": "^3.4.1",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.0.0",
+    "@types/react-map-gl": "^6.1.7",
+    "@types/react-router-dom": "^5.3.3",
+    "@types/react-transition-group": "^4.4.12",
+    "typescript": "^4.9.5"
+  },
+  "eslintConfig": {
+    "extends": [
+      "react-app",
+      "react-app/jest"
+    ]
+  },
+  "proxy": "http://localhost:5000",
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  }
+}

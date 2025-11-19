@@ -1,0 +1,1 @@
+ALTER TABLE location_log ADD COLUMN barangay VARCHAR(255) DEFAULT NULL AFTER street_name;

@@ -1,0 +1,262 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+
+* {
+    font-family: 'Poppins', sans-serif;
+}
+
+html {
+    overflow: auto;
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    color: var(--mui-body-text, #333);
+    overflow: auto;
+    height: 100%;
+}
+
+#root {
+    height: 100%;
+    overflow: auto;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    margin: 0;
+}
+a {
+    text-decoration: none;
+    color: var(--mui-link, #1d4ed8);
+}
+a:hover {
+    text-decoration: underline;
+}
+
+/* Toast notifications container - invisible wrapper for stacking */
+.notistack-MuiContent-default {
+    padding: 0 !important;
+}
+
+/* Individual toast styling */
+.notistack-MuiContent {
+    position: fixed !important;
+    z-index: 9999 !important;
+    right: 20px !important;
+    top: auto !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+    border-radius: 8px !important;
+    animation: slideInFromTop 0.3s ease-out !important;
+}
+
+/* Stack container positioning - responsive */
+@media (min-width: 960px) {
+    .notistack-MuiContent {
+        top: 80px !important;
+    }
+}
+
+@media (max-width: 959px) and (min-width: 600px) {
+    .notistack-MuiContent {
+        top: 70px !important;
+        right: 16px !important;
+    }
+}
+
+@media (max-width: 599px) {
+    .notistack-MuiContent {
+        top: 65px !important;
+        right: 12px !important;
+        width: calc(100vw - 24px) !important;
+        max-width: 100% !important;
+    }
+}
+
+/* Slide in animation for toasts */
+@keyframes slideInFromTop {
+    from {
+        transform: translateY(-100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+/* Slide out animation for toasts */
+@keyframes slideOutToTop {
+    from {
+        transform: translateY(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateY(-100%);
+        opacity: 0;
+    }
+}
+
+/* Max height container for scroll support */
+.notistack-MuiContent-error {
+    max-height: 600px !important;
+    overflow-y: auto !important;
+}
+
+/* Desktop: Disable scroll on main container */
+@media (min-width: 960px) {
+    html {
+        overflow: hidden;
+    }
+    
+    body {
+        overflow: hidden;
+    }
+    
+    #root {
+        overflow: hidden;
+    }
+}
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+/* Form Containers */
+.register-container,
+.login-container {
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    border-radius: 16px;
+    overflow: hidden;
+    position: relative;
+}
+
+/* Buttons */
+.btn-primary {
+    background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
+}
+.btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #1d4ed8 0%, #4338ca 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4);
+}
+.btn-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Form Elements */
+.form-input {
+    transition: all 0.3s ease;
+    border-color: #e2e8f0;
+}
+.form-input:focus {
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+    border-color: #4f46e5;
+}
+.form-input::placeholder {
+    color: #94a3b8;
+}
+
+/* Notifications */
+.error-notification {
+    background: #fee2e2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    animation: slideIn 0.3s ease;
+}
+.success-notification {
+    background: #dcfce7;
+    border: 1px solid #a7f3d0;
+    color: #166534;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    animation: slideIn 0.3s ease;
+}
+
+/* Animations */
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@keyframes float {
+    0% { transform: translateY(0px); }
+    50% { transform: translateY(-10px); }
+    100% { transform: translateY(0px); }
+}
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Utility Classes */
+.password-toggle {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    cursor: pointer;
+    color: #64748b;
+}
+.password-toggle:hover {
+    color: #475569;
+}
+.terms-group a,
+.forgot-password a,
+.register-link a {
+    transition: all 0.2s ease;
+}
+.terms-group a:hover,
+.forgot-password a:hover,
+.register-link a:hover {
+    color: #4f46e5;
+    text-decoration: underline;
+}
+.floating {
+    animation: float 6s ease-in-out infinite;
+}
+.loading-spinner {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 3px solid #ffffff;
+    border-radius: 50%;
+    border-top-color: transparent;
+    animation: spin 1s linear infinite;
+}
+.required:after {
+    content: " *";
+    color: #ef4444;
+}
+
+/* Dashboard Variables */
+:root {
+  --accent: #3498db;
+  --primary: #3498db;
+  --secondary: #2980b9;
+  --background: #f5f6fa;
+  --sidebar-bg: #fff;
+  --sidebar-border: #efefef;
+  --text-main: #232946;
+  --text-muted: #7f8c8d;
+  --success: #2ecc71;
+  --warning: #f1c40f;
+  --danger: #e74c3c;
+}

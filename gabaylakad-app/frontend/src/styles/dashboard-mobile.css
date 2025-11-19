@@ -1,0 +1,315 @@
+/* Avatar styling for mobile patient card */
+.dashboard-mobile-patient-card {
+    align-items: center;
+    text-align: center;
+}
+
+.dashboard-mobile-avatar {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--mui-accent, var(--accent));
+    color: var(--mui-avatar-text, #fff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    font-weight: 700;
+    margin: 0 auto 10px auto;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.10);
+}
+
+.dashboard-mobile-condition {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 999px;
+    padding: 0.5rem 1.2rem;
+    font-size: 1.1rem;
+    color: var(--mui-condition-text, #fff);
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(44,62,80,0.10);
+    letter-spacing: 0.2px;
+    min-width: 120px;
+    margin-bottom: 8px;
+    /* Gradient background will be set inline for online/offline */
+}
+
+.dashboard-mobile-device-status {
+    color: var(--mui-text, var(--text));
+    font-size: 0.95rem;
+    font-weight: 500;
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: linear-gradient(90deg, #1f2937 0%, #9ca3af 100%);
+    border: 1.5px solid rgba(255,255,255,0.35);
+    border-radius: 999px;
+    padding: 0.5rem 1.5rem;
+    font-size: 1rem;
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(44,62,80,0.10);
+    letter-spacing: 0.2px;
+    min-width: 220px;
+}
+/* Consistent card style for mobile patient card */
+.dashboard-mobile-patient-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: relative;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+    margin-bottom: 20px;
+}
+
+.dashboard-mobile-patient-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent);
+}
+/* ========================================
+ * Tokens (Style I - Dark Mode)
+ * ========================================
+*/
+:root {
+  --page-bg: #111827; /* Very dark blue */
+  --bg: #1f2937; /* Dark gray */
+  --border: #374151; /* Medium gray */
+  --text: #f9fafb; /* Off-white */
+  --muted: #9ca3af; /* Light gray */
+  --accent: #3b82f6; /* Bright blue */
+  --radius: 10px;
+  --shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.card-container {
+    display: grid;
+    gap: 20px;
+    max-width: 1400px; /* Wider container for 5 cards */
+    margin: 0 auto;
+    
+    /* --- DESKTOP VIEW --- */
+    /* 1 row (5 columns) */
+    grid-template-columns: repeat(5, 1fr);
+}
+
+/* ========================================
+ * Card Shell (Style I)
+ * ========================================
+*/
+.dashboard-mobile-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px; /* Gap between rows */
+    position: relative; /* For the icon */
+    transition: transform 0.2s ease, border-color 0.2s ease;
+    min-height: 120px; /* Add this line */
+}
+
+.dashboard-mobile-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent);
+}
+
+/* ========================================
+ * Title Row
+ * ========================================
+*/
+.card-title-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.card-title {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.mobile-card-pos .card-icon {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    color: var(--muted);
+}
+
+/* ========================================
+ * Field Rows (Content Area)
+ * ========================================
+*/
+.field-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Add a divider line between rows */
+.field-row + .field-row {
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+}
+
+.field-label {
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.field-value {
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-align: right;
+    min-width: 140px; /* reserve space so spinner doesn't expand rows */
+    display: inline-flex;
+    justify-content: flex-end;
+    align-items: center;
+}
+
+.field-value.street.primary {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--accent); /* Use accent color */
+}
+
+/* --- MOBILE RESPONSIVE --- */
+
+/* * TABLET / MOBILE (like your image)
+ * 2 columns, 3 rows
+*/
+@media (max-width: 900px) {
+    .card-container {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto auto auto;
+    }
+    
+    /* This targets the 5th card (Reflector) and makes it 
+     * span the full 2-column width, creating the 3rd row.
+    */
+    .dashboard-mobile-card:nth-child(5) {
+        grid-column: 1 / -1; 
+    }
+}
+
+/* Small phones (<= 600px) - tighten spacing to avoid horizontal overflow */
+@media (max-width: 600px) {
+    .card-container {
+        gap: 12px;
+        max-width: 420px; /* fit common small phones like iPhone 12 */
+        padding: 0 10px;
+        grid-template-columns: 1fr; /* stack cards vertically on narrow screens */
+    }
+
+    .dashboard-mobile-card {
+        padding: 10px; /* reduce internal padding */
+        min-height: 140px; /* reserve expanded size but allow growth if content needs more */
+        height: auto; /* allow cards to grow above min-height; prevents forced clipping */
+        overflow: hidden; /* keep visual layout stable; internal overflow will scroll if needed */
+        box-sizing: border-box; /* ensure padding included in width */
+        word-break: break-word; /* allow long words to wrap */
+    }
+
+    .field-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        min-height: 48px; /* ensure each row reserves vertical space (matches component inline minHeight:48) */
+    }
+
+    /* Label should only take the space it needs; value takes the remaining space and ellipsizes */
+    .field-label {
+        flex: 0 0 auto; /* only as wide as its content */
+        margin-right: 8px;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .field-value {
+        flex: 1 1 0; /* take remaining space */
+        min-width: 0;
+        text-align: right;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis; /* shorten overflowing text */
+    }
+    /* Reserve minimum width to accommodate the compact spinner without layout shift */
+    .field-value { min-width: 48px; }
+
+    .field-label {
+        font-size: 0.82rem;
+    }
+
+    .card-title {
+        font-size: 0.82rem;
+    }
+
+    /* Ensure icon doesn't push layout beyond card width */
+    .mobile-card-pos .card-icon {
+        right: 10px;
+        top: 10px;
+        position: absolute;
+    }
+
+    .card-title-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap; /* allow the title to wrap if needed */
+    }
+}
+/* Robust override for mobile log containers and log item cards (MUI ListItem) */
+[data-log-container],
+.MuiBox-root[style*="overflow-y: auto"],
+.MuiBox-root[style*="overflow-y:auto"] {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+[data-log-container] .MuiListItem-root,
+.MuiBox-root[style*="overflow-y: auto"] .MuiListItem-root,
+.MuiBox-root[style*="overflow-y:auto"] .MuiListItem-root {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* Custom scrollbar styling for mobile log containers */
+[data-log-container],
+.MuiBox-root[style*="overflow-y: auto"],
+.MuiBox-root[style*="overflow-y:auto"] {
+    scrollbar-width: thin;
+    scrollbar-color: #888 #222;
+}
+[data-log-container]::-webkit-scrollbar,
+.MuiBox-root[style*="overflow-y: auto"]::-webkit-scrollbar,
+.MuiBox-root[style*="overflow-y:auto"]::-webkit-scrollbar {
+    width: 8px;
+    background: #222;
+}
+[data-log-container]::-webkit-scrollbar-thumb,
+.MuiBox-root[style*="overflow-y: auto"]::-webkit-scrollbar-thumb,
+.MuiBox-root[style*="overflow-y:auto"]::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 8px;
+}

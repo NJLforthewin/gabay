@@ -1,0 +1,129 @@
+import React, { useState, useContext } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { UserContext } from './Profile';
+import LoginForm, { LoginFormProps } from '../components/AuthComp/LoginCompDesktopMobile/LoginForm';
+
+const Login: React.FC = () => {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const { setUser } = useContext(UserContext);
+
+  const handleClickShowPassword = () => setShowPassword((show) => !show);
+  const handleMouseDownPassword = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+  };
+  const handleGoToRegister = () => navigate('/register');
+  const handleGoToForgotPassword = () => navigate('/forgot-password');
+  const handleGoogleSignIn = () => {
+    setErrorMsg('Google sign-in is not implemented yet.');
+    setSuccessMsg('');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
+
+    if (!email || !password) {
+      setErrorMsg('Please enter both email and password.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch(`${process.env.REACT_APP_API_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const contentType = res.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        throw new Error('Server sent an unexpected response. (Not JSON)');
+      }
+
+      const data = await res.json();
+
+      if (res.ok && data.token && data.refreshToken) {
+        // Store tokens securely
+        if (rememberMe) {
+          localStorage.setItem('accessToken', data.token);
+          localStorage.setItem('refreshToken', data.refreshToken);
+          if (data.deviceSerial) localStorage.setItem('deviceSerial', data.deviceSerial);
+          if (data.deviceId) localStorage.setItem('deviceId', data.deviceId);
+          if (data.userId) localStorage.setItem('userId', data.userId);
+        } else {
+          sessionStorage.setItem('accessToken', data.token);
+          sessionStorage.setItem('refreshToken', data.refreshToken);
+          if (data.deviceSerial) sessionStorage.setItem('deviceSerial', data.deviceSerial);
+          if (data.deviceId) sessionStorage.setItem('deviceId', data.deviceId);
+          if (data.userId) sessionStorage.setItem('userId', data.userId);
+        }
+
+        // Show success message
+        setSuccessMsg('Login successful! Redirecting...');
+        setErrorMsg('');
+
+        // Fetch user profile (optional)
+        try {
+          const { fetchWithAuth } = await import('../utils/fetchWithAuth');
+          const profileRes = await fetchWithAuth(`${process.env.REACT_APP_API_URL}/api/profile`);
+          if (profileRes.ok) {
+            const profileData = await profileRes.json();
+            setUser(profileData);
+          }
+        } catch (profileErr) {
+          console.error('[PROFILE FETCH] Exception:', profileErr);
+        }
+
+        // Redirect after short delay
+        setTimeout(() => {
+          navigate('/dashboard');
+        }, 1200);
+      } else {
+        let message = data.message || 'Login failed! Please check your credentials.';
+        if (res.status === 401) {
+          message = 'Invalid email or password.';
+        } else if (res.status === 404) {
+          message = 'User not found.';
+        }
+        setErrorMsg(message);
+        setSuccessMsg('');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Network error occurred. Please try again later.');
+      setSuccessMsg('');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formProps: LoginFormProps = {
+    email,
+    password,
+    showPassword,
+    rememberMe,
+    errorMsg,
+    successMsg,
+    loading,
+    handleSubmit,
+    handleGoogleSignIn,
+    handleGoToRegister,
+    handleGoToForgotPassword,
+    handleClickShowPassword,
+    handleMouseDownPassword,
+    setEmail,
+    setPassword,
+    setRememberMe,
+  };
+
+  return <LoginForm {...formProps} />;
+};
+
+export default Login;

@@ -1,0 +1,144 @@
+:root {
+  /* These variables should be injected from the MUI theme for dark mode compliance */
+  --page-bg: var(--mui-bg, #111827);
+  --bg: var(--mui-card-bg, #1f2937);
+  --border: var(--mui-border, #374151);
+  --text: var(--mui-text, #9ca3af);
+  --muted: var(--mui-muted, #9ca3af);
+  --accent: var(--mui-accent, #3b82f6);
+  --radius: var(--mui-radius, 10px);
+  --shadow: var(--mui-shadow, 0 4px 12px rgba(0, 0, 0, 0.15));
+}
+
+.card-container {
+  display: grid;
+  gap: 20px;
+  max-width: 1400px;
+  margin: 0 auto;
+  grid-template-columns: repeat(5, 264px);
+}
+
+
+.dashboard-desktop-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+  color: var(--text);
+}
+
+
+.dashboard-desktop-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+}
+
+.dashboard-desktop-card .card-title-row {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+}
+
+.dashboard-desktop-card .card-title {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.dashboard-desktop-card.desktop-card-pos .card-icon {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  color: var(--muted);
+}
+
+
+
+.dashboard-desktop-card .field-row {
+  /* No width restriction, allow to expand with content */
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 50px;
+}
+
+.dashboard-desktop-card .field-row + .field-row {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.dashboard-desktop-card .field-label {
+  color: var(--text);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+  flex: 0 0 auto;
+}
+
+.dashboard-desktop-card .field-value {
+  color: var(--text);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+  text-align: right;
+  /* allow the value to shrink inside a flex container so long text doesn't grow the card */
+  min-width: 0;
+}
+
+/* ensure card (flex column) and rows allow children to shrink properly in grid layout */
+.dashboard-desktop-card,
+.dashboard-desktop-card .field-row {
+  min-width: 0;
+}
+
+
+.dashboard-desktop-card .field-value.street.primary {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.loading-value-inner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  width: 100%;
+  min-height: 1.2em;
+}
+
+  /* Removed duplicate definition */
+@media (min-width: 900px) {
+  .dashboard-desktop-card.desktop-card-pos {
+    height: 205px;
+  }
+
+  .dashboard-desktop-card.desktop-card-pos > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+  }
+}
+
+@media (max-width: 900px) {
+  .card-container {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto auto;
+  }
+  .dashboard-desktop-card:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+}
