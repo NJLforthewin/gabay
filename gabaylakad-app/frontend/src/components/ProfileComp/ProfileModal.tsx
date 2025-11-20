@@ -12,15 +12,14 @@ import {
   Alert,
   CircularProgress,
   Box,
-  Badge, // Import Badge
+  Badge,
+  Typography,
 } from '@mui/material';
 
-// Import MUI Icons
 import EditIcon from '@mui/icons-material/Edit';
 import SaveIcon from '@mui/icons-material/Save';
 import CloseIcon from '@mui/icons-material/Close';
 
-// Define the props interface
 interface ProfileModalProps {
   open: boolean;
   onClose: () => void;
@@ -58,176 +57,129 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
   zIndex,
 }) => {
   const handleFormChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setForm({
-      ...form,
-      [event.target.name]: event.target.value,
-    });
+    setForm({ ...form, [event.target.name]: event.target.value });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Pass the onClose function to onUpdate
     onUpdate(e, onClose);
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" sx={{ zIndex: zIndex || 1300 }}>
-      <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        {isEditing ? 'Edit Profile' : 'Your Profile'}
-        <IconButton onClick={onClose} aria-label="Close">
+    <Dialog 
+      open={open} 
+      onClose={onClose} 
+      fullWidth 
+      maxWidth="xs" 
+      sx={{ zIndex: zIndex || 1300 }}
+      PaperProps={{ sx: { borderRadius: 3 } }}
+    >
+      <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pb: 1 }}>
+        <Typography variant="h6" fontWeight="700">
+            {isEditing ? 'Edit Profile' : 'Profile'}
+        </Typography>
+        <IconButton onClick={onClose} size="small">
           <CloseIcon />
         </IconButton>
       </DialogTitle>
       
-      <Box component="form" onSubmit={handleSubmit}>
-        <DialogContent>
-          <Stack spacing={2} alignItems="center" sx={{ pt: 1 }}>
+      <form onSubmit={handleSubmit}>
+        <DialogContent sx={{ pt: 0 }}>
+          <Stack spacing={3} alignItems="center" sx={{ mt: 2 }}>
             
-            {/* ----- FIX: Added logic for editMode ----- */}
-            {isEditing ? (
-              // In EDIT mode, show Badge and make Avatar clickable
-              <Badge
+            {/* Avatar Section */}
+            <Badge
                 overlap="circular"
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                 badgeContent={
-                  <Box
-                    sx={{
-                      bgcolor: 'background.paper',
-                      borderRadius: '50%',
-                      border: '1px solid',
-                      borderColor: 'divider',
-                      display: 'flex',
-                      p: 0.5,
-                    }}
-                  >
-                    <EditIcon color="primary" sx={{ fontSize: 18 }} />
-                  </Box>
+                  isEditing ? (
+                    <Box sx={{ bgcolor: 'primary.main', color: 'white', borderRadius: '50%', p: 0.5, border: '2px solid white', cursor: 'pointer' }}>
+                        <EditIcon sx={{ fontSize: 16 }} />
+                    </Box>
+                  ) : null
                 }
+                onClick={isEditing ? onAvatarClick : undefined}
               >
                 <Avatar
                   src={avatar}
-                  alt="Profile Avatar"
-                  onClick={onAvatarClick} // Make avatar clickable
-                  sx={{ 
-                    width: 100, 
-                    height: 100, 
-                    border: '2px solid', 
-                    borderColor: 'divider', 
-                    cursor: 'pointer' // Show pointer on hover
-                  }}
+                  alt="Profile"
+                  sx={{ width: 100, height: 100, border: '3px solid', borderColor: 'divider', cursor: isEditing ? 'pointer' : 'default' }}
                 />
-              </Badge>
-            ) : (
-              // In VIEW mode, just show the Avatar (not clickable)
-              <Avatar
-                src={avatar}
-                alt="Profile Avatar"
-                sx={{ 
-                  width: 100, 
-                  height: 100, 
-                  border: '2px solid', 
-                  borderColor: 'divider' 
-                }}
-              />
-            )}
-            {/* ----- END FIX ----- */}
+            </Badge>
 
-            {/* Error Message */}
             {errorMsg && <Alert severity="error" sx={{ width: '100%' }}>{errorMsg}</Alert>}
 
-            {/* Form Fields */}
-            {isEditing ? (
-              <>
+            <Stack spacing={2} width="100%">
+                <Stack direction="row" spacing={2}>
+                    <TextField
+                        label="First Name"
+                        name="first_name"
+                        value={isEditing ? form.first_name : profile?.first_name || ''}
+                        onChange={handleFormChange}
+                        fullWidth
+                        disabled={!isEditing || loading}
+                        variant={isEditing ? "outlined" : "filled"}
+                        InputProps={{ readOnly: !isEditing }}
+                    />
+                    <TextField
+                        label="Last Name"
+                        name="last_name"
+                        value={isEditing ? form.last_name : profile?.last_name || ''}
+                        onChange={handleFormChange}
+                        fullWidth
+                        disabled={!isEditing || loading}
+                        variant={isEditing ? "outlined" : "filled"}
+                        InputProps={{ readOnly: !isEditing }}
+                    />
+                </Stack>
                 <TextField
-                  label="First Name"
-                  name="first_name"
-                  value={form.first_name}
-                  onChange={handleFormChange}
-                  fullWidth
-                  disabled={loading}
+                    label="Email"
+                    name="email"
+                    value={isEditing ? form.email : profile?.email || ''}
+                    onChange={handleFormChange}
+                    fullWidth
+                    disabled={!isEditing || loading}
+                    variant={isEditing ? "outlined" : "filled"}
+                    InputProps={{ readOnly: !isEditing }}
                 />
                 <TextField
-                  label="Last Name"
-                  name="last_name"
-                  value={form.last_name}
-                  onChange={handleFormChange}
-                  fullWidth
-                  disabled={loading}
+                    label="Phone"
+                    name="phone"
+                    value={isEditing ? form.phone : profile?.phone_number || ''}
+                    onChange={handleFormChange}
+                    fullWidth
+                    disabled={!isEditing || loading}
+                    variant={isEditing ? "outlined" : "filled"}
+                    InputProps={{ readOnly: !isEditing }}
                 />
-                <TextField
-                  label="Email Address"
-                  name="email"
-                  type="email"
-                  value={form.email}
-                  onChange={handleFormChange}
-                  fullWidth
-                  disabled={loading}
-                />
-                <TextField
-                  label="Phone Number"
-                  name="phone"
-                  value={form.phone}
-                  onChange={handleFormChange}
-                  fullWidth
-                  disabled={loading}
-                />
-              </>
-            ) : (
-              // View Mode
-              <>
-                <TextField
-                  label="First Name"
-                  value={profile?.first_name || '-'}
-                  fullWidth
-                  disabled
-                />
-                <TextField
-                  label="Last Name"
-                  value={profile?.last_name || '-'}
-                  fullWidth
-                  disabled
-                />
-                <TextField
-                  label="Email Address"
-                  value={profile?.email || '-'}
-                  fullWidth
-                  disabled
-                />
-                <TextField
-                  label="Phone Number"
-                  value={profile?.phone_number || '-'}
-                  fullWidth
-                  disabled
-                />
-              </>
-            )}
+            </Stack>
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
+
+        <DialogActions sx={{ p: 2.5, pt: 0 }}>
           {isEditing ? (
             <>
-              <Button onClick={onEditToggle} color="inherit" disabled={loading}>
+              <Button onClick={onEditToggle} disabled={loading} sx={{ color: 'text.secondary' }}>
                 Cancel
               </Button>
               <Button
                 type="submit"
                 variant="contained"
                 disabled={loading}
-                startIcon={loading ? <CircularProgress size={20} color="inherit" /> : <SaveIcon />}
+                startIcon={loading ? <CircularProgress size={18} color="inherit" /> : <SaveIcon />}
               >
-                {loading ? 'Saving...' : 'Save'}
+                Save Changes
               </Button>
             </>
           ) : (
-            <Button onClick={onEditToggle} variant="contained" startIcon={<EditIcon />}>
-              Edit Profile
+            <Button onClick={onEditToggle} variant="outlined" startIcon={<EditIcon />} fullWidth>
+              Manage profile
             </Button>
           )}
         </DialogActions>
-      </Box>
+      </form>
     </Dialog>
   );
 };
 
 export default ProfileModal;
-

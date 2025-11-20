@@ -56,7 +56,12 @@ const DeviceInformationPanel: React.FC<{ profile: Profile }> = ({ profile }) => 
             {/* Use a disabled TextField to show read-only info */}
             <TextField
               label="Device Serial Number"
-              value={profile.serial_number ?? profile.device_id ?? 'Not available'}
+              value={profile.serial_number 
+                ?? sessionStorage.getItem('serialNumber')
+                ?? localStorage.getItem('serialNumber')
+                ?? sessionStorage.getItem('deviceSerial')
+                ?? localStorage.getItem('deviceSerial')
+                ?? 'Not available'}
               disabled
               fullWidth
             />

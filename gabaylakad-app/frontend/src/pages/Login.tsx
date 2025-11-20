@@ -51,6 +51,26 @@ const Login: React.FC = () => {
       const data = await res.json();
 
       if (res.ok && data.token && data.refreshToken) {
+        // Store tokens securely - ALWAYS FETCH COMPLETE PROFILE FIRST
+        try {
+          const { fetchWithAuth } = await import('../utils/fetchWithAuth');
+          const profileRes = await fetchWithAuth(`${process.env.REACT_APP_API_URL}/api/profile`);
+          if (profileRes.ok) {
+            const profileData = await profileRes.json();
+            // Store serial_number for immediate use
+            if (profileData.serial_number) {
+              if (rememberMe) {
+                localStorage.setItem('serialNumber', profileData.serial_number);
+              } else {
+                sessionStorage.setItem('serialNumber', profileData.serial_number);
+              }
+            }
+            setUser(profileData);
+          }
+        } catch (profileErr) {
+          console.error('[LOGIN] Profile fetch before navigation failed:', profileErr);
+        }
+
         // Store tokens securely
         if (rememberMe) {
           localStorage.setItem('accessToken', data.token);

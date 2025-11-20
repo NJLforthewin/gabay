@@ -48,8 +48,16 @@ const DashboardBatteryCard: React.FC = () => {
     };
   }, []);
 
-  // Accept both object and array response, map correct backend fields
-  const batt = Array.isArray(data?.data) ? data.data[0] : Array.isArray(data) ? data[0] : data;
+  // Handle both object and array response, map correct backend fields
+  // New format: { success: true, data: [{ device_id, serial_number, battery_level, timestamp }] }
+  let batt: any = null;
+  
+  if (Array.isArray(data?.data) && data.data.length > 0) {
+    batt = data.data[0];  // Get first (and only) device
+  } else if (data && !Array.isArray(data)) {
+    batt = data;
+  }
+  
   const level =
     !loading &&
     batt &&

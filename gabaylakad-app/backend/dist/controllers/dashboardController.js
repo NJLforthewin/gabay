@@ -228,16 +228,16 @@ exports.getDeviceInfo = getDeviceInfo;
 const getDashboardData = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     var _g;
     try {
-        // Get all dashboard_latest rows (for cards, etc)
-        const [rows] = yield db_2.default.query('SELECT * FROM dashboard_latest ORDER BY device_id ASC');
         // Get current user info and their assigned device's serial_number
         let user = null;
+        let deviceId = null;
         if ((_g = req.user) === null || _g === void 0 ? void 0 : _g.userId) {
             // Get user row
             const [userRows] = yield db_2.default.query('SELECT * FROM user WHERE user_id = ?', [req.user.userId]);
             const userRowArr = userRows;
             if (userRowArr.length > 0) {
                 user = Object.assign({}, userRowArr[0]);
+                deviceId = user.device_id;
                 // Get device serial_number if user has device_id
                 if (user.device_id) {
                     const [deviceRows] = yield db_2.default.query('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
@@ -254,6 +254,12 @@ const getDashboardData = (req, res) => __awaiter(void 0, void 0, void 0, functio
                 }
             }
         }
+        // Get dashboard data ONLY for the current user's device (not all devices)
+        let rows = [];
+        if (deviceId) {
+            const [dashboardRows] = yield db_2.default.query('SELECT * FROM dashboard_latest WHERE device_id = ? LIMIT 1', [deviceId]);
+            rows = Array.isArray(dashboardRows) ? dashboardRows : [];
+        }
         res.status(200).json({
             user,
             data: rows
@@ -266,17 +272,34 @@ const getDashboardData = (req, res) => __awaiter(void 0, void 0, void 0, functio
 });
 exports.getDashboardData = getDashboardData;
 const getBatteryLevels = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _h;
     try {
+        // Get current user's device_id
+        const userId = (_h = req.user) === null || _h === void 0 ? void 0 : _h.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows;
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        // Get latest battery status for THIS user's device only (not all devices)
         const [rows] = yield db_2.default.query(`
       SELECT b.device_id, d.serial_number, b.battery_level, b.timestamp
       FROM battery_status b
       JOIN device d ON b.device_id = d.device_id
-      WHERE b.timestamp = (
-        SELECT MAX(timestamp) FROM battery_status WHERE device_id = b.device_id
+      WHERE b.device_id = ? AND b.timestamp = (
+        SELECT MAX(timestamp) FROM battery_status WHERE device_id = ?
       )
-      ORDER BY b.device_id ASC
-    `);
-        res.status(200).json({ data: rows });
+      LIMIT 1
+    `, [deviceId, deviceId]);
+        const mappedRows = rows.map((row) => {
+            var _a, _b;
+            return (Object.assign(Object.assign({}, row), { battery_level: (_a = row.battery_level) !== null && _a !== void 0 ? _a : null, timestamp: (_b = row.timestamp) !== null && _b !== void 0 ? _b : null }));
+        });
+        res.status(200).json({ success: true, data: mappedRows });
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Failed to fetch battery levels', error: error instanceof Error ? error.message : error });

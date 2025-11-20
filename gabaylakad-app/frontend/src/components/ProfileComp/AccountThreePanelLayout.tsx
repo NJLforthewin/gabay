@@ -6,14 +6,24 @@ import {
   Typography,
   List,
   ListItemButton,
+  ListItemIcon,
   ListItemText,
   Skeleton,
   IconButton,
+  useTheme,
+  alpha,
+  Fade,
+  Divider,
 } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
-import { X } from 'lucide-react';
 
-// Import all the panels
+// Icons
+import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
+import CloseIcon from '@mui/icons-material/Close';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+
+// Panels
 import SecuritySettingsPanel from '../AuthComp/SecuritySettingsPanel';
 import NotificationSettingsPanel from './NotificationSettingsPanel';
 import LanguagePreferencePanel from './LanguagePreferencePanel';
@@ -22,103 +32,102 @@ import ProfilePanel from './ProfilePanel';
 import PatientInformationPanel from './PatientInformationPanel';
 import DeviceInformationPanel from '../LocationComp/DeviceInformationPanel';
 
-// Consistent Shimmer loader using MUI Skeleton
-function ShimmerLoader() {
+// --- Loader Component ---
+function ContentLoader() {
   return (
-    <Box sx={{ width: '100%', height: 320, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3 }}>
-      <Skeleton variant="circular" width={220} height={220} />
+    <Box sx={{ p: 4, height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 4 }}>
+        <Skeleton variant="circular" width={64} height={64} />
+        <Box sx={{ width: '50%' }}>
+          <Skeleton variant="text" width="60%" height={32} />
+          <Skeleton variant="text" width="40%" />
+        </Box>
+      </Box>
+      <Skeleton variant="rectangular" height={100} sx={{ borderRadius: 2, mb: 2 }} />
+      <Skeleton variant="rectangular" height={100} sx={{ borderRadius: 2 }} />
     </Box>
   );
 }
 
+// --- Helpers ---
+const getMenuIcon = (label: string) => {
+  switch(label) {
+    case 'Account': return <AccountCircleOutlinedIcon />;
+    case 'Preferences': return <TuneOutlinedIcon />;
+    case 'Settings': return <SettingsOutlinedIcon />;
+    default: return <SettingsOutlinedIcon />;
+  }
+};
+
 export default function AccountThreePanelLayout({ user, setUser, onClose }: { user: any, setUser: (u: any) => void, onClose?: () => void }) {
   const theme = useTheme();
-  // State declarations
+  
+  // Dynamic Colors based on Mode
+  const isDark = theme.palette.mode === 'dark';
+  
+  // Colors logic:
+  // Panel 1: Darkest (Light Mode: Grey 100 | Dark Mode: Background Default)
+  const PANEL_1_BG = isDark ? theme.palette.background.default : theme.palette.grey[100];
+  
+  // Panel 2: Medium (Light Mode: Grey 50 | Dark Mode: Paper + elevation overlay simulation)
+  const PANEL_2_BG = isDark ? alpha(theme.palette.background.paper, 0.6) : theme.palette.grey[50];
+  
+  // Panel 3: Lightest/Focus (Light Mode: White | Dark Mode: Paper)
+  const PANEL_3_BG = theme.palette.background.paper;
+
+  const ACCENT_COLOR = theme.palette.primary.main;
+
+  // --- Config ---
   const panel1Options = ['Account', 'Preferences', 'Settings'];
   const panel2Map: Record<string, string[]> = {
     Account: ['Profile', 'Patient Information', 'Device information'],
     Preferences: ['Dark mode', 'Language'],
     Settings: ['Security', 'Notifications'],
   };
+
+  // --- State ---
   const [selectedPanel1, setSelectedPanel1] = useState('Account');
   const [selectedPanel2, setSelectedPanel2] = useState(panel2Map['Account'][0]);
   const [profile, setProfile] = useState<any>(user || null);
   const [loading, setLoading] = useState(true);
+  
+  // Edit Mode States
   const [editMode, setEditMode] = useState(false);
   const [editFields, setEditFields] = useState<any>({});
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
   const [avatarEditMode, setAvatarEditMode] = useState(false);
 
-  // Update local profile when user prop changes
+  // --- Effects ---
   useEffect(() => {
     if (user) setProfile(user);
   }, [user]);
 
-  // Save handler
-  const handleSave = async () => {
-    setLoading(true);
-    // Add serial_number to payload to preserve device info
-    const payload = {
-      first_name: editFields.first_name || profile.first_name || '',
-      last_name: editFields.last_name || profile.last_name || '',
-      phone_number: editFields.phone || profile.phone_number || '',
-      email: editFields.email || profile.email || '',
-      relationship: profile.relationship || '',
-      blind_full_name: profile.blind_full_name || '',
-      blind_phone_number: profile.blind_phone_number || '',
-      blind_age: profile.blind_age || '',
-      impairment_level: profile.impairment_level || '',
-      device_id: profile.device_id || '',
-      serial_number: profile.serial_number || '',
-      avatar: avatarPreview !== null ? avatarPreview : editFields.avatar || profile.avatar || '',
-    };
-    await fetchWithAuth('/api/profile', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    setEditMode(false);
-    setAvatarEditMode(false);
-    setAvatarPreview(null);
-    setIsDirty(false);
-    // Refresh profile
-    const res = await fetchWithAuth('/api/profile');
-    if (res.ok) {
-      const data = await res.json();
-      setProfile(data);
-      setUser(data); // <-- update global user for dropdown avatar
-      setEditFields({
-        avatar: data.avatar || '',
-        first_name: data.first_name || '',
-        last_name: data.last_name || '',
-        email: data.email || '',
-        phone: data.phone || '',
-      });
-    }
-    setLoading(false);
-  };
-
-  // Fetch profile on mount
   useEffect(() => {
-    (async () => {
-      const res = await fetchWithAuth('/api/profile');
-      if (res.ok) {
-        const data = await res.json();
-        setProfile(data);
-        setEditFields({
-          avatar: data.avatar || '',
-          first_name: data.first_name || '',
-          last_name: data.last_name || '',
-          email: data.email || '',
-          phone: data.phone || '',
-        });
+    const loadProfile = async () => {
+      try {
+        const res = await fetchWithAuth('/api/profile');
+        if (res.ok) {
+          const data = await res.json();
+          setProfile(data);
+          setEditFields({
+            avatar: data.avatar || '',
+            first_name: data.first_name || '',
+            last_name: data.last_name || '',
+            email: data.email || '',
+            phone: data.phone || '',
+            serial_number: data.serial_number || '',
+          });
+        }
+      } catch (error) {
+        console.error("Failed to load profile", error);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
-    })();
+    };
+    loadProfile();
   }, []);
 
-  // Track changes for Save button
   useEffect(() => {
     if (!profile) return;
     const changed =
@@ -131,187 +140,300 @@ export default function AccountThreePanelLayout({ user, setUser, onClose }: { us
     setIsDirty(changed);
   }, [editFields, avatarPreview, profile]);
 
-  // Debug log (unchanged)
-  useEffect(() => {
-    if (profile) {
-      console.log('[FRONTEND] Profile loaded:', profile);
-      console.log('[FRONTEND] Avatar field:', profile.avatar);
+  // --- Handlers ---
+  const handleSave = async () => {
+    setLoading(true);
+    const payload = {
+      ...profile,
+      ...editFields,
+      avatar: avatarPreview !== null ? avatarPreview : editFields.avatar || profile.avatar || '',
+    };
+
+    try {
+      await fetchWithAuth('/api/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      setEditMode(false);
+      setAvatarEditMode(false);
+      setAvatarPreview(null);
+      setIsDirty(false);
+
+      const res = await fetchWithAuth('/api/profile');
+      if (res.ok) {
+        const data = await res.json();
+        setProfile(data);
+        setUser(data);
+        setEditFields({
+          avatar: data.avatar || '',
+          first_name: data.first_name || '',
+          last_name: data.last_name || '',
+          email: data.email || '',
+          phone: data.phone || '',
+          serial_number: data.serial_number || '',
+        });
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
     }
-  }, [profile]);
+  };
 
-  // Panel 3 content rendering
-  let panel3Content;
-  if (loading || !profile) {
-    panel3Content = <ShimmerLoader />;
-  } else if (selectedPanel1 === 'Account' && selectedPanel2 === 'Profile') {
-    panel3Content = (
-      <ProfilePanel
-        editFields={editFields}
-        editMode={editMode}
-        avatarEditMode={avatarEditMode}
-        avatarPreview={avatarPreview}
-        setEditMode={setEditMode}
-        setAvatarEditMode={setAvatarEditMode}
-        setAvatarPreview={setAvatarPreview}
-        handleSave={handleSave}
-        setEditFields={setEditFields}
-        isDirty={isDirty}
-        isLoading={loading} // Pass loading state to ProfilePanel
-      />
-    );
-  } else if (selectedPanel1 === 'Account' && selectedPanel2 === 'Patient Information') {
-    panel3Content = <PatientInformationPanel profile={profile} />;
-  } else if (selectedPanel1 === 'Account' && selectedPanel2 === 'Device information') {
-    panel3Content = <DeviceInformationPanel profile={profile} />;
-  } else if (selectedPanel1 === 'Preferences' && selectedPanel2 === 'Language') {
-    panel3Content = <LanguagePreferencePanel />;
-  } else if (selectedPanel1 === 'Preferences' && selectedPanel2 === 'Dark mode') {
-    panel3Content = <DarkModePanel />;
-  } else if (selectedPanel1 === 'Settings' && selectedPanel2 === 'Security') {
-    panel3Content = <SecuritySettingsPanel />;
-  } else if (selectedPanel1 === 'Settings' && selectedPanel2 === 'Notifications') {
-    panel3Content = <NotificationSettingsPanel />;
-  }
+  // --- Content Renderer ---
+  const renderContent = () => {
+    if (loading || !profile) return <ContentLoader />;
 
-  // Main three-column layout, refactored with MUI components
+    switch (`${selectedPanel1}-${selectedPanel2}`) {
+      case 'Account-Profile':
+        return (
+          <ProfilePanel
+            editFields={editFields}
+            editMode={editMode}
+            avatarEditMode={avatarEditMode}
+            avatarPreview={avatarPreview}
+            setEditMode={setEditMode}
+            setAvatarEditMode={setAvatarEditMode}
+            setAvatarPreview={setAvatarPreview}
+            handleSave={handleSave}
+            setEditFields={setEditFields}
+            isDirty={isDirty}
+            isLoading={loading}
+          />
+        );
+      case 'Account-Patient Information':
+        return <PatientInformationPanel profile={profile} />;
+      case 'Account-Device information':
+        return <DeviceInformationPanel profile={profile} />;
+      case 'Preferences-Language':
+        return <LanguagePreferencePanel />;
+      case 'Preferences-Dark mode':
+        return <DarkModePanel />;
+      case 'Settings-Security':
+        return <SecuritySettingsPanel />;
+      case 'Settings-Notifications':
+        return <NotificationSettingsPanel />;
+      default:
+        return null;
+    }
+  };
+
   return (
     <Paper
-      elevation={3}
+      elevation={24}
       sx={{
         display: 'flex',
         flexDirection: 'column',
+        // Dimensions
         width: 1000,
         height: 700,
-        minHeight: 700,
-        maxHeight: 700,
+        maxWidth: '95vw',
+        maxHeight: '90vh',
+        // Styling
         m: '0 auto',
-        borderRadius: 4, // Consistent border radius
+        borderRadius: 4, 
         overflow: 'hidden',
-        border: '1px solid',
-        borderColor: 'divider',
         position: 'relative',
+        bgcolor: PANEL_3_BG, // Use Theme Color
+        color: 'text.primary', // Ensure text follows theme
       }}
     >
-      {/* Exit Button - Top Right */}
+      {/* Close Button */}
       {onClose && (
         <IconButton
           onClick={onClose}
           sx={{
             position: 'absolute',
-            top: 12,
-            right: 12,
-            zIndex: 10,
+            top: 16,
+            right: 16,
+            zIndex: 20,
             color: 'text.secondary',
-            '&:hover': {
-              backgroundColor: 'action.hover',
+            // Glass effect that works in both modes
+            bgcolor: isDark ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.5)',
+            backdropFilter: 'blur(8px)',
+            '&:hover': { 
+                bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)', 
+                color: 'text.primary' 
             },
           }}
           size="small"
         >
-          <X size={24} />
+          <CloseIcon fontSize="small" />
         </IconButton>
       )}
 
-      {/* Main content flex container */}
-      <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        {/* Panel 1: navigation */}
+      {/* MAIN LAYOUT CONTAINER */}
+      <Box sx={{ display: 'flex', flex: 1, height: '100%', overflow: 'hidden' }}>
+        
+        {/* PANEL 1: CATEGORIES */}
         <Box
           sx={{
-            width: 180,
-            backgroundColor: theme.palette.background.paper,
-            borderRight: '1px solid',
+            width: 240,
+            minWidth: 240,
+            bgcolor: PANEL_1_BG, 
+            borderRight: 1,
             borderColor: 'divider',
-            py: 4,
-            px: 2,
+            display: 'flex',
+            flexDirection: 'column',
+            py: 3,
           }}
         >
-          <List component="nav">
-            {panel1Options.map(opt => (
-              <ListItemButton
-                key={opt}
-                selected={selectedPanel1 === opt}
-                onClick={() => {
-                  setSelectedPanel1(opt);
-                  setSelectedPanel2(panel2Map[opt][0]);
-                  setEditMode(false);
-                  setAvatarEditMode(false);
-                  setAvatarPreview(null);
-                }}
-                sx={{ borderRadius: 2, mb: 1, textAlign: 'center' }}
-              >
-                <ListItemText
-                  primary={opt}
-                  primaryTypographyProps={{
-                    variant: 'body1',
-                    fontWeight: 600,
+          <Typography variant="h6" fontWeight={700} sx={{ px: 3, mb: 2, color: 'text.primary', letterSpacing: '-0.5px' }}>
+            System Settings
+          </Typography>
+          
+          <List sx={{ px: 1.5 }}>
+            {panel1Options.map((opt) => {
+              const isSelected = selectedPanel1 === opt;
+              return (
+                <ListItemButton
+                  key={opt}
+                  selected={isSelected}
+                  onClick={() => {
+                    setSelectedPanel1(opt);
+                    setSelectedPanel2(panel2Map[opt][0]);
+                    setEditMode(false);
+                    setAvatarEditMode(false);
+                    setAvatarPreview(null);
                   }}
-                />
-              </ListItemButton>
-            ))}
+                  sx={{
+                    borderRadius: 2,
+                    mb: 0.5,
+                    py: 1.25,
+                    color: isSelected ? 'primary.main' : 'text.secondary',
+                    bgcolor: isSelected ? alpha(ACCENT_COLOR, 0.1) : 'transparent',
+                    '&:hover': { 
+                        bgcolor: isSelected ? alpha(ACCENT_COLOR, 0.15) : 'action.hover',
+                        color: 'text.primary'
+                    },
+                    '&.Mui-selected': { bgcolor: alpha(ACCENT_COLOR, 0.1) },
+                  }}
+                >
+                  <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>
+                    {getMenuIcon(opt)}
+                  </ListItemIcon>
+                  <ListItemText 
+                    primary={opt} 
+                    primaryTypographyProps={{ fontWeight: isSelected ? 600 : 500, fontSize: '0.9rem' }} 
+                  />
+                </ListItemButton>
+              );
+            })}
           </List>
         </Box>
 
-        {/* Panel 2: Sub-navigation */}
+        {/* PANEL 2: SUB-NAVIGATION */}
         <Box
           sx={{
-            width: 220,
-            backgroundColor: theme.palette.background.paper,
-            borderRight: '1px solid',
+            width: 260,
+            minWidth: 260,
+            bgcolor: PANEL_2_BG,
+            borderRight: 1,
             borderColor: 'divider',
-            py: 4,
-            px: 2,
+            display: 'flex',
+            flexDirection: 'column',
+            py: 3,
           }}
         >
-          <Typography variant="h6" fontWeight={600} sx={{ mb: 2.5, px: 2 }}>
+          <Typography variant="subtitle1" fontWeight={700} sx={{ px: 3, mb: 2, color: 'text.primary' }}>
             {selectedPanel1}
           </Typography>
-          <List component="nav">
-            {panel2Map[selectedPanel1].map(opt => (
-              <ListItemButton
-                key={opt}
-                selected={selectedPanel2 === opt}
-                onClick={() => {
-                  setSelectedPanel2(opt);
-                  setEditMode(false);
-                  setAvatarEditMode(false);
-                  setAvatarPreview(null);
-                }}
-                sx={{
-                  borderRadius: 2,
-                  mb: 1,
-                  backgroundColor: selectedPanel2 === opt ? theme.palette.action.selected : 'transparent',
-                  color: selectedPanel2 === opt ? theme.palette.text.primary : theme.palette.text.secondary,
-                  '&:hover': {
-                    backgroundColor: theme.palette.action.hover,
-                    color: theme.palette.text.primary,
-                  },
-                }}
-              >
-                <ListItemText
-                  primary={opt}
-                  primaryTypographyProps={{
-                    variant: 'body2',
-                    fontWeight: 500,
+          
+          <List sx={{ px: 1.5 }}>
+            {panel2Map[selectedPanel1].map((opt) => {
+              const isSelected = selectedPanel2 === opt;
+              return (
+                <ListItemButton
+                  key={opt}
+                  selected={isSelected}
+                  onClick={() => {
+                    setSelectedPanel2(opt);
+                    setEditMode(false);
+                    setAvatarEditMode(false);
+                    setAvatarPreview(null);
                   }}
-                />
-              </ListItemButton>
-            ))}
+                  sx={{
+                    borderRadius: 2,
+                    mb: 0.5,
+                    py: 1,
+                    pl: 2,
+                    color: isSelected ? 'text.primary' : 'text.secondary',
+                    // Dark mode compatible active state
+                    bgcolor: isSelected ? (isDark ? alpha(theme.palette.action.selected, 0.2) : 'background.paper') : 'transparent',
+                    boxShadow: isSelected && !isDark ? '0 2px 6px rgba(0,0,0,0.04)' : 'none', 
+                    '&:hover': { 
+                        bgcolor: isSelected ? (isDark ? alpha(theme.palette.action.selected, 0.3) : 'background.paper') : 'action.hover',
+                        color: 'text.primary'
+                    },
+                    '&.Mui-selected': { 
+                        bgcolor: isDark ? alpha(theme.palette.action.selected, 0.2) : 'background.paper',
+                        color: 'text.primary' 
+                    },
+                  }}
+                >
+                  <ListItemText 
+                    primary={opt} 
+                    primaryTypographyProps={{ fontWeight: isSelected ? 600 : 400, fontSize: '0.9rem' }} 
+                  />
+                  {isSelected && <ChevronRightIcon fontSize="small" sx={{ color: 'text.disabled', opacity: 0.7 }} />}
+                </ListItemButton>
+              );
+            })}
           </List>
         </Box>
 
-        {/* Panel 3: Content */}
+        {/* PANEL 3: CONTENT */}
         <Box
           sx={{
             flex: 1,
             minWidth: 0,
+            bgcolor: PANEL_3_BG,
             display: 'flex',
             flexDirection: 'column',
-            overflowY: 'auto', // Keep this, but removed padding
-            p: 0, // FIX: Remove padding to let child panels control it
+            position: 'relative',
           }}
         >
-          {panel3Content}
+          {/* Content Header Area */}
+          <Box sx={{ 
+            px: 4, pt: 4, pb: 1, 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'space-between' 
+          }}>
+            <Typography variant="h5" fontWeight={700} sx={{ letterSpacing: '-0.5px', color: 'text.primary' }}>
+              {selectedPanel2}
+            </Typography>
+          </Box>
+          
+          <Divider sx={{ mx: 4, mb: 0, opacity: 0.5 }} />
+
+          {/* Scrollable Content */}
+          <Box
+            sx={{
+              flex: 1,
+              overflowY: 'auto',
+              // Theme-aware Scrollbar
+              '&::-webkit-scrollbar': { width: '6px' },
+              '&::-webkit-scrollbar-track': { background: 'transparent' },
+              '&::-webkit-scrollbar-thumb': { 
+                background: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.1)', 
+                borderRadius: '10px' 
+              },
+              '&::-webkit-scrollbar-thumb:hover': { 
+                background: isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)' 
+              },
+            }}
+          >
+            <Fade in={true} key={`${selectedPanel1}-${selectedPanel2}`} timeout={300}>
+              <Box sx={{ height: '100%' }}>
+                {renderContent()}
+              </Box>
+            </Fade>
+          </Box>
         </Box>
+
       </Box>
     </Paper>
   );

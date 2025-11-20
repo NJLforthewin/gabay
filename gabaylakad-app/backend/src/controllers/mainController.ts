@@ -188,3 +188,98 @@ export const history = async (req: Request, res: Response) => {
     res.status(500).json({ success: false, message: 'Failed to fetch emergency history', error });
   }
 };
+
+export const exportHistory = async (req: Request, res: Response) => {
+  console.log(`[MAIN] exportHistory called by user: ${req.user?.userId}`);
+  try {
+    const userId = req.user?.userId;
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const { startDate, endDate } = req.query;
+    
+    // Get user's device_id
+    const userResult = await query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+    const userRows = Array.isArray(userResult.rows) ? (userResult.rows as any[]) : [];
+    if (!userRows.length) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    
+    const deviceId = userRows[0].device_id;
+    if (!deviceId) {
+      return res.status(400).json({ message: 'No device assigned to user' });
+    }
+
+    // Fetch all 4 data sources
+    const dateFilter = startDate && endDate ? ` AND timestamp BETWEEN '${startDate} 00:00:00' AND '${endDate} 23:59:59'` : '';
+    
+    const [sensorRes, emergencyRes, locationRes, activityRes] = await Promise.all([
+      query(`SELECT event_type, payload, timestamp FROM activity_log WHERE device_id = ? ${dateFilter}`, [deviceId]),
+      query(`SELECT event_type, triggered_by, status, timestamp FROM emergency_log WHERE device_id = ? ${dateFilter}`, [deviceId]),
+      query(`SELECT street_name, place_name, barangay, city_name, timestamp FROM location_log WHERE device_id = ? ${dateFilter}`, [deviceId]),
+      query(`SELECT event_type, timestamp FROM activity_log WHERE device_id = ? ${dateFilter}`, [deviceId]),
+    ]);
+
+    const sensorLogs = Array.isArray(sensorRes.rows) ? sensorRes.rows : [];
+    const emergencyLogs = Array.isArray(emergencyRes.rows) ? emergencyRes.rows : [];
+    const locationLogs = Array.isArray(locationRes.rows) ? locationRes.rows : [];
+    const activityLogs = Array.isArray(activityRes.rows) ? activityRes.rows : [];
+
+    // Create CSV content
+    let csvContent = '';
+
+    // Sensor Logs Section
+    csvContent += 'SENSOR LOGS\n';
+    csvContent += 'Event Type,Details,Timestamp\n';
+    sensorLogs.forEach((row: any) => {
+      const eventType = (row.event_type || '-').replace(/"/g, '""');
+      const details = (row.payload ? JSON.stringify(row.payload) : '-').replace(/"/g, '""');
+      const timestamp = row.timestamp || '-';
+      csvContent += `"${eventType}","${details}","${timestamp}"\n`;
+    });
+    csvContent += '\n';
+
+    // Emergency History Section
+    csvContent += 'EMERGENCY HISTORY\n';
+    csvContent += 'Type,Triggered By,Status,Timestamp\n';
+    emergencyLogs.forEach((row: any) => {
+      const type = (row.event_type || '-').replace(/"/g, '""');
+      const triggeredBy = (row.triggered_by || '-').replace(/"/g, '""');
+      const status = (row.status || '-').replace(/"/g, '""');
+      const timestamp = row.timestamp || '-';
+      csvContent += `"${type}","${triggeredBy}","${status}","${timestamp}"\n`;
+    });
+    csvContent += '\n';
+
+    // Location Tracking Section
+    csvContent += 'LOCATION TRACKING\n';
+    csvContent += 'Street,Place,Barangay,Timestamp\n';
+    locationLogs.forEach((row: any) => {
+      const street = (row.street_name || '-').replace(/"/g, '""');
+      const place = (row.place_name || '-').replace(/"/g, '""');
+      const barangay = (row.barangay || row.city_name || '-').replace(/"/g, '""');
+      const timestamp = row.timestamp || '-';
+      csvContent += `"${street}","${place}","${barangay}","${timestamp}"\n`;
+    });
+    csvContent += '\n';
+
+    // Activity Timeline Section
+    csvContent += 'ACTIVITY TIMELINE\n';
+    csvContent += 'Activity,DateTime\n';
+    activityLogs.forEach((row: any) => {
+      const activity = (row.event_type || '-').replace(/"/g, '""');
+      const dateTime = row.timestamp || '-';
+      csvContent += `"${activity}","${dateTime}"\n`;
+    });
+
+    // Send as file download
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="history-${startDate || 'all'}-to-${endDate || 'now'}.csv"`);
+    res.send(csvContent);
+
+  } catch (error) {
+    console.error('[EXPORT] Error exporting history:', error);
+    res.status(500).json({ message: 'Failed to export history', error });
+  }
+};

@@ -275,17 +275,17 @@ export const getDeviceInfo = async (req: Request, res: Response) => {
 
 export const getDashboardData = async (req: Request, res: Response) => {
     try {
-        // Get all dashboard_latest rows (for cards, etc)
-        const [rows] = await pool.query('SELECT * FROM dashboard_latest ORDER BY device_id ASC');
-
         // Get current user info and their assigned device's serial_number
         let user = null;
+        let deviceId = null;
+        
         if (req.user?.userId) {
             // Get user row
             const [userRows] = await pool.query('SELECT * FROM user WHERE user_id = ?', [req.user.userId]);
             const userRowArr = userRows as any[];
             if (userRowArr.length > 0) {
                 user = { ...userRowArr[0] };
+                deviceId = user.device_id;
                 // Get device serial_number if user has device_id
                 if (user.device_id) {
                     const [deviceRows] = await pool.query('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
@@ -299,6 +299,16 @@ export const getDashboardData = async (req: Request, res: Response) => {
                     user.serial_number = null;
                 }
             }
+        }
+        
+        // Get dashboard data ONLY for the current user's device (not all devices)
+        let rows: any[] = [];
+        if (deviceId) {
+            const [dashboardRows] = await pool.query(
+                'SELECT * FROM dashboard_latest WHERE device_id = ? LIMIT 1',
+                [deviceId]
+            );
+            rows = Array.isArray(dashboardRows) ? (dashboardRows as any[]) : [];
         }
 
         res.status(200).json({
@@ -314,16 +324,34 @@ export const getDashboardData = async (req: Request, res: Response) => {
 
 export const getBatteryLevels = async (req: Request, res: Response) => {
   try {
+    // Get current user's device_id
+    const userId = req.user?.userId;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
+    const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+    const userRowArr = userRows as any[];
+    if (!userRowArr.length || !userRowArr[0].device_id) {
+      return res.status(404).json({ success: false, message: 'No device found for user.' });
+    }
+    const deviceId = userRowArr[0].device_id;
+    
+    // Get latest battery status for THIS user's device only (not all devices)
     const [rows] = await pool.query(`
       SELECT b.device_id, d.serial_number, b.battery_level, b.timestamp
       FROM battery_status b
       JOIN device d ON b.device_id = d.device_id
-      WHERE b.timestamp = (
-        SELECT MAX(timestamp) FROM battery_status WHERE device_id = b.device_id
+      WHERE b.device_id = ? AND b.timestamp = (
+        SELECT MAX(timestamp) FROM battery_status WHERE device_id = ?
       )
-      ORDER BY b.device_id ASC
-    `);
-    res.status(200).json({ data: rows });
+      LIMIT 1
+    `, [deviceId, deviceId]);
+    const mappedRows = (rows as any[]).map((row: any) => ({
+      ...row,
+      battery_level: row.battery_level ?? null,
+      timestamp: row.timestamp ?? null
+    }));
+    res.status(200).json({ success: true, data: mappedRows });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to fetch battery levels', error: error instanceof Error ? error.message : error });
   }

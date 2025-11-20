@@ -14,6 +14,7 @@ import dashboardRoutes from './routes/dashboardRoutes';
 import sensorRoutes from './routes/sensorRoutes';
 import legalRoutes from './routes/legalRoutes';
 import activityRoutes from './routes/activityRoutes';
+import historyRoutes from './routes/historyRoutes';
 
 const app = express();
 const allowedOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
@@ -66,6 +67,7 @@ app.use('/api/activity', activityRoutes);
 app.use('/api/locations', locationRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/dashboard/sensor', sensorRoutes);
+app.use('/api/history', historyRoutes);
 app.use('/api/legal', legalRoutes);
 
 app.get('/api/health', (req: Request, res: Response) => {

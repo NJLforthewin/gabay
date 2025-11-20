@@ -16,6 +16,7 @@ import EmergencyHistoryTab from "../components/HistoryComp/EmergencyHistoryTab";
 import LocationTrackingTab from "../components/HistoryComp/LocationTrackingTab";
 import ActivityTimelineTab from "../components/HistoryComp/ActivityTimelineTab";
 import HistorySidebar from "../components/HistoryComp/HistorySidebar";
+import { formatHistoryStats, createSummaryCards, HistoryStatsResponse } from "../utils/historyStatsFormatters";
 
 export default function HistoryPage() {
   const TAB_STORAGE_KEY = 'historyTabIndex';
@@ -27,6 +28,44 @@ export default function HistoryPage() {
     setTab(newValue);
     localStorage.setItem(TAB_STORAGE_KEY, String(newValue));
   };
+
+  // Export handler
+  const handleExportCSV = async () => {
+    try {
+      const params = new URLSearchParams();
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+      
+      const response = await fetchWithAuth(`/api/history/export?${params.toString()}`);
+      if (!response.ok) {
+        throw new Error('Export failed');
+      }
+      
+      // Get filename from response header
+      const contentDisposition = response.headers.get('content-disposition');
+      let filename = 'history-export.csv';
+      if (contentDisposition) {
+        const match = contentDisposition.match(/filename="([^"]+)"/);
+        if (match) filename = match[1];
+      }
+      
+      // Create blob and download
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      console.log('Export successful:', filename);
+    } catch (error) {
+      console.error('Export error:', error);
+      alert('Failed to export CSV');
+    }
+  };
   const tabs = [
     { label: "Sensor Logs", id: 0 },
     { label: "Emergency History", id: 1 },
@@ -34,9 +73,20 @@ export default function HistoryPage() {
     { label: "Activity Timeline", id: 3 },
   ];
 
-  // Date range and filters
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  // Initialize dates to today (last 24 hours)
+  const getTodayDateRange = () => {
+    const today = new Date();
+    const endDate = today.toISOString().split('T')[0];
+    const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
+    const startDate = yesterday.toISOString().split('T')[0];
+    return { startDate, endDate };
+  };
+
+  const initialDates = getTodayDateRange();
+
+  // Date range and filters - auto-populate with today's range
+  const [startDate, setStartDate] = useState(initialDates.startDate);
+  const [endDate, setEndDate] = useState(initialDates.endDate);
   const [selectedEventType, setSelectedEventType] = useState("All events");
   const [selectedDevice, setSelectedDevice] = useState("All devices");
 
@@ -45,22 +95,15 @@ export default function HistoryPage() {
   const [emergencyHistory, setEmergencyHistory] = useState([]);
   const [locationTracking, setLocationTracking] = useState([]);
   const [activityTimeline, setActivityTimeline] = useState([]);
-  const [summary, setSummary] = useState({
-    distance: "",
-    emergencies: 0,
-    obstacles: 0,
-    batteryDrain: "",
-    lastSeen: "",
-    battery: "",
-    lastEmergency: "",
-    recentEmergencies: [],
-  });
+  const [historyStats, setHistoryStats] = useState<HistoryStatsResponse | null>(null);
+  const [summaryCards, setSummaryCards] = useState<any[]>([]);
 
   // Loading and error states
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    // Always fetch data (dates are now auto-populated)
     setLoading(true);
     setError("");
     const params = {
@@ -78,7 +121,7 @@ export default function HistoryPage() {
     };
     const fetchAll = async () => {
       try {
-        // Fetch device_id for the current user (assume /api/profile returns it)
+        // Fetch device_id for the current user
         const profileRes = await fetchWithAuth('/api/profile');
         if (!profileRes.ok) throw new Error('Failed to fetch user profile');
         const profile = await profileRes.json();
@@ -92,26 +135,38 @@ export default function HistoryPage() {
         
         if (!deviceId && !serialNumber) throw new Error('No device assigned to user.');
 
-        const [sensorRes, emergencyRes, locationRes, activityRes, summaryRes] = await Promise.all([
+        // Fetch history data and stats in parallel
+        const [sensorRes, emergencyRes, locationRes, activityRes, statsRes] = await Promise.all([
           fetchWithAuth(`/api/dashboard/sensor${buildQuery(params)}`),
           fetchWithAuth(`/api/history${buildQuery(params)}`),
           fetchWithAuth(serialNumber ? `/api/location/history/serial/${serialNumber}${buildQuery(params)}` : `/api/location/history/${deviceId}${buildQuery(params)}`),
           fetchWithAuth(`/api/activity${buildQuery(params)}`),
-          fetchWithAuth(`/api/dashboard/activity${buildQuery(params)}`),
+          fetchWithAuth('/api/history/stats', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              startDate,
+              endDate,
+              deviceId,
+              serialNumber,
+            }),
+          }),
         ]);
-        // Error handling for each response
+
+        // Error handling
         if (!sensorRes.ok) throw new Error('Failed to fetch sensor logs');
         if (!emergencyRes.ok) throw new Error('Failed to fetch emergency history');
         if (!locationRes.ok) throw new Error('Failed to fetch location logs');
         if (!activityRes.ok) throw new Error('Failed to fetch activity timeline');
-        if (!summaryRes.ok) throw new Error('Failed to fetch summary');
+        if (!statsRes.ok) throw new Error('Failed to fetch history stats');
 
         const sensorData = await sensorRes.json();
         const emergencyData = await emergencyRes.json();
         const locationData = await locationRes.json();
         const activityData = await activityRes.json();
-        const summaryData = await summaryRes.json();
-        // Map sensor logs for SensorLogsTab
+        const statsData = await statsRes.json();
+
+        // Map sensor logs
         const mappedSensorLogs = Array.isArray(sensorData.data)
           ? sensorData.data.map((row: any) => ({
               eventType: row.event_type || row.type || '-',
@@ -120,6 +175,8 @@ export default function HistoryPage() {
             }))
           : [];
         setSensorLogs(mappedSensorLogs);
+
+        // Map emergency history
         setEmergencyHistory(
           Array.isArray(emergencyData.data)
             ? emergencyData.data.map((row: any) => ({
@@ -130,6 +187,8 @@ export default function HistoryPage() {
               }))
             : []
         );
+
+        // Map location tracking
         setLocationTracking(
           Array.isArray(locationData.data)
             ? locationData.data.map((row: any) => ({
@@ -140,32 +199,35 @@ export default function HistoryPage() {
               }))
             : []
         );
+
+        // Map activity timeline
         setActivityTimeline(
           Array.isArray(activityData.data)
             ? activityData.data.map((row: any) => ({
                 activity: row.event_type || row.type || '-',
                 dateTime: row.timestamp || '-',
-                // You can add more fields if needed
               }))
             : []
         );
-        // Ensure all summary fields are present, fallback to defaults if missing
-        const defaultSummary = {
-          distance: "",
-          emergencies: 0,
-          obstacles: 0,
-          batteryDrain: "",
-          lastSeen: "",
-          battery: "",
-          lastEmergency: "",
-          recentEmergencies: [],
-        };
-        setSummary({
-          ...defaultSummary,
-          ...(summaryData.data && typeof summaryData.data === 'object' ? summaryData.data : {}),
-          recentEmergencies: Array.isArray(summaryData.data?.recentEmergencies) ? summaryData.data.recentEmergencies : [],
-        });
+
+        // Process history stats and create summary cards
+        console.log('Stats response:', statsData);
+        
+        if (statsData && statsData.data) {
+          const stats: HistoryStatsResponse = statsData.data;
+          setHistoryStats(stats);
+          
+          // Format and create summary cards
+          const formatted = formatHistoryStats(stats);
+          const cards = createSummaryCards(formatted);
+          console.log('Formatted cards:', cards);
+          setSummaryCards(cards);
+        } else {
+          console.warn('No stats data received:', statsData);
+          setSummaryCards([]);
+        }
       } catch (err: any) {
+        console.error('Error fetching data:', err);
         setError(err?.message || "Failed to fetch data");
       } finally {
         setLoading(false);
@@ -197,7 +259,7 @@ export default function HistoryPage() {
         <Stack direction={{ xs: "row", sm: "row" }} spacing={{ xs: 0.4, sm: 1 }} width={{ xs: "100%", sm: "auto" }} flexWrap={{ xs: "nowrap", sm: "wrap" }} sx={{ overflowX: { xs: 'auto', sm: 'visible' }, pb: { xs: 0.5, sm: 0 } }}>
           <TextField type="date" size="small" value={startDate} onChange={e => setStartDate(e.target.value)} sx={{ width: { xs: "calc(25% - 3px)", sm: "auto" }, minWidth: { xs: 'calc(25% - 3px)', sm: 'auto' }, fontSize: { xs: '0.65rem', sm: '0.875rem' }, '& input': { fontSize: { xs: '0.6rem', sm: '0.875rem' }, padding: { xs: '3px 6px', sm: '8px 14px' } } }} />
           <TextField type="date" size="small" value={endDate} onChange={e => setEndDate(e.target.value)} sx={{ width: { xs: "calc(25% - 3px)", sm: "auto" }, minWidth: { xs: 'calc(25% - 3px)', sm: 'auto' }, fontSize: { xs: '0.65rem', sm: '0.875rem' }, '& input': { fontSize: { xs: '0.6rem', sm: '0.875rem' }, padding: { xs: '3px 6px', sm: '8px 14px' } } }} />
-          <Button variant="outlined" size="small" sx={{ width: { xs: "calc(25% - 3px)", sm: "auto" }, minWidth: { xs: 'calc(25% - 3px)', sm: 'auto' }, fontSize: { xs: '0.55rem', sm: '0.875rem' }, padding: { xs: '3px 4px', sm: '6px 16px' }, height: { xs: '28px', sm: '36px' }, whiteSpace: 'nowrap' }}>Export CSV</Button>
+          <Button variant="outlined" size="small" onClick={handleExportCSV} sx={{ width: { xs: "calc(25% - 3px)", sm: "auto" }, minWidth: { xs: 'calc(25% - 3px)', sm: 'auto' }, fontSize: { xs: '0.55rem', sm: '0.875rem' }, padding: { xs: '3px 4px', sm: '6px 16px' }, height: { xs: '28px', sm: '36px' }, whiteSpace: 'nowrap' }}>Export CSV</Button>
           <Button variant="contained" size="small" sx={{ width: { xs: "calc(25% - 3px)", sm: "auto" }, minWidth: { xs: 'calc(25% - 3px)', sm: 'auto' }, fontSize: { xs: '0.55rem', sm: '0.875rem' }, padding: { xs: '3px 4px', sm: '6px 16px' }, height: { xs: '28px', sm: '36px' }, whiteSpace: 'nowrap' }}>Generate Report</Button>
         </Stack>
       </Stack>
@@ -210,38 +272,47 @@ export default function HistoryPage() {
         flexWrap="nowrap"
         sx={{ overflowX: 'auto', pb: { xs: 1, sm: 0.5 } }}
       >
-        {[{
-          num: summary.distance || "-",
-          label: "Distance (selected range)"
-        }, {
-          num: summary.emergencies || "-",
-          label: "Emergencies"
-        }, {
-          num: summary.obstacles || "-",
-          label: "Obstacles detected"
-        }, {
-          num: summary.batteryDrain || "-",
-          label: "Battery drain"
-        }].map((card, i) => (
+        {summaryCards.length > 0 ? (
+          summaryCards.map((card, i) => (
+            <Paper
+              key={i}
+              sx={{
+                flex: "1 1 calc(25% - 9px)",
+                minWidth: "calc(25% - 9px)",
+                p: { xs: 0.75, sm: 1.5, md: 2 },
+                borderRadius: 1,
+                boxShadow: 1,
+                textAlign: "center",
+              }}
+            >
+              <Typography fontWeight={700} fontSize={{ xs: 12, sm: 16, md: 18 }} sx={{ lineHeight: 1.1 }}>
+                {card.num}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ fontSize: { xs: '0.6rem', sm: '0.75rem', md: '0.875rem' }, lineHeight: 1.1, mt: 0.25 } }>
+                {card.label}
+              </Typography>
+              {card.subtitle && (
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: { xs: '0.5rem', sm: '0.65rem', md: '0.75rem' }, lineHeight: 1.1, mt: 0.25 } }>
+                  {card.subtitle}
+                </Typography>
+              )}
+            </Paper>
+          ))
+        ) : (
           <Paper
-            key={i}
             sx={{
-              flex: "1 1 calc(25% - 9px)",
-              minWidth: "calc(25% - 9px)",
-              p: { xs: 0.75, sm: 1.5, md: 2 },
+              width: "100%",
+              p: { xs: 1.5, sm: 2 },
               borderRadius: 1,
               boxShadow: 1,
               textAlign: "center",
             }}
           >
-            <Typography fontWeight={700} fontSize={{ xs: 12, sm: 16, md: 18 }} sx={{ lineHeight: 1.1 }}>
-              {card.num}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: { xs: '0.6rem', sm: '0.75rem', md: '0.875rem' }, lineHeight: 1.1, mt: 0.25 } }>
-              {card.label}
+            <Typography variant="body2" color="text.secondary" sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
+              {loading ? '📊 Loading today\'s statistics...' : 'No activity data available for today'}
             </Typography>
           </Paper>
-        ))}
+        )}
       </Stack>
 
       {/* TABS */}
@@ -278,7 +349,7 @@ export default function HistoryPage() {
 
         {/* RIGHT SIDEBAR */}
         <HistorySidebar
-          summary={summary}
+          summary={historyStats}
           loading={loading}
           error={error}
           selectedEventType={selectedEventType}

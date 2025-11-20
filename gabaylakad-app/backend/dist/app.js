@@ -19,6 +19,7 @@ const dashboardRoutes_1 = __importDefault(require("./routes/dashboardRoutes"));
 const sensorRoutes_1 = __importDefault(require("./routes/sensorRoutes"));
 const legalRoutes_1 = __importDefault(require("./routes/legalRoutes"));
 const activityRoutes_1 = __importDefault(require("./routes/activityRoutes"));
+const historyRoutes_1 = __importDefault(require("./routes/historyRoutes"));
 const app = (0, express_1.default)();
 const allowedOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
 app.use((0, cors_1.default)({ origin: allowedOrigin, credentials: true, exposedHeaders: ['X-Refreshed-Token'] }));
@@ -68,6 +69,7 @@ app.use('/api/activity', activityRoutes_1.default);
 app.use('/api/locations', locationRoutes_1.default);
 app.use('/api/dashboard', dashboardRoutes_1.default);
 app.use('/api/dashboard/sensor', sensorRoutes_1.default);
+app.use('/api/history', historyRoutes_1.default);
 app.use('/api/legal', legalRoutes_1.default);
 app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'ok', message: 'API is running' });

@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import LocationInfoPanel, { LocationInfoPanelData } from '../components/LocationComp/LocationInfoPanel';
-import { Box, Fab, Stack } from '@mui/material';
+import { Box, Fab, Stack, Tooltip } from '@mui/material'; // Added Tooltip
 import RefreshIcon from '@mui/icons-material/Refresh';
-import InfoIcon from '@mui/icons-material/Info';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'; // Switched to Outlined for iOS look
 import Header from '../components/HeaderComp/Header';
 import mapboxgl, { Map } from 'mapbox-gl';
 import { io, Socket } from 'socket.io-client';
@@ -11,6 +11,27 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 
 // Disable Mapbox analytics to prevent blocked requests
 (mapboxgl as any).accessToken = process.env.REACT_APP_MAPBOX_TOKEN as string;
+
+// --- iOS Design Constants ---
+const IOS_BLUE = '#007AFF';
+const IOS_FAB_STYLE = {
+  backgroundColor: 'rgba(255, 255, 255, 0.9)',
+  backdropFilter: 'blur(12px)',
+  WebkitBackdropFilter: 'blur(12px)',
+  color: IOS_BLUE,
+  boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+  borderRadius: '12px', // Squircle shape
+  zIndex: 1100,
+  transition: 'all 0.2s ease',
+  '&:hover': {
+    backgroundColor: '#ffffff',
+    transform: 'scale(1.05)',
+    boxShadow: '0 12px 32px rgba(0, 122, 255, 0.25)',
+  },
+  '&:active': {
+    transform: 'scale(0.95)',
+  }
+};
 
 interface DeviceLocation {
   device_id: number | string;
@@ -41,6 +62,30 @@ const LocationPage: React.FC = () => {
   const [isPanelLoading, setIsPanelLoading] = useState(false);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
+  
+  // Make Mapbox logo responsive when panel opens/closes
+  useEffect(() => {
+    if (!mapContainerRef.current) return;
+    
+    const logoButton = mapContainerRef.current.querySelector('.mapboxgl-ctrl-logo') as HTMLElement;
+    if (logoButton) {
+      const isMobile = window.innerWidth < 1200;
+      
+      if (panelInfo && isMobile) {
+        // Panel open - move logo up so it's not covered
+        logoButton.style.position = 'fixed';
+        logoButton.style.bottom = 'calc(100vh - 55vh )';
+        logoButton.style.left = '8px';
+        logoButton.style.zIndex = '1100';
+      } else {
+        // Panel closed or desktop - reset to normal (inside map)
+        logoButton.style.position = 'absolute';
+        logoButton.style.bottom = '8px';
+        logoButton.style.left = '8px';
+        logoButton.style.zIndex = 'auto';
+      }
+    }
+  }, [panelInfo]);
   
   // Handler for reload button - refresh location data with shimmer effect
   const handleRefresh = async () => {
@@ -486,13 +531,28 @@ const LocationPage: React.FC = () => {
       <Box sx={{ position: 'absolute', top: 0, left: 0, width: '100%', zIndex: 1100 }}>
         <Header sx={{ bgcolor: 'transparent', boxShadow: 'none' }} />
       </Box>
-      <div ref={mapContainerRef} style={{ height: '100%', width: '100%', zIndex: 1 }} />
+      <div ref={mapContainerRef} style={{ 
+        height: '100%', 
+        width: '100%', 
+        zIndex: 1,
+        paddingBottom: panelInfo ? 'calc(100vh - 40vh - 80px)' : '0',
+        transition: 'padding 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)',
+        boxSizing: 'border-box'
+      }} />
+      
+      {/* Update Mapbox Logo Position Based on Panel State */}
+      <style>{`
+        .mapboxgl-ctrl-logo {
+          transition: bottom 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+        }
+      `}</style>
+      
       <Stack
         spacing={2}
         sx={{
           position: 'fixed',
           bottom: {
-            xs: panelInfo ? 'calc(100vh - 40vh - 80px)' : '24px',
+            xs: panelInfo ? 'calc(100vh - 50vh - 30px)' : '24px',
             lg: '24px',
           },
           right: {
@@ -507,12 +567,27 @@ const LocationPage: React.FC = () => {
           transition: 'all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)',
         }}
       >
-        <Fab color="primary" aria-label="device info" onClick={handleFabInfoClick} size="medium">
-          <InfoIcon />
-        </Fab>
-        <Fab color="secondary" aria-label="reload" onClick={handleRefresh} size="medium">
-          <RefreshIcon />
-        </Fab>
+        <Tooltip title="Show Device Info" placement="left" arrow>
+          <Fab 
+            aria-label="device info" 
+            onClick={handleFabInfoClick} 
+            size="medium"
+            sx={IOS_FAB_STYLE} // Applied iOS Style
+          >
+            <InfoOutlinedIcon sx={{ fontSize: 26 }} />
+          </Fab>
+        </Tooltip>
+
+        <Tooltip title="Refresh Location" placement="left" arrow>
+          <Fab 
+            aria-label="reload" 
+            onClick={handleRefresh} 
+            size="medium"
+            sx={IOS_FAB_STYLE} // Applied iOS Style
+          >
+            <RefreshIcon sx={{ fontSize: 26 }} />
+          </Fab>
+        </Tooltip>
       </Stack>
       <LocationInfoPanel data={panelInfo} onClose={() => setPanelInfo(null)} isLoading={isPanelLoading} />
     </Box>

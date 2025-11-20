@@ -4,41 +4,32 @@ import {
   Paper,
   Stack,
   Typography,
-  Chip,
-  Divider,
   IconButton,
   Skeleton,
+  Divider,
+  Button,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
-import PlaceIcon from '@mui/icons-material/Place';
-import StorefrontIcon from '@mui/icons-material/Storefront';
-import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import MapIcon from '@mui/icons-material/Map'; // New Action
+import ShareIcon from '@mui/icons-material/IosShare'; // iOS specific share icon
+import FlagIcon from '@mui/icons-material/Flag';
+import AccessTimeFilledIcon from '@mui/icons-material/AccessTimeFilled';
+import WifiIcon from '@mui/icons-material/Wifi';
+import WifiOffIcon from '@mui/icons-material/WifiOff';
 import { keyframes } from '@emotion/react';
 
-// Define animations
+// --- Animations ---
 const slideInFromRight = keyframes`
-  from {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
 `;
 
 const slideInFromBottom = keyframes`
-  from {
-    transform: translateY(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 `;
 
+// --- Types ---
 export interface LocationInfoPanelData {
   device_name?: string | null;
   street_name?: string | null;
@@ -60,71 +51,212 @@ interface LocationInfoPanelProps {
   isLoading?: boolean;
 }
 
-/**
- * LocationInfoPanel Component with Enhanced Animations
- * 
- * Responsive panel that displays location information:
- * - Mobile: Fixed bottom panel with slide-up animation
- * - Desktop (lg+): Right sidebar with slide-in animation
- */
+// --- iOS Design Constants ---
+const IOS_BLUE = '#007AFF';
+const IOS_GREEN = '#34C759';
+const IOS_RED = '#FF3B30';
+const IOS_BG_GRAY = '#F2F2F7';
+const IOS_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+
 const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, isLoading = false }) => {
   if (!data) return null;
 
-  // Format timestamp
-  const formatTimestamp = (timestamp: string | null | undefined): string => {
-    if (!timestamp) return 'N/A';
-    try {
-      const date = new Date(timestamp);
-      const now = new Date();
-      const diffMs = now.getTime() - date.getTime();
-      const diffMins = Math.floor(diffMs / 60000);
-      const diffHours = Math.floor(diffMs / 3600000);
+  // --- Logic ---
+  const locationTitle = data.place_name || data.street_name || 'Unknown Location';
+  const locationSubtitle = data.city_name || 'City not available';
+  
+  const formatTime = (ts: string | null | undefined) => {
+    if (!ts) return 'N/A';
+    return new Date(ts).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+  };
 
-      if (diffMins < 1) return 'Just now';
-      if (diffMins < 60) return `${diffMins}m ago`;
-      if (diffHours < 24) return `${diffHours}h ago`;
-      
-      return date.toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return 'N/A';
+  // New "Something Else" Action: Open in Google Maps
+  const handleOpenMaps = () => {
+    if (data.latitude && data.longitude) {
+      window.open(`https://www.google.com/maps/search/?api=1&query=${data.latitude},${data.longitude}`, '_blank');
     }
   };
 
-  // Format location name from components
-  const getLocationName = (): string => {
-    const parts = [];
-    if (data.place_name) parts.push(data.place_name);
-    if (data.street_name) parts.push(data.street_name);
-    if (data.city_name) parts.push(data.city_name);
-    return parts.length > 0 ? parts.join(', ') : 'Unknown Location';
+  // Share Handler
+  const handleShare = async () => {
+    const shareData = {
+      title: data.device_name || 'Device Location',
+      text: `Current location: ${locationTitle}`,
+      url: `https://www.google.com/maps/search/?api=1&query=${data.latitude},${data.longitude}`
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        alert('Share not supported on this browser');
+      }
+    } catch (err) {
+      console.log('Error sharing:', err);
+    }
   };
 
-  // Format POI info
-  const getPOIInfo = (): string => {
-    if (!data.poi_name) return '';
-    let info = data.poi_name;
-    if (data.poi_type) info += ` (${data.poi_type})`;
-    return info;
-  };
+  // --- Reusable Row ---
+  const InfoRow = ({ icon, label, value, valueColor = '#000', isLast = false }: any) => (
+    <Stack direction="row" alignItems="center" sx={{ p: 1.5, minHeight: 48 }}>
+      <Box sx={{ 
+        color: IOS_BLUE, 
+        display: 'flex', 
+        alignItems: 'center', 
+        justifyContent: 'center',
+        mr: 1.5,
+        width: 28,
+        height: 28,
+        bgcolor: 'white',
+        borderRadius: '8px',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+      }}>
+        {icon}
+      </Box>
+      <Box sx={{ flex: 1 }}>
+        <Typography variant="caption" sx={{ color: '#8E8E93', fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', display: 'block', mb: 0.3 }}>
+          {label}
+        </Typography>
+        {isLoading ? <Skeleton width="70%" height={20} /> : (
+           <Typography variant="body2" sx={{ color: valueColor, fontWeight: 500, fontFamily: IOS_FONT, fontSize: '0.95rem' }}>
+             {value}
+           </Typography>
+        )}
+      </Box>
+      {!isLast && <Divider sx={{ position: 'absolute', bottom: 0, right: 0, left: 56, borderColor: '#E5E5EA' }} />}
+    </Stack>
+  );
 
-  const poiDistance = data.poi_distance_m
-    ? data.poi_distance_m < 1000
-      ? `${Math.round(data.poi_distance_m)}m away`
-      : `${(data.poi_distance_m / 1000).toFixed(1)}km away`
-    : data.poi_distance_km
-      ? `${data.poi_distance_km.toFixed(1)}km away`
-      : '';
+  const PanelContent = () => (
+    <Box sx={{ fontFamily: IOS_FONT, height: '100%' }}>
+      
+      {/* Mobile Handle */}
+      <Box sx={{ display: { xs: 'flex', lg: 'none' }, justifyContent: 'center', pt: 1, pb: 2.5 }}>
+        <Box sx={{ width: 36, height: 5, borderRadius: 4, bgcolor: '#C7C7CC' }} />
+      </Box>
+
+      {/* Header */}
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 3 }}>
+        <Box sx={{ flex: 1, pr: 1 }}>
+          <Typography variant="h4" sx={{ 
+            fontWeight: 700, 
+            color: '#000', 
+            fontSize: { xs: '1.5rem', lg: '1.75rem' }, 
+            letterSpacing: '-0.5px',
+            lineHeight: 1.1,
+            mb: 0.5,
+            fontFamily: IOS_FONT
+          }}>
+            {isLoading ? <Skeleton width={200} /> : locationTitle}
+          </Typography>
+          <Typography variant="body1" sx={{ color: '#8E8E93', fontFamily: IOS_FONT }}>
+            {isLoading ? <Skeleton width={150} /> : locationSubtitle}
+          </Typography>
+        </Box>
+
+        {onClose && (
+          <IconButton 
+            onClick={onClose}
+            sx={{ 
+              bgcolor: '#EEF0F4', 
+              color: '#8E8E93',
+              width: 30,
+              height: 30,
+              '&:hover': { bgcolor: '#E5E5EA', color: '#000' }
+            }}
+          >
+            <CloseIcon sx={{ fontSize: 18, fontWeight: 700 }} />
+          </IconButton>
+        )}
+      </Stack>
+
+      {/* Action Buttons Row */}
+      <Stack direction="row" spacing={1.5} sx={{ mb: 3 }}>
+        {/* Main Action: Open In Maps */}
+        <Button 
+          variant="contained" 
+          onClick={handleOpenMaps}
+          startIcon={<MapIcon />}
+          disableElevation
+          sx={{ 
+            flex: 1,
+            bgcolor: IOS_BLUE, 
+            borderRadius: '12px', 
+            textTransform: 'none', 
+            fontWeight: 600,
+            fontSize: '1rem',
+            py: 1.2,
+            fontFamily: IOS_FONT,
+            '&:hover': { bgcolor: '#0062CC' }
+          }}
+        >
+          Open in Maps
+        </Button>
+
+        {/* Secondary Action: Share */}
+        <Button 
+          variant="contained" 
+          onClick={handleShare}
+          disableElevation
+          sx={{ 
+            minWidth: 54, // Square-ish look
+            px: 0,
+            bgcolor: '#EEF0F4', 
+            color: IOS_BLUE,
+            borderRadius: '12px', 
+            '&:hover': { bgcolor: '#E5E5EA' }
+          }}
+        >
+          <ShareIcon sx={{ fontSize: 22 }} />
+        </Button>
+      </Stack>
+
+      {/* Data List (Order: Landmark -> Time -> Status) */}
+      <Box sx={{ 
+        bgcolor: IOS_BG_GRAY, 
+        borderRadius: '12px', 
+        overflow: 'hidden',
+        border: '1px solid rgba(0,0,0,0.04)' 
+      }}>
+        
+        {/* 1. Landmark */}
+        <Box sx={{ position: 'relative' }}>
+           <InfoRow 
+             icon={<FlagIcon fontSize="small" sx={{ color: IOS_BLUE }} />}
+             label="Nearest Landmark"
+             value={data.poi_name || 'Searching for landmarks...'}
+           />
+        </Box>
+
+        {/* 2. Time */}
+        <Box sx={{ position: 'relative' }}>
+           <InfoRow 
+             icon={<AccessTimeFilledIcon fontSize="small" sx={{ color: IOS_BLUE }} />}
+             label="Last Updated"
+             value={formatTime(data.timestamp)}
+           />
+        </Box>
+
+        {/* 3. Status */}
+        <Box sx={{ position: 'relative' }}>
+          <InfoRow 
+             icon={data.isOnline ? <WifiIcon fontSize="small" sx={{ color: IOS_GREEN }} /> : <WifiOffIcon fontSize="small" sx={{ color: IOS_RED }} />}
+             label="Connection Status"
+             value={data.isOnline ? 'Device Online' : 'Device Offline'}
+             valueColor={data.isOnline ? IOS_GREEN : IOS_RED}
+             isLast
+           />
+        </Box>
+
+      </Box>
+
+    </Box>
+  );
 
   return (
     <>
-      {/* Mobile: Bottom Panel with Slide-up Animation */}
+      {/* Mobile */}
       <Paper
-        elevation={8}
+        elevation={0}
         sx={{
           display: { xs: 'flex', lg: 'none' },
           flexDirection: 'column',
@@ -136,28 +268,20 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
           borderRadius: '24px 24px 0 0',
           maxHeight: '90vh',
           overflow: 'auto',
-          padding: { xs: '16px 16px 20px', sm: '20px 18px 20px' },
-          backgroundColor: '#ffffff',
-          backgroundImage: 'linear-gradient(135deg, #ffffff 0%, #f8fbff 100%)',
-          boxShadow: '0 -4px 20px rgba(0, 0, 0, 0.12)',
-          animation: `${slideInFromBottom} 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)`,
-          borderTop: '4px solid #007AFF',
+          padding: { xs: '16px 16px 24px', sm: '20px 20px 24px' },
+          backgroundColor: 'rgba(255, 255, 255, 0.85)',
+          backdropFilter: 'blur(20px)',
+          webkitBackdropFilter: 'blur(20px)',
+          boxShadow: '0 -10px 40px rgba(0, 0, 0, 0.1)',
+          animation: `${slideInFromBottom} 0.4s cubic-bezier(0.32, 0.72, 0, 1)`,
         }}
       >
-        <LocationPanelContent
-          data={data}
-          getLocationName={getLocationName}
-          getPOIInfo={getPOIInfo}
-          poiDistance={poiDistance}
-          formatTimestamp={formatTimestamp}
-          onClose={onClose}
-          isLoading={isLoading}
-        />
+        <PanelContent />
       </Paper>
 
-      {/* Desktop: Right Sidebar with Slide-in Animation */}
+      {/* Desktop */}
       <Paper
-        elevation={12}
+        elevation={0}
         sx={{
           display: { xs: 'none', lg: 'flex' },
           flexDirection: 'column',
@@ -170,448 +294,17 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
           borderRadius: '16px 0 0 16px',
           overflow: 'auto',
           padding: '28px',
-          backgroundColor: '#ffffff',
-          backgroundImage: 'linear-gradient(135deg, #ffffff 0%, #f8fbff 100%)',
-          boxShadow: '-8px 4px 32px rgba(0, 0, 0, 0.15)',
-          animation: `${slideInFromRight} 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)`,
-          borderLeft: '4px solid #007AFF',
-          '&::-webkit-scrollbar': {
-            width: '6px',
-          },
-          '&::-webkit-scrollbar-track': {
-            backgroundColor: '#f1f1f1',
-            borderRadius: '10px',
-          },
-          '&::-webkit-scrollbar-thumb': {
-            backgroundColor: '#007AFF',
-            borderRadius: '10px',
-            '&:hover': {
-              backgroundColor: '#005BBF',
-            },
-          },
+          backgroundColor: 'rgba(255, 255, 255, 0.9)',
+          backdropFilter: 'blur(20px)',
+          webkitBackdropFilter: 'blur(20px)',
+          boxShadow: '-10px 0 40px rgba(0, 0, 0, 0.1)',
+          borderLeft: '1px solid rgba(0,0,0,0.05)',
+          animation: `${slideInFromRight} 0.5s cubic-bezier(0.32, 0.72, 0, 1)`,
+          '&::-webkit-scrollbar': { width: '0px' },
         }}
       >
-        <LocationPanelContent
-          data={data}
-          getLocationName={getLocationName}
-          getPOIInfo={getPOIInfo}
-          poiDistance={poiDistance}
-          formatTimestamp={formatTimestamp}
-          onClose={onClose}
-          isLoading={isLoading}
-        />
+        <PanelContent />
       </Paper>
-    </>
-  );
-};
-
-/**
- * Reusable content component for both mobile and desktop layouts
- */
-interface LocationPanelContentProps {
-  data: LocationInfoPanelData;
-  getLocationName: () => string;
-  getPOIInfo: () => string;
-  poiDistance: string;
-  formatTimestamp: (ts: string | null | undefined) => string;
-  onClose?: () => void;
-  isLoading?: boolean;
-}
-
-const LocationPanelContent: React.FC<LocationPanelContentProps> = ({
-  data,
-  getLocationName,
-  getPOIInfo,
-  poiDistance,
-  formatTimestamp,
-  onClose,
-  isLoading = false,
-}) => {
-  return (
-    <>
-      {/* Header with Close Button - ALWAYS VISIBLE */}
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: { xs: 1.5, lg: 3 } }}>
-        <Typography
-          variant="h6"
-          sx={{
-            fontWeight: 800,
-            color: '#1a1a1a',
-            fontSize: { xs: '1.1rem', lg: '1.25rem' },
-            letterSpacing: '-0.5px',
-          }}
-        >
-          📍 Location Info
-        </Typography>
-        {onClose && (
-          <IconButton
-            size="small"
-            onClick={onClose}
-            sx={{
-              color: '#999',
-              transition: 'all 0.2s ease',
-              '&:hover': {
-                color: '#007AFF',
-                backgroundColor: '#f0f8ff',
-                transform: 'rotate(90deg)',
-              },
-            }}
-          >
-            <CloseIcon />
-          </IconButton>
-        )}
-      </Stack>
-
-      {/* Content - Shows skeleton or actual content */}
-      {isLoading ? (
-        <SkeletonLoadingContent data={data} />
-      ) : (
-        <>
-      {/* Online Status Badge - No animation delays to prevent blinking */}
-      <Box sx={{ mb: { xs: 1.5, lg: 3 } }}>
-        <Chip
-          icon={<FiberManualRecordIcon fontSize="small" />}
-          label={data.isOnline ? 'Online' : 'Offline'}
-          color={data.isOnline ? 'success' : 'error'}
-          size="medium"
-          variant="outlined"
-          sx={{
-            fontWeight: 700,
-            fontSize: '0.95rem',
-            padding: '6px 12px',
-            border: data.isOnline ? '2px solid #4caf50' : '2px solid #f44336',
-            backgroundColor: data.isOnline ? 'rgba(76, 175, 80, 0.08)' : 'rgba(244, 67, 54, 0.08)',
-          }}
-        />
-      </Box>
-
-      {/* Main Location */}
-      <Stack spacing={{ xs: 1.2, lg: 2.5 }}>
-        {/* Location Name - No animation delays to prevent blinking */}
-        <InfoSection
-          icon={<PlaceIcon sx={{ fontSize: '28px' }} />}
-          title="Current Location"
-          content={getLocationName()}
-          delay={0}
-        />
-
-        {/* POI Information - Conditional */}
-        {getPOIInfo() && (
-          <>
-            <Divider sx={{ my: { xs: 0.3, lg: 0.5 }, opacity: 0.3 }} />
-            <InfoSection
-              icon={<StorefrontIcon sx={{ fontSize: '28px' }} />}
-              title="Nearby POI"
-              content={getPOIInfo()}
-              subContent={poiDistance}
-              delay={0}
-            />
-          </>
-        )}
-
-        {/* Last Update */}
-        <Divider sx={{ my: { xs: 0.3, lg: 0.5 }, opacity: 0.3 }} />
-        <InfoSection
-          icon={<AccessTimeIcon sx={{ fontSize: '28px' }} />}
-          title="Last Update"
-          content={formatTimestamp(data.timestamp)}
-          delay={0}
-        />
-
-        {/* Coordinates */}
-        {data.latitude && data.longitude && (
-          <>
-            <Divider sx={{ my: { xs: 0.3, lg: 0.5 }, opacity: 0.3 }} />
-            <Box
-              sx={{
-                padding: { xs: '10px 12px', lg: '12px 16px' },
-                backgroundColor: 'rgba(0, 122, 255, 0.05)',
-                borderRadius: '12px',
-                borderLeft: '4px solid #007AFF',
-              }}
-            >
-              <Typography variant="caption" sx={{ color: '#999', fontWeight: 600, display: 'block', mb: 0.3, fontSize: { xs: '0.65rem', lg: '0.7rem' } }}>
-                📌 Coordinates
-              </Typography>
-              <Typography
-                variant="caption"
-                sx={{
-                  color: '#007AFF',
-                  fontFamily: 'monospace',
-                  fontWeight: 600,
-                  fontSize: { xs: '0.7rem', lg: '0.8rem' },
-                  letterSpacing: '0.5px',
-                }}
-              >
-                {data.latitude.toFixed(6)}, {data.longitude.toFixed(6)}
-              </Typography>
-            </Box>
-          </>
-        )}
-      </Stack>
-        </>
-      )}
-    </>
-  );
-};
-
-/**
- * Animated Info Section Component
- */
-interface InfoSectionProps {
-  icon: React.ReactNode;
-  title: string;
-  content: string;
-  subContent?: string;
-  delay?: number;
-}
-
-const InfoSection: React.FC<InfoSectionProps> = ({ icon, title, content, subContent, delay = 0 }) => {
-  return (
-    <Box
-      sx={{
-        padding: { xs: '10px 12px', lg: '14px 16px' },
-        backgroundColor: 'rgba(0, 122, 255, 0.04)',
-        borderRadius: '12px',
-        border: '1px solid rgba(0, 122, 255, 0.1)',
-        transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
-        '&:hover': {
-          backgroundColor: 'rgba(0, 122, 255, 0.08)',
-          borderColor: 'rgba(0, 122, 255, 0.2)',
-          transform: 'translateX(4px)',
-          boxShadow: '0 4px 12px rgba(0, 122, 255, 0.15)',
-        },
-      }}
-    >
-      <Stack direction="row" spacing={1} alignItems="flex-start">
-        <Box
-          sx={{
-            color: '#007AFF',
-            mt: 0.3,
-            flexShrink: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            '& svg': {
-              fontSize: { xs: '20px', lg: '28px' },
-            },
-          }}
-        >
-          {icon}
-        </Box>
-        <Box sx={{ flex: 1 }}>
-          <Typography
-            variant="caption"
-            sx={{
-              color: '#999',
-              fontWeight: 700,
-              display: 'block',
-              mb: 0.3,
-              textTransform: 'uppercase',
-              letterSpacing: '0.8px',
-              fontSize: { xs: '0.65rem', lg: '0.7rem' },
-            }}
-          >
-            {title}
-          </Typography>
-          <Typography
-            variant="body2"
-            sx={{
-              color: '#1a1a1a',
-              fontWeight: 700,
-              lineHeight: 1.4,
-              wordBreak: 'break-word',
-              fontSize: { xs: '0.85rem', lg: '0.95rem' },
-            }}
-          >
-            {content}
-          </Typography>
-          {subContent && (
-            <Typography
-              variant="caption"
-              sx={{
-                color: '#007AFF',
-                display: 'block',
-                mt: 0.3,
-                fontWeight: 600,
-                fontSize: { xs: '0.7rem', lg: '0.8rem' },
-              }}
-            >
-              {subContent}
-            </Typography>
-          )}
-        </Box>
-      </Stack>
-    </Box>
-  );
-};
-
-/**
- * Skeleton Loading Component with Shimmer Effect
- * Matches exact layout of actual content - no layout shift
- */
-const SkeletonLoadingContent: React.FC<{ data: LocationInfoPanelData }> = ({ data }) => {
-  return (
-    <>
-      {/* Online Status Badge - NO SHIMMER, always shows current status */}
-      <Box sx={{ mb: { xs: 1.5, lg: 3 } }}>
-        <Chip
-          icon={<FiberManualRecordIcon fontSize="small" />}
-          label={data.isOnline ? 'Online' : 'Offline'}
-          color={data.isOnline ? 'success' : 'error'}
-          size="medium"
-          variant="outlined"
-          sx={{
-            fontWeight: 700,
-            fontSize: '0.95rem',
-            padding: '6px 12px',
-            border: data.isOnline ? '2px solid #4caf50' : '2px solid #f44336',
-            backgroundColor: data.isOnline ? 'rgba(76, 175, 80, 0.08)' : 'rgba(244, 67, 54, 0.08)',
-          }}
-        />
-      </Box>
-
-      {/* Content Skeleton - Only content affected, labels NOT affected */}
-      <Stack spacing={{ xs: 1.2, lg: 2.5 }}>
-        {/* Section 1 - Current Location */}
-        <Box
-          sx={{
-            padding: { xs: '10px 12px', lg: '14px 16px' },
-            backgroundColor: '#f5f5f5',
-            borderRadius: '12px',
-            border: '1px solid rgba(0, 122, 255, 0.1)',
-          }}
-        >
-          <Stack direction="row" spacing={1} alignItems="flex-start">
-            {/* Icon - Static, not shimmer */}
-            <PlaceIcon sx={{ color: '#007AFF', mt: 0.3, flexShrink: 0, fontSize: '20px' }} />
-            <Box sx={{ flex: 1, width: '100%' }}>
-              {/* Label - NOT affected */}
-              <Typography
-                variant="caption"
-                sx={{
-                  color: '#999',
-                  fontWeight: 700,
-                  display: 'block',
-                  mb: 0.5,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.8px',
-                  fontSize: { xs: '0.65rem', lg: '0.7rem' },
-                }}
-              >
-                CURRENT LOCATION
-              </Typography>
-              {/* Content - AFFECTED by skeleton */}
-              <Skeleton variant="text" width="100%" height="16px" />
-            </Box>
-          </Stack>
-        </Box>
-
-        {/* Divider */}
-        <Divider sx={{ my: { xs: 0.3, lg: 0.5 }, backgroundColor: '#e0e0e0' }} />
-
-        {/* Section 2 - Nearby POI */}
-        <Box
-          sx={{
-            padding: { xs: '10px 12px', lg: '14px 16px' },
-            backgroundColor: '#f5f5f5',
-            borderRadius: '12px',
-            border: '1px solid rgba(0, 122, 255, 0.1)',
-          }}
-        >
-          <Stack direction="row" spacing={1} alignItems="flex-start">
-            {/* Icon - Static, not shimmer */}
-            <StorefrontIcon sx={{ color: '#007AFF', mt: 0.3, flexShrink: 0, fontSize: '20px' }} />
-            <Box sx={{ flex: 1, width: '100%' }}>
-              {/* Label - NOT affected */}
-              <Typography
-                variant="caption"
-                sx={{
-                  color: '#999',
-                  fontWeight: 700,
-                  display: 'block',
-                  mb: 0.5,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.8px',
-                  fontSize: { xs: '0.65rem', lg: '0.7rem' },
-                }}
-              >
-                NEARBY POI
-              </Typography>
-              {/* Content - AFFECTED by skeleton */}
-              <Skeleton variant="text" width="100%" height="16px" sx={{ mb: 0.3 }} />
-              {/* Sub-content (distance) - AFFECTED by skeleton */}
-              <Skeleton variant="text" width="35%" height="11px" />
-            </Box>
-          </Stack>
-        </Box>
-
-        {/* Divider */}
-        <Divider sx={{ my: { xs: 0.3, lg: 0.5 }, backgroundColor: '#e0e0e0' }} />
-
-        {/* Section 3 - Last Update */}
-        <Box
-          sx={{
-            padding: { xs: '10px 12px', lg: '14px 16px' },
-            backgroundColor: '#f5f5f5',
-            borderRadius: '12px',
-            border: '1px solid rgba(0, 122, 255, 0.1)',
-          }}
-        >
-          <Stack direction="row" spacing={1} alignItems="flex-start">
-            {/* Icon - Static, not shimmer */}
-            <AccessTimeIcon sx={{ color: '#007AFF', mt: 0.3, flexShrink: 0, fontSize: '20px' }} />
-            <Box sx={{ flex: 1, width: '100%' }}>
-              {/* Label - NOT affected */}
-              <Typography
-                variant="caption"
-                sx={{
-                  color: '#999',
-                  fontWeight: 700,
-                  display: 'block',
-                  mb: 0.5,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.8px',
-                  fontSize: { xs: '0.65rem', lg: '0.7rem' },
-                }}
-              >
-                LAST UPDATE
-              </Typography>
-              {/* Content - AFFECTED by skeleton */}
-              <Skeleton variant="text" width="100%" height="16px" />
-            </Box>
-          </Stack>
-        </Box>
-
-        {/* Divider */}
-        <Divider sx={{ my: { xs: 0.3, lg: 0.5 }, backgroundColor: '#e0e0e0' }} />
-
-        {/* Section 4 - Coordinates */}
-        <Box
-          sx={{
-            padding: { xs: '10px 12px', lg: '12px 16px' },
-            backgroundColor: 'rgba(0, 122, 255, 0.05)',
-            borderRadius: '12px',
-            borderLeft: '4px solid #007AFF',
-          }}
-        >
-          {/* Label - NOT affected */}
-          <Typography
-            variant="caption"
-            sx={{
-              color: '#999',
-              fontWeight: 700,
-              display: 'block',
-              mb: 0.5,
-              letterSpacing: '0.8px',
-              fontSize: { xs: '0.65rem', lg: '0.7rem' },
-            }}
-          >
-            📌 Coordinates
-          </Typography>
-          {/* Coordinates - AFFECTED by skeleton */}
-          <Skeleton variant="text" width="100%" height="14px" />
-        </Box>
-      </Stack>
     </>
   );
 };

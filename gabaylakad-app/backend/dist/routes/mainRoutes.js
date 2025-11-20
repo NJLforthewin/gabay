@@ -8,4 +8,5 @@ router.get('/dashboard', authMiddleware_1.authenticateToken, mainController_1.da
 router.get('/profile', authMiddleware_1.authenticateToken, mainController_1.getUserProfile);
 router.put('/profile', authMiddleware_1.authenticateToken, mainController_1.updateProfile);
 router.get('/history', authMiddleware_1.authenticateToken, mainController_1.history);
+router.get('/history/export', authMiddleware_1.authenticateToken, mainController_1.exportHistory);
 exports.default = router;

@@ -5,13 +5,10 @@ import {
   Paper,
   Stack,
   TextField,
-  // Grid, // Removed Grid
+  Alert,
 } from '@mui/material';
+import BadgeIcon from '@mui/icons-material/Badge'; // Better icon for Patient Info
 
-// Import a relevant icon
-import PersonIcon from '@mui/icons-material/Person'; // Icon for user info
-
-// Define a simple interface for the profile prop
 interface Profile {
   blind_full_name?: string;
   blind_phone_number?: string;
@@ -24,80 +21,74 @@ const PatientInformationPanel: React.FC<{ profile: Profile }> = ({ profile }) =>
   return (
     <Box sx={{
       width: '100%',
-      maxWidth: 800, // Consistent max-width
-      mx: 'auto',     // Consistent centering
-      p: { xs: 2, md: 3 } // Consistent padding
+      maxWidth: 800,
+      mx: 'auto',
+      p: { xs: 2, md: 3 }
     }}>
       
-      {/* MAIN HEADING */}
       <Stack spacing={1} sx={{ mb: 4 }}>
-        <Typography variant="h4" component="h1" fontWeight="600">
+        <Typography variant="h4" component="h1" fontWeight="700" sx={{ letterSpacing: '-0.5px' }}>
           Patient Information
         </Typography>
         <Typography variant="body1" color="text.secondary">
-          View details for the registered patient.
+          View the registered patient details associated with this account.
         </Typography>
       </Stack>
 
-      {/* Main stack for all settings cards */}
       <Stack spacing={4}>
-
-        {/* SECTION: Patient Details */}
         <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderRadius: 3 }}>
-          <Stack spacing={2}>
-            {/* Section Header */}
-            <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 1 }}>
-              <PersonIcon color="action" />
+          <Stack spacing={3}>
+            <Stack direction="row" spacing={1.5} alignItems="center">
+              <BadgeIcon color="action" />
               <Typography variant="h6" component="h2" fontWeight="600">
-                Patient Details
+                Patient Record
               </Typography>
             </Stack>
 
-            <Typography variant="body2" color="text.secondary">
-              This information is managed by your account administrator.
-            </Typography>
+            <Alert severity="info" sx={{ borderRadius: 2 }}>
+              This information is managed by your administrator. Please contact support to request changes.
+            </Alert>
 
-            {/* Use Stack for the 2-column layout */}
-            <Stack spacing={2}>
-              {/* Row 1 */}
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <Stack spacing={3}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
                 <TextField
                   label="Full Name"
                   value={profile.blind_full_name || 'Not available'}
-                  disabled
+                  InputProps={{ readOnly: true, sx: { bgcolor: 'action.hover' } }}
+                  variant="filled"
                   fullWidth
                 />
                 <TextField
-                  label="Phone Number"
+                  label="Contact Number"
                   value={profile.blind_phone_number || 'Not available'}
-                  disabled
+                  InputProps={{ readOnly: true, sx: { bgcolor: 'action.hover' } }}
+                  variant="filled"
                   fullWidth
                 />
               </Stack>
 
-              {/* Row 2 */}
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
                 <TextField
                   label="Age"
                   value={profile.blind_age || 'Not available'}
-                  disabled
+                  InputProps={{ readOnly: true, sx: { bgcolor: 'action.hover' } }}
+                  variant="filled"
                   fullWidth
                 />
                 <TextField
                   label="Impairment Level"
                   value={profile.impairment_level || 'Not available'}
-                  disabled
+                  InputProps={{ readOnly: true, sx: { bgcolor: 'action.hover' } }}
+                  variant="filled"
                   fullWidth
                 />
               </Stack>
             </Stack>
           </Stack>
         </Paper>
-
       </Stack>
     </Box>
   );
 };
 
 export default PatientInformationPanel;
-

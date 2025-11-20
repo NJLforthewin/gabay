@@ -318,7 +318,8 @@ const ProfileMobile: React.FC<ProfileMobileProps> = ({
             <TextField
               label="Device Serial Number"
               value={profile?.serial_number 
-                ?? profile?.device_id 
+                ?? sessionStorage.getItem('serialNumber')
+                ?? localStorage.getItem('serialNumber')
                 ?? sessionStorage.getItem('deviceSerial')
                 ?? localStorage.getItem('deviceSerial')
                 ?? '-'}

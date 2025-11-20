@@ -167,8 +167,6 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
             res.setHeader('X-Login-Error', msg);
             return res.status(401).json({ message: 'Incorrect password!', token: null });
         }
-        console.log(`[LOGIN SUCCESS] User ${user.user_id} (${user.email}) logged in at ${new Date().toISOString()}`);
-        console.log('[LOGIN] User device_id:', user.device_id);
         // Fetch device serial number
         let deviceSerial = null;
         let deviceId = null;
@@ -177,13 +175,8 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
             try {
                 const deviceRes = yield (0, db_1.query)('SELECT serial_number, device_id FROM device WHERE device_id = ?', [user.device_id]);
                 const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
-                console.log('[LOGIN] Device query result:', deviceRows);
                 if (deviceRows.length > 0) {
                     deviceSerial = deviceRows[0].serial_number;
-                    console.log('[LOGIN] Device serial found:', deviceSerial);
-                }
-                else {
-                    console.warn('[LOGIN] No device found for device_id:', user.device_id);
                 }
             }
             catch (deviceErr) {
@@ -191,7 +184,6 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
             }
         }
         else {
-            console.warn('[LOGIN] User has no device_id assigned. Trying to find any active device...');
             // Fallback: try to get any active device from the device table
             try {
                 const deviceRes = yield (0, db_1.query)('SELECT device_id, serial_number FROM device WHERE is_active = 1 LIMIT 1', []);
@@ -199,12 +191,8 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
                 if (deviceRows.length > 0) {
                     deviceId = deviceRows[0].device_id;
                     deviceSerial = deviceRows[0].serial_number;
-                    console.log('[LOGIN] Fallback: Using device:', { deviceId, deviceSerial });
                     // Update user's device_id in database
                     yield (0, db_1.query)('UPDATE user SET device_id = ? WHERE user_id = ?', [deviceId, user.user_id]);
-                }
-                else {
-                    console.warn('[LOGIN] No active devices found in database');
                 }
             }
             catch (fallbackErr) {
@@ -216,10 +204,6 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         yield (0, db_1.query)('UPDATE user SET refresh_token = ? WHERE user_id = ?', [refreshToken, user.user_id]);
         const hashedRefresh = hashRefreshToken(refreshToken);
         yield (0, redisHelpers_1.setSession)(`refresh:${hashedRefresh}`, String(user.user_id), 30 * 24 * 60 * 60); // 30 days
-        console.log('[LOGIN] JWT token generated:', token);
-        console.log('[LOGIN] Refresh token generated:', refreshToken);
-        console.log('[LOGIN] Device serial:', deviceSerial);
-        console.log('[LOGIN] Device ID:', deviceId);
         res.setHeader('X-Login-Info', '[LOGIN] JWT token generated');
         return res.status(200).json({
             message: 'Login successful!',
