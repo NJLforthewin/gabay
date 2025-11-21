@@ -7,13 +7,16 @@ import { fetchWithAuth } from '../utils/fetchWithAuth';
 
 const MainLayout: React.FC = () => {
   const [user, setUser] = useState<UserType | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState(true);
 
   useEffect(() => {
     async function fetchUser() {
+      setIsAuthChecking(true);
       // Check both sessionStorage and localStorage for token
       const token = sessionStorage.getItem('accessToken') || localStorage.getItem('accessToken');
       if (!token) {
         setUser(null);
+        setIsAuthChecking(false);
         return;
       }
       try {
@@ -21,11 +24,18 @@ const MainLayout: React.FC = () => {
         if (res.ok) {
           const data = await res.json();
           setUser(data);
+        } else if (res.status === 401 || res.status === 403) {
+          // Token refresh should be handled in fetchWithAuth
+          // If we still get 401/403, tokens are truly invalid
+          setUser(null);
         } else {
           setUser(null);
         }
       } catch (err) {
+        console.error('[MainLayout] Error fetching user:', err);
         setUser(null);
+      } finally {
+        setIsAuthChecking(false);
       }
     }
     fetchUser();

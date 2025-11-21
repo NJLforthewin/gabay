@@ -1,29 +1,19 @@
 import React from 'react';
-import {
-  Paper,
-  Typography,
-  Table,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableBody,
-  Alert,
-  TableContainer,
-  Box,
-  Chip,
-  Skeleton,
-  useTheme,
-  useMediaQuery,
-} from '@mui/material';
+import { Paper, Typography, TableContainer, Box, useTheme, Stack, keyframes } from '@mui/material';
 import { NotificationsActive as NotificationsActiveIcon } from '@mui/icons-material';
+import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
+import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
+import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 
-// --- MOCK DATA AND TYPES ---
-// (Assuming 'LoadingValue' is not available, using MUI Skeleton instead)
+const fadeInUp = keyframes`
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+`;
 
 type EmergencyStatus = 'Resolved' | 'Active' | 'Pending' | string;
 
 type EmergencyHistoryRow = {
-  id: string; // Added a key for mapping
+  id: string;
   type: string;
   triggeredBy: string;
   status: EmergencyStatus;
@@ -33,162 +23,104 @@ type EmergencyHistoryRow = {
 type EmergencyHistoryTabProps = {
   data: EmergencyHistoryRow[];
   loading: boolean;
-  error: string | null; // Allow null for no error
+  error: string | null;
 };
 
-// --- HELPER FUNCTION ---
+// iOS Status Badge Component
+const StatusBadge = ({ status }: { status: string }) => {
+  let color = '#8E8E93'; // Gray
+  let bg = '#F2F2F7';
+  let icon = <WarningAmberRoundedIcon sx={{ fontSize: 14 }} />;
 
-// Helper to determine chip color based on status
-const getStatusChipColor = (
-  status: EmergencyStatus
-): 'success' | 'error' | 'warning' | 'default' => {
-  switch (status.toLowerCase()) {
-    case 'resolved':
-      return 'success';
-    case 'active':
-      return 'error';
-    case 'pending':
-      return 'warning';
-    default:
-      return 'default';
+  const s = status.toLowerCase();
+  if (s === 'resolved') {
+    color = '#34C759'; bg = 'rgba(52, 199, 89, 0.15)'; icon = <CheckCircleRoundedIcon sx={{ fontSize: 14 }} />;
+  } else if (s === 'active') {
+    color = '#FF3B30'; bg = 'rgba(255, 59, 48, 0.15)'; icon = <ErrorOutlineRoundedIcon sx={{ fontSize: 14 }} />;
+  } else if (s === 'pending') {
+    color = '#FF9500'; bg = 'rgba(255, 149, 0, 0.15)';
   }
-};
 
-// --- LOADING SKELETON COMPONENT ---
-
-const TableSkeleton = ({ rows = 10 }) => {
   return (
-    <>
-      {Array.from({ length: rows }).map((_, i) => (
-        <TableRow key={i}>
-          <TableCell>
-            <Skeleton variant="text" sx={{ fontSize: '1rem' }} />
-          </TableCell>
-          <TableCell>
-            <Skeleton variant="text" sx={{ fontSize: '1rem' }} />
-          </TableCell>
-          <TableCell>
-            <Skeleton variant="text" sx={{ fontSize: '1rem' }} />
-          </TableCell>
-          <TableCell>
-            <Skeleton variant="text" sx={{ fontSize: '1rem' }} />
-          </TableCell>
-        </TableRow>
-      ))}
-    </>
+    <Box sx={{ 
+      display: 'inline-flex', alignItems: 'center', gap: 0.5,
+      px: 1, py: 0.5, borderRadius: '20px',
+      bgcolor: bg, color: color,
+      fontWeight: 600, fontSize: '0.75rem'
+    }}>
+      {icon}
+      {status}
+    </Box>
   );
 };
 
-// --- MAIN COMPONENT ---
-
-const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({
-  data,
-  loading,
-  error,
-}) => {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  
-  // Calculate container height based on row count (10 rows max)
-  const rowHeight = isMobile ? 32 : 48; // small: 32px, medium: 48px
-  const containerHeight = `${10 * rowHeight}px`;
+const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading, error }) => {
 
   return (
     <Paper
-      elevation={3}
-      sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2, backgroundColor: 'background.paper', display: 'flex', flexDirection: 'column', minHeight: 'auto', overflow: 'visible' }}
+      elevation={0}
+      sx={{
+        p: 3,
+        borderRadius: '24px',
+        bgcolor: '#FFFFFF',
+        boxShadow: '0 4px 20px rgba(0,0,0,0.05)',
+        border: '1px solid rgba(0,0,0,0.05)',
+        height: { xs: '400px', sm: '450px', md: '600px' },
+        minHeight: { xs: '400px', sm: '450px', md: '600px' },
+        minWidth: 0,
+        display: 'flex', 
+        flexDirection: 'column',
+        overflow: 'hidden'
+      }}
     >
-      {/* 1. Title */}
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-        <NotificationsActiveIcon color="primary" sx={{ mr: 1.5 }} />
-        <Typography variant="h6" component="h2" fontWeight="600" sx={{ fontSize: { xs: '1rem', sm: '1.25rem' } }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', mb: 3, gap: 1 }}>
+        <Box sx={{ p: 0.5, borderRadius: '8px', bgcolor: '#FF3B30' }}>
+           <NotificationsActiveIcon sx={{ color: 'white', fontSize: 20 }} />
+        </Box>
+        <Typography variant="h6" fontWeight={700} sx={{ letterSpacing: '-0.5px' }}>
           Emergency History
         </Typography>
       </Box>
 
-      {/* 2. Error State */}
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {error}
-        </Alert>
-      )}
-
-      {/* 3. Table Container - Fixed Header + Scrollable Body */}
-      {/* Header Table - Fixed */}
-      <Table size={isMobile ? "small" : "medium"} sx={{ width: '100%', mb: 0 }}>
-        {/* Table Head */}
-        <TableHead>
-          <TableRow>
-            <TableCell sx={{ fontWeight: 'bold', fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>Type</TableCell>
-            {!isMobile && (
-              <TableCell sx={{ fontWeight: 'bold', fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>Triggered By</TableCell>
-            )}
-            <TableCell sx={{ fontWeight: 'bold', fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>Status</TableCell>
-            <TableCell sx={{ fontWeight: 'bold', fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>Timestamp</TableCell>
-          </TableRow>
-        </TableHead>
-      </Table>
-
-      {/* Body Table - Scrollable */}
-      <TableContainer sx={{ overflowX: 'auto', overflowY: 'auto', minHeight: 0, width: '100%', maxHeight: containerHeight, '&::-webkit-scrollbar': { width: '8px' }, '&::-webkit-scrollbar-track': { backgroundColor: '#f1f1f1', borderRadius: '10px' }, '&::-webkit-scrollbar-thumb': { backgroundColor: '#888', borderRadius: '10px' }, '&::-webkit-scrollbar-thumb:hover': { backgroundColor: '#555' } }}>
-        <Table size={isMobile ? "small" : "medium"} sx={{ width: '100%', tableLayout: 'fixed' }}>
-          {/* Table Body */}
-          <TableBody>
-            {loading ? (
-              // Loading State
-              <TableSkeleton rows={15} />
-            ) : data.length === 0 ? (
-              // Empty State
-              <TableRow>
-                <TableCell colSpan={isMobile ? 3 : 4} align="center" sx={{ py: 5 }}>
-                  <Typography variant="body2" color="text.secondary">
-                    No emergency history found.
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            ) : (
-              // Data State
-              data.map((row) => (
-                <TableRow
-                  key={row.id}
-                  hover
-                  sx={{ '&:last-child td, &:last-child th': { border: 0 } }}
-                >
-                  <TableCell component="th" scope="row" sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
-                    <Typography variant="body2" sx={{ fontSize: { xs: '0.7rem', sm: '0.875rem' } }}>
-                      {row.type}
-                    </Typography>
-                  </TableCell>
-                  {!isMobile && (
-                    <TableCell sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
-                      <Typography variant="body2" sx={{ fontSize: { xs: '0.7rem', sm: '0.875rem' } }}>
-                        {row.triggeredBy}
-                      </Typography>
-                    </TableCell>
-                  )}
-                  <TableCell sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
-                    <Chip
-                      label={row.status}
-                      color={getStatusChipColor(row.status)}
-                      size="small"
-                      sx={{
-                        fontWeight: 500,
-                        fontSize: { xs: '0.6rem', sm: '0.75rem' },
-                        height: { xs: '20px', sm: '22px' },
-                      }}
-                    />
-                  </TableCell>
-                  <TableCell sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
-                    <Typography variant="body2" sx={{ fontSize: { xs: '0.65rem', sm: '0.875rem' } }} noWrap>
-                      {row.timestamp}
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      {error && <Typography color="error">{error}</Typography>}
+      
+      <Stack spacing={1.5} sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0, minWidth: 0 }}>
+        {loading ? (
+           [1,2,3,4].map(i => <Box key={i} sx={{ height: 60, bgcolor: '#F2F2F7', borderRadius: '16px' }} />)
+        ) : data.length === 0 ? (
+           <Box textAlign="center" py={4}><Typography color="text.secondary">No emergencies recorded.</Typography></Box>
+        ) : (
+           data.map((row, index) => (
+             <Box
+                key={row.id}
+                sx={{
+                  animation: `${fadeInUp} 0.3s ease-out`,
+                  animationDelay: `${index * 0.05}s`,
+                  animationFillMode: 'both',
+                  p: 2,
+                  borderRadius: '16px',
+                  border: '1px solid rgba(0,0,0,0.04)',
+                  bgcolor: '#FAFAFA',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  '&:hover': { bgcolor: '#F2F2F7' },
+                  transition: 'background-color 0.2s'
+                }}
+             >
+               <Box>
+                 <Typography variant="body1" fontWeight={600} color="#1C1C1E">
+                   {row.type}
+                 </Typography>
+                 <Typography variant="caption" color="#8E8E93" sx={{ display: 'block', mt: 0.5 }}>
+                   {row.triggeredBy} • {row.timestamp}
+                 </Typography>
+               </Box>
+               <StatusBadge status={row.status} />
+             </Box>
+           ))
+        )}
+      </Stack>
     </Paper>
   );
 };

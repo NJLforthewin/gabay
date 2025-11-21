@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import DashboardCardBoundary from './DashboardCardBoundary';
-import { Paper, Stack, Typography } from '@mui/material';
-import WarningIcon from '@mui/icons-material/Warning'; // Icon for emergency
+import { Paper, Stack, Typography, Box, Skeleton, alpha, useTheme } from '@mui/material';
+import WarningIcon from '@mui/icons-material/Warning';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
-import LoadingValue from '../../utils/LoadingValue';
-import { useTheme } from '@mui/material/styles';
+import { motion } from 'framer-motion';
 
 const fetchEmergency = async () => {
   const res = await fetchWithAuth('/api/dashboard/emergency');
@@ -14,79 +13,108 @@ const fetchEmergency = async () => {
 const DashboardEmergencyCard: React.FC = () => {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  const COLOR = '#FF3B30';
 
   useEffect(() => {
     let mounted = true;
-    let lastData: any = null;
-    const fetchAndUpdate = () => {
-      setLoading(true);
-      fetchEmergency().then(res => {
+    const fetchData = async (isBackground = false) => {
+      if (isBackground) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const res = await fetchEmergency();
+        if (mounted && res) setData(res);
+      } finally {
         if (mounted) {
-          if (res && Object.keys(res).length > 0) {
-            setData(res);
-            lastData = res;
-          } else if (lastData) {
-            setData(lastData);
-          }
           setLoading(false);
+          setRefreshing(false);
         }
-      }).catch(() => {
-        if (mounted && lastData) {
-          setData(lastData);
-          setLoading(false);
-        }
-      });
+      }
     };
-    fetchAndUpdate();
-    const interval = setInterval(fetchAndUpdate, 5000);
+    fetchData();
+    const interval = setInterval(() => fetchData(true), 5000);
     return () => { mounted = false; clearInterval(interval); };
   }, []);
 
-  // Accept both object and array response, map correct backend fields
   const emer = Array.isArray(data?.data) ? data.data[0] : Array.isArray(data) ? data[0] : data;
-  const status = !loading && emer && (emer.alert_type || emer.status) && String(emer.alert_type ?? emer.status).trim()
-    ? emer.alert_type ?? emer.status
-    : '';
-  // default trigger type value as requested
-  const triggerType = !loading && emer && emer.trigger_type && String(emer.trigger_type).trim()
-    ? emer.trigger_type
-    : '';
+  const status = !loading && emer ? (emer.alert_type || emer.status) : 'Unknown';
+  const trigger = !loading && emer ? emer.trigger_type : '-';
+  const isAlert = status && status.toLowerCase() !== 'safe' && status.toLowerCase() !== 'ready' && status !== 'Unknown';
+
+  const LoadingSkeleton = () => (
+    <Box>
+       <Skeleton variant="text" width={100} height={40} />
+       <Skeleton variant="text" width={140} height={20} sx={{ mt: 1 }} />
+    </Box>
+  );
+
   return (
     <DashboardCardBoundary>
-      <Paper 
-        elevation={2} 
-        sx={{ 
-          p: 2, 
-          borderRadius: 3, 
-          height: '100%', 
-          display: 'flex', 
-          flexDirection: 'column', 
-          justifyContent: 'space-between' 
+      <Paper
+        elevation={0}
+        sx={{
+          p: 2.5,
+          borderRadius: '24px',
+          height: '100%',
+          minHeight: 180,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          // Dynamic Background based on Alert Status
+          bgcolor: isAlert 
+             ? (isDark ? alpha(COLOR, 0.15) : '#FFF5F5') 
+             : (isDark ? '#1C1C1E' : '#FFFFFF'),
+          border: isAlert 
+             ? `1px solid ${COLOR}` 
+             : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)'),
+          position: 'relative',
+          overflow: 'hidden'
         }}
       >
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
-          <Typography variant="body2" fontWeight="600" color="text.secondary">
+        {refreshing && (
+          <Box 
+            sx={{ 
+              position: 'absolute', top: 0, left: 0, width: '100%', height: 2, 
+              background: `linear-gradient(90deg, transparent, ${theme.palette.primary.main}, transparent)`,
+              animation: 'loadingScan 1.5s infinite linear',
+              '@keyframes loadingScan': {
+                '0%': { transform: 'translateX(-100%)' },
+                '100%': { transform: 'translateX(100%)' }
+              }
+            }} 
+          />
+        )}
+        <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+          <Box sx={{ 
+            width: 36, height: 36, borderRadius: '10px',
+            background: `linear-gradient(135deg, ${COLOR} 0%, ${alpha(COLOR, 0.7)} 100%)`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            boxShadow: `0 4px 12px ${alpha(COLOR, 0.3)}`
+          }}>
+            <WarningIcon sx={{ color: 'white', fontSize: 20 }} />
+          </Box>
+          <Typography variant="caption" fontWeight={700} sx={{ color: isAlert ? COLOR : (isDark ? '#8E8E93' : '#C7C7CC'), letterSpacing: 1 }}>
             EMERGENCY
           </Typography>
-          <WarningIcon sx={{ color: theme.palette.error.main, fontSize: '2rem' }} />
         </Stack>
-        <Stack spacing={0.5}>
-          <Typography variant="caption" color="text.secondary">
-            Status
-          </Typography>
-          <Typography variant="h6" fontWeight="600" noWrap title={String(status)} component="span">
-            <LoadingValue loading={loading} value={status} height="1.55em" />
-          </Typography>
-        </Stack>
-        <Stack spacing={0.5} sx={{ mt: 1 }}>
-          <Typography variant="caption" color="text.secondary">
-            Trigger
-          </Typography>
-          <Typography variant="body2" noWrap title={String(triggerType)} component="span">
-            <LoadingValue loading={loading} value={triggerType} height="1.48em" />
-          </Typography>
-        </Stack>
+
+        {loading ? (
+           <LoadingSkeleton />
+        ) : (
+           <Box>
+             <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
+                STATUS
+             </Typography>
+             <Typography variant="h5" fontWeight={800} sx={{ color: isAlert ? COLOR : (isDark ? '#FFF' : '#1C1C1E'), textTransform: 'uppercase' }}>
+                {status}
+             </Typography>
+             <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 0.5, fontWeight: 500 }}>
+                Trigger: {trigger}
+             </Typography>
+           </Box>
+        )}
       </Paper>
     </DashboardCardBoundary>
   );

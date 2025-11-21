@@ -204,7 +204,7 @@ export default function HistoryPage() {
         setActivityTimeline(
           Array.isArray(activityData.data)
             ? activityData.data.map((row: any) => ({
-                activity: row.event_type || row.type || '-',
+                activity: row.activity_type || row.event_type || row.type || '-',
                 dateTime: row.timestamp || '-',
               }))
             : []
@@ -348,15 +348,13 @@ export default function HistoryPage() {
         </Stack>
 
         {/* RIGHT SIDEBAR */}
-        <HistorySidebar
-          summary={historyStats}
-          loading={loading}
-          error={error}
-          selectedEventType={selectedEventType}
-          setSelectedEventType={setSelectedEventType}
-          selectedDevice={selectedDevice}
-          setSelectedDevice={setSelectedDevice}
-        />
+        <Box sx={{ width: { xs: '100%', md: 380 }, flexShrink: 0 }}>
+          <HistorySidebar
+            summary={historyStats}
+            loading={loading}
+            error={error}
+          />
+        </Box>
       </Stack>
       </Box>
     </>

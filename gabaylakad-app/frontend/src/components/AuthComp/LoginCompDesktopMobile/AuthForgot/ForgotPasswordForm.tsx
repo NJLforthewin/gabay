@@ -1,52 +1,43 @@
 import React from 'react';
 import {
-    Container,
-    Paper,
-    Box,
-    Typography,
-    TextField,
-    Button,
-    Stack,
-    Alert,
-    Link,
-    CircularProgress,
-    Avatar,
-    InputAdornment
+    Container, Paper, Box, Typography, TextField, Button, 
+    Stack, Alert, Link, CircularProgress, Avatar, InputAdornment, 
+    useTheme, alpha, Collapse
 } from '@mui/material';
 
-// Import MUI Icons
-import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+// Icons
+import LockResetRoundedIcon from '@mui/icons-material/LockResetRounded';
 import EmailIcon from '@mui/icons-material/Email';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
+import ErrorRoundedIcon from '@mui/icons-material/ErrorRounded';
 
-// Define the "contract" of props this component expects
 export interface ForgotPasswordFormProps {
-    // State Values
     email: string;
     successMsg: string;
     errorMsg: string;
     previewUrl: string;
     loading: boolean;
-
-    // Event Handlers
     handleSubmit: (e: React.FormEvent) => void;
     handleGoToLogin: () => void;
-
-    // State Setters
     setEmail: (val: string) => void;
 }
 
-const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = (props) => {
-    // Destructure all props for easy use
-    const {
-        email,
-        successMsg,
-        errorMsg,
-        previewUrl,
-        loading,
-        handleSubmit,
-        handleGoToLogin,
-        setEmail
-    } = props;
+const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({
+    email, successMsg, errorMsg, previewUrl, loading,
+    handleSubmit, handleGoToLogin, setEmail
+}) => {
+    const theme = useTheme();
+    const isDark = theme.palette.mode === 'dark';
+
+    // iOS System Colors
+    const IOS_BLUE = '#007AFF';
+    const IOS_RED = '#FF3B30';
+    const IOS_GREEN = '#34C759';
+
+    const hasMessage = Boolean(successMsg || errorMsg);
+    const isError = Boolean(errorMsg);
+    const activeColor = isError ? IOS_RED : IOS_GREEN;
 
     return (
         <Box sx={{
@@ -55,47 +46,44 @@ const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = (props) => {
             alignItems: 'center',
             justifyContent: 'center',
             py: 4,
-            background: 'linear-gradient(to bottom right, #e3f2fd 0%, #e8eaf6 100%)',
+            bgcolor: isDark ? '#000' : '#F2F2F7'
         }}>
             <Container maxWidth="sm">
-                <Paper elevation={6} sx={{ p: { xs: 3, sm: 5 }, borderRadius: 3, textAlign: 'center' }}>
-                    
-                    <Avatar sx={{ mx: 'auto', mb: 2, bgcolor: 'primary.main', width: 56, height: 56 }}>
-                        <LockOutlinedIcon />
+                <Paper 
+                    elevation={0} 
+                    sx={{ 
+                        p: { xs: 3, sm: 5 }, 
+                        borderRadius: '32px', 
+                        textAlign: 'center',
+                        bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
+                        boxShadow: isDark ? 'none' : '0 20px 40px rgba(0,0,0,0.05)',
+                        border: isDark ? '1px solid rgba(255,255,255,0.1)' : 'none'
+                    }}
+                >
+                    <Avatar sx={{ 
+                        mx: 'auto', mb: 3, 
+                        bgcolor: isDark ? alpha(IOS_BLUE, 0.2) : alpha(IOS_BLUE, 0.1), 
+                        color: IOS_BLUE,
+                        width: 64, height: 64 
+                    }}>
+                        <LockResetRoundedIcon fontSize="large" />
                     </Avatar>
 
-                    <Typography component="h1" variant="h5" sx={{ mb: 2, fontWeight: 600 }}>
-                        Forgot Your Password?
+                    <Typography component="h1" variant="h4" sx={{ mb: 1.5, fontWeight: 800, letterSpacing: '-0.5px' }}>
+                        Forgot Password?
                     </Typography>
 
-                    <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-                        No problem. Enter your email below and we'll send you a link to reset it.
+                    <Typography variant="body1" color="text.secondary" sx={{ mb: 4, px: 2 }}>
+                        Enter your email address and we'll send you instructions to reset your password.
                     </Typography>
 
-                    <Box component="form" onSubmit={handleSubmit} noValidate sx={{ mt: 1 }}>
-                        <Stack spacing={2.5} alignItems="center">
+                    <Box component="form" onSubmit={handleSubmit} noValidate>
+                        <Stack spacing={2.5}>
                             
-                            {/* Show success or error messages */}
-                            {successMsg && (
-                                <Alert severity="success" sx={{ width: '100%', textAlign: 'left' }}>
-                                    {successMsg}
-                                </Alert>
-                            )}
-                            {errorMsg && (
-                                <Alert severity="error" sx={{ width: '100%', textAlign: 'left' }}>
-                                    {errorMsg}
-                                </Alert>
-                            )}
-
                             <TextField
-                                margin="normal"
-                                required
                                 fullWidth
                                 id="email"
                                 label="Email Address"
-                                name="email"
-                                autoComplete="email"
-                                autoFocus
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 disabled={loading}
@@ -105,8 +93,30 @@ const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = (props) => {
                                             <EmailIcon color="action" />
                                         </InputAdornment>
                                     ),
+                                    sx: { borderRadius: '14px' }
                                 }}
                             />
+
+                            {/* iOS STYLE ALERT MESSAGE */}
+                            <Collapse in={hasMessage}>
+                                <Alert 
+                                    severity={isError ? "error" : "success"} 
+                                    icon={isError ? <ErrorRoundedIcon fontSize="small" /> : <CheckCircleRoundedIcon fontSize="small" />}
+                                    sx={{ 
+                                        mt: 1,
+                                        borderRadius: '14px',
+                                        bgcolor: isDark ? alpha(activeColor, 0.15) : alpha(activeColor, 0.08),
+                                        color: isDark ? '#FFFFFF' : '#1C1C1E',
+                                        border: `1px solid ${alpha(activeColor, 0.2)}`,
+                                        backdropFilter: 'blur(10px)',
+                                        fontWeight: 500,
+                                        '& .MuiAlert-icon': { color: activeColor },
+                                        boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
+                                    }}
+                                >
+                                    {successMsg || errorMsg}
+                                </Alert>
+                            </Collapse>
 
                             <Button
                                 type="submit"
@@ -114,29 +124,39 @@ const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = (props) => {
                                 variant="contained"
                                 size="large"
                                 disabled={loading}
-                                sx={{ py: 1.5, textTransform: 'none', fontSize: '1rem', fontWeight: 600 }}
-                                startIcon={loading ? <CircularProgress size={24} color="inherit" /> : null}
+                                sx={{ 
+                                    py: 1.8, 
+                                    borderRadius: '16px', 
+                                    textTransform: 'none', 
+                                    fontSize: '1.05rem', 
+                                    fontWeight: 700,
+                                    bgcolor: IOS_BLUE,
+                                    boxShadow: `0 4px 14px ${alpha(IOS_BLUE, 0.35)}`,
+                                    '&:hover': { bgcolor: '#0062CC' }
+                                }}
+                                startIcon={loading && <CircularProgress size={20} color="inherit" />}
                             >
                                 {loading ? 'Sending Link...' : 'Send Reset Link'}
                             </Button>
 
-                            {/* Link for Ethereal email preview (dev only) */}
                             {previewUrl && (
-                                <Link href={previewUrl} target="_blank" rel="noopener noreferrer" variant="body2">
-                                    View Ethereal test email (Dev)
+                                <Link href={previewUrl} target="_blank" rel="noopener" underline="hover" sx={{ fontSize: '0.9rem', color: IOS_BLUE }}>
+                                    View Test Email (Dev)
                                 </Link>
                             )}
 
-                            <Link
-                                component="button"
-                                type="button"
-                                variant="body2"
-                                onClick={handleGoToLogin}
-                                sx={{ mt: 2, fontWeight: 500 }}
+                            <Button 
+                                onClick={handleGoToLogin} 
+                                startIcon={<ArrowBackIcon />} 
+                                sx={{ 
+                                    textTransform: 'none', 
+                                    fontWeight: 600, 
+                                    color: 'text.secondary',
+                                    '&:hover': { color: 'text.primary', bgcolor: 'transparent' }
+                                }}
                             >
-                                &larr; Back to Login
-                            </Link>
-
+                                Back to Login
+                            </Button>
                         </Stack>
                     </Box>
                 </Paper>

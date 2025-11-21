@@ -1,50 +1,57 @@
 import React from 'react';
-import { Paper, Stack, Typography } from '@mui/material';
-import LocationOnIcon from '@mui/icons-material/LocationOn'; // Icon for location
-import LoadingValue from '../../utils/LoadingValue'; // Assuming this component is compatible
-import { useTheme } from '@mui/material/styles';
+import { Paper, Stack, Typography, Box, alpha, useTheme } from '@mui/material';
+import LocationOnIcon from '@mui/icons-material/LocationOn';
+import LoadingValue from '../../utils/LoadingValue';
 
 const MobileLocation: React.FC<{ locationLabel?: string | null; lastSeen?: string | null; loading?: boolean }> = ({ locationLabel, lastSeen, loading = false }) => {
      const street = locationLabel && locationLabel.trim() ? locationLabel : '';
      const place = lastSeen && lastSeen.trim() ? lastSeen : '';
-
      const theme = useTheme();
+     const isDark = theme.palette.mode === 'dark';
+     
+     const COLOR = '#007AFF'; // System Blue
 
   return (
     <Paper 
-      elevation={2} 
+      elevation={0}
       sx={{ 
-        p: 2, 
-        borderRadius: 3, 
+        p: 2.5, 
+        borderRadius: '24px', 
         height: 180, 
         minHeight: 180, 
         display: 'flex', 
         flexDirection: 'column', 
-        justifyContent: 'space-between' 
+        justifyContent: 'space-between',
+        bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
+        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
+        boxShadow: isDark ? 'none' : '0 8px 24px rgba(0,0,0,0.04)'
       }}
     >
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
-        <Typography variant="body2" fontWeight="600" color="text.secondary">
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+        <Box sx={{ 
+          width: 36, height: 36, borderRadius: '10px',
+          background: `linear-gradient(135deg, ${COLOR} 0%, ${alpha(COLOR, 0.7)} 100%)`,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          boxShadow: `0 4px 12px ${alpha(COLOR, 0.3)}`
+        }}>
+          <LocationOnIcon sx={{ color: 'white', fontSize: 20 }} />
+        </Box>
+        <Typography variant="caption" fontWeight={700} sx={{ color: isDark ? '#8E8E93' : '#C7C7CC', letterSpacing: 1 }}>
           LOCATION
         </Typography>
-        <LocationOnIcon sx={{ color: theme.palette.primary.main, fontSize: '1.60rem' }} />
       </Stack>
-      <Stack spacing={0.5}>
-        <Typography variant="caption" color="text.secondary">
-          Street
+
+      <Box>
+        <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
+          CURRENTLY AT
         </Typography>
-        <Typography variant="h6" fontWeight="600" noWrap title={street} component="span" sx={{ height: '1.6em', display: 'inline-block' }}>
-          <LoadingValue loading={loading} value={street} height="1.6em" />
+        <Typography variant="h6" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', lineHeight: 1.2 }}>
+          <LoadingValue loading={loading} value={street} />
         </Typography>
-      </Stack>
-      <Stack spacing={0.5} sx={{ mt: 1 }}>
-        <Typography variant="caption" color="text.secondary">
-          Place
+        <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 0.5, fontWeight: 500 }} noWrap>
+          <LoadingValue loading={loading} value={place} />
         </Typography>
-        <Typography variant="body2" noWrap title={place} component="span" sx={{ height: '1.53em', display: 'inline-block' }}>
-          <LoadingValue loading={loading} value={place} height="1.53em" />
-        </Typography>
-      </Stack>
+      </Box>
     </Paper>
   );
 };

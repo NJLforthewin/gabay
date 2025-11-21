@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ThemeProvider } from '@mui/material/styles';
 import VerifyForm, { VerifyFormProps } from '../components/AuthComp/RegisterCompDesktopMobile/AuthVerify/VerifyForm';
+import { lightTheme } from '../theme';
 
 const Verify: React.FC = () => {
     const location = useLocation();
@@ -82,7 +84,11 @@ const Verify: React.FC = () => {
         setCode,
     };
 
-    return <VerifyForm {...formProps} />;
+    return (
+        <ThemeProvider theme={lightTheme}>
+            <VerifyForm {...formProps} />
+        </ThemeProvider>
+    );
 };
 
 export default Verify;

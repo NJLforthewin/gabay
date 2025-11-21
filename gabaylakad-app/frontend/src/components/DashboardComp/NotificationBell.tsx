@@ -23,6 +23,7 @@ interface NotificationBellProps {
   onMenuClose: () => void;
   unreadCount?: number;
   onMarkAsRead?: (alertId?: number) => void;
+  iconColor?: string;
 }
 
 const NotificationBell: React.FC<NotificationBellProps> = ({
@@ -34,6 +35,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
   onMenuClose,
   unreadCount = 0,
   onMarkAsRead,
+  iconColor,
 }) => {
   const navigate = useNavigate();
   const theme = useTheme();
@@ -56,7 +58,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
         <IconButton 
           color="inherit" 
           onClick={onBellClick} 
-          sx={{ position: 'relative' }}
+          sx={{ position: 'relative', ...(iconColor && { color: iconColor }) }}
           aria-label="notifications"
         >
           <NotificationsIcon />

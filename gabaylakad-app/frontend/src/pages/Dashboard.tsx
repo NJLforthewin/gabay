@@ -62,12 +62,17 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
           setLoadingError('Received empty response from API');
           throw new Error("Received empty response from API");
         }
-        if (result && (result.error === 'Unable to load dashboard. Please try again.' || result.error === 'Unauthorized' || result.error?.name === 'TokenExpiredError')) {
+        // Only logout if we get explicit Unauthorized - fetchWithAuth handles token refresh
+        if (result?.error === 'Unauthorized') {
+          console.log('[Dashboard] Explicit Unauthorized error, user logged out by server');
           sessionStorage.removeItem('accessToken');
           sessionStorage.removeItem('refreshToken');
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
           window.location.href = '/login';
+        } else if (result?.error) {
+          // Other errors - show to user but don't logout
+          setLoadingError(result.error || 'Unable to load dashboard. Please try again.');
         } else {
           setData(result);
           if (result.user) {
@@ -76,6 +81,8 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
         }
       })
       .catch((err: any) => {
+        // Network/catch errors - don't logout, just show error
+        console.error('[Dashboard] Fetch error:', err);
         setLoadingError('Unable to load dashboard. Please check your connection and try again.');
       });
   }, [setContextUser]);
@@ -186,10 +193,10 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
           </Box>
         </Stack>
         <Stack direction="row" spacing={3} sx={{ mt: 3 }}>
-          <Box sx={{ flex: 1, height: 450 }}>
+          <Box sx={{ flex: 1, height: 420 }}>
             <DashboardActivityLogCard />
           </Box>
-          <Box sx={{ flex: 1, height: 450 }}>
+          <Box sx={{ flex: 1, height: 420 }}>
             <DashboardSensorCard />
           </Box>
         </Stack>

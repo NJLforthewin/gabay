@@ -1,8 +1,7 @@
 import React from 'react';
-import { Paper, Stack, Typography } from '@mui/material';
-import WarningIcon from '@mui/icons-material/Warning'; // Icon for emergency
-import LoadingValue from '../../utils/LoadingValue'; // Assuming this component is compatible
-import { useTheme } from '@mui/material/styles';
+import { Paper, Stack, Typography, Box, alpha, useTheme } from '@mui/material';
+import WarningIcon from '@mui/icons-material/Warning';
+import LoadingValue from '../../utils/LoadingValue';
 
 const MobileEmergency: React.FC<{ status: string; triggerType: string; loading?: boolean }> = ({ 
   status = 'READY',
@@ -12,42 +11,52 @@ const MobileEmergency: React.FC<{ status: string; triggerType: string; loading?:
   const state = status && String(status).trim() ? status : '';
   const trigger = triggerType && String(triggerType).trim() ? triggerType : '';
   const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+
+  const COLOR = '#FF3B30'; // System Red
+  const isAlert = state.toLowerCase() !== 'safe' && state.toLowerCase() !== 'ready';
 
   return (
     <Paper 
-      elevation={2} 
+      elevation={0}
       sx={{ 
-        p: 2, 
-        borderRadius: 3, 
+        p: 2.5, 
+        borderRadius: '24px', 
         height: 180, 
         minHeight: 180, 
         display: 'flex', 
         flexDirection: 'column', 
-        justifyContent: 'space-between' 
+        justifyContent: 'space-between',
+        bgcolor: isAlert ? (isDark ? alpha(COLOR, 0.15) : '#FFF5F5') : (isDark ? '#1C1C1E' : '#FFFFFF'),
+        border: isAlert ? `1px solid ${COLOR}` : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)'),
+        boxShadow: isDark ? 'none' : '0 8px 24px rgba(0,0,0,0.04)'
       }}
     >
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
-        <Typography variant="body2" fontWeight="600" color="text.secondary">
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+        <Box sx={{ 
+          width: 36, height: 36, borderRadius: '10px',
+          background: `linear-gradient(135deg, ${COLOR} 0%, ${alpha(COLOR, 0.7)} 100%)`,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          boxShadow: `0 4px 12px ${alpha(COLOR, 0.3)}`
+        }}>
+          <WarningIcon sx={{ color: 'white', fontSize: 20 }} />
+        </Box>
+        <Typography variant="caption" fontWeight={700} sx={{ color: isAlert ? COLOR : (isDark ? '#8E8E93' : '#C7C7CC'), letterSpacing: 1 }}>
           EMERGENCY
         </Typography>
-        <WarningIcon sx={{ color: theme.palette.primary.main, fontSize: '1.60rem' }} />
       </Stack>
-      <Stack spacing={0.5}>
-        <Typography variant="caption" color="text.secondary">
-          State
+
+      <Box>
+        <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
+          STATUS
         </Typography>
-        <Typography variant="h6" fontWeight="600" noWrap title={state} component="span">
-          <LoadingValue loading={loading} value={state} height="1.55em" />
+        <Typography variant="h5" fontWeight={800} sx={{ color: isAlert ? COLOR : (isDark ? '#FFF' : '#1C1C1E'), textTransform: 'uppercase' }}>
+          <LoadingValue loading={loading} value={state} />
         </Typography>
-      </Stack>
-      <Stack spacing={0.5} sx={{ mt: 1 }}>
-        <Typography variant="caption" color="text.secondary">
-          Trigger
+        <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 0.5, fontWeight: 500 }}>
+          Trigger: <LoadingValue loading={loading} value={trigger} />
         </Typography>
-        <Typography variant="body2" noWrap title={trigger} component="span">
-          <LoadingValue loading={loading} value={trigger} height="1.48em" />
-        </Typography>
-      </Stack>
+      </Box>
     </Paper>
   );
 };

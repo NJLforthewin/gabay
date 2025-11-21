@@ -7,7 +7,6 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import MobileHeaderCard from '../components/DashboardComp/DashboardCardMobile/MobileHeaderCard';
-import ExportButtons from '../components/DashboardComp/ExportButtons';
 import DashboardLocationCard from '../components/DashboardComp/DashboardCard/DashboardLocationCard';
 import DashboardBatteryCard from '../components/DashboardComp/DashboardCard/DashboardBatteryCard';
 import DashboardActivityCard from '../components/DashboardComp/DashboardCard/DashboardActivityCard';
@@ -102,18 +101,8 @@ const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
         </Stack>
         {/* ----- END FIX ----- */}
 
-        {/* Export Buttons */}
-        <Stack 
-          direction="row" 
-          spacing={2} 
-          justifyContent="center" 
-          sx={{ my: 3 }}
-        >
-          <ExportButtons activityLog={data?.activityLog || []} />
-        </Stack>
-
         {/* Activity Log */}
-        <Box>
+        <Box sx={{ mt: 2 }}>
           <DashboardActivityLogCard />
         </Box>
       </main>

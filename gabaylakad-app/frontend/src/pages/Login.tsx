@@ -1,7 +1,10 @@
 import React, { useState, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ThemeProvider } from '@mui/material/styles';
 import { UserContext } from './Profile';
 import LoginForm, { LoginFormProps } from '../components/AuthComp/LoginCompDesktopMobile/LoginForm';
+import { AUTH_MESSAGES } from '../constants/authMessages';
+import { lightTheme } from '../theme';
 
 const Login: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -31,7 +34,7 @@ const Login: React.FC = () => {
     setSuccessMsg('');
 
     if (!email || !password) {
-      setErrorMsg('Please enter both email and password.');
+      setErrorMsg(AUTH_MESSAGES.LOGIN.VALIDATION_ERROR);
       return;
     }
 
@@ -87,7 +90,7 @@ const Login: React.FC = () => {
         }
 
         // Show success message
-        setSuccessMsg('Login successful! Redirecting...');
+        setSuccessMsg(AUTH_MESSAGES.LOGIN.SUCCESS);
         setErrorMsg('');
 
         // Fetch user profile (optional)
@@ -107,9 +110,9 @@ const Login: React.FC = () => {
           navigate('/dashboard');
         }, 1200);
       } else {
-        let message = data.message || 'Login failed! Please check your credentials.';
+        let message = data.message || AUTH_MESSAGES.LOGIN.DEFAULT_ERROR;
         if (res.status === 401) {
-          message = 'Invalid email or password.';
+          message = AUTH_MESSAGES.LOGIN.INVALID_CREDENTIALS;
         } else if (res.status === 404) {
           message = 'User not found.';
         }
@@ -117,7 +120,7 @@ const Login: React.FC = () => {
         setSuccessMsg('');
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Network error occurred. Please try again later.');
+      setErrorMsg(err.message || AUTH_MESSAGES.LOGIN.NETWORK_ERROR);
       setSuccessMsg('');
     } finally {
       setLoading(false);
@@ -143,7 +146,11 @@ const Login: React.FC = () => {
     setRememberMe,
   };
 
-  return <LoginForm {...formProps} />;
+  return (
+    <ThemeProvider theme={lightTheme}>
+      <LoginForm {...formProps} />
+    </ThemeProvider>
+  );
 };
 
 export default Login;

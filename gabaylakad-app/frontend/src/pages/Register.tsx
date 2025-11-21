@@ -1,8 +1,15 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ThemeProvider } from '@mui/material/styles';
 import RegisterForm, { RegisterFormProps } from '../components/AuthComp/RegisterCompDesktopMobile/RegisterForm';
+import { AUTH_MESSAGES } from '../constants/authMessages';
+import { lightTheme } from '../theme';
 
 const Register: React.FC = () => {
+    const navigate = useNavigate();
+    const apiUrl = process.env.REACT_APP_API_URL;
+
+    // --- STATE MANAGEMENT ---
     const [firstName, setFirstName] = useState('');
     const [lastName, setLastName] = useState('');
     const [phoneNumber, setPhoneNumber] = useState('');
@@ -12,94 +19,49 @@ const Register: React.FC = () => {
     const [serialNumber, setSerialNumber] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    
+    // Beneficiary State
     const [userFullName, setUserFullName] = useState('');
     const [userBirthdate, setUserBirthdate] = useState<Date | null>(null);
     const [userPhoneNumber, setUserPhoneNumber] = useState('');
     const [impairmentLevel, setImpairmentLevel] = useState('');
+    
+    // UX State
     const [terms, setTerms] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [loading, setLoading] = useState(false);
+    
+    // Error/Success State
     const [errorMsg, setErrorMsg] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
-    const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-    const apiUrl = process.env.REACT_APP_API_URL;
-    const validateEmailInline = async (val: string) => {
-        setEmail(val);
-        setErrors((prev) => ({ ...prev, email: '' }));
-        if (!isEmailValid(val)) {
-            setErrors((prev) => ({ ...prev, email: 'Invalid email format' }));
-            return;
-        }
-        try {
-            const res = await fetch(`${apiUrl}/api/auth/check-email`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: val })
-            });
-            const data = await res.json();
-            if (!data.valid) {
-                setErrors((prev) => ({ ...prev, email: data.message }));
-            }
-        } catch (err) {
-            setErrors((prev) => ({ ...prev, email: 'Error checking email' }));
-        }
-    };
-
-    const validatePhoneInline = async (val: string) => {
-        setPhoneNumber(val);
-        setErrors((prev) => ({ ...prev, phoneNumber: '' }));
-        if (!isPhoneValid(val)) {
-            setErrors((prev) => ({ ...prev, phoneNumber: 'Must be 11 digits' }));
-            return;
-        }
-        try {
-            const res = await fetch(`${apiUrl}/api/auth/check-phone`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone_number: val })
-            });
-            const data = await res.json();
-            if (!data.valid) {
-                setErrors((prev) => ({ ...prev, phoneNumber: data.message }));
-            }
-        } catch (err) {
-            setErrors((prev) => ({ ...prev, phoneNumber: 'Error checking phone number' }));
-        }
-    };
-
-    const validateSerialInline = async (val: string) => {
-        setSerialNumber(val);
-        setErrors((prev) => ({ ...prev, serialNumber: '' }));
-        if (!val) {
-            setErrors((prev) => ({ ...prev, serialNumber: 'Device serial number is required' }));
-            return;
-        }
-        try {
-            const res = await fetch(`${apiUrl}/api/auth/check-serial`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ serial_number: val })
-            });
-            const data = await res.json();
-            if (!data.valid) {
-                setErrors((prev) => ({ ...prev, serialNumber: data.message }));
-            }
-        } catch (err) {
-            setErrors((prev) => ({ ...prev, serialNumber: 'Error checking serial number' }));
-        }
-    };
-    const navigate = useNavigate();
-
-    // --- Validation Helpers ---
+    // --- HELPERS ---
+    const isEmailValid = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     const isPhoneValid = (num: string) => /^\d{11}$/.test(num);
+    const isNameValid = (name: string) => /^[a-zA-Z\s]*$/.test(name) && name.trim().length > 0;
+    
+    // Strict Serial Validation: GL001 to GL100
+    const isSerialValid = (serial: string) => {
+        const match = serial.toUpperCase().match(/^GL(\d+)$/);
+        if (!match) return false;
+        const num = parseInt(match[1], 10);
+        return num >= 1 && num <= 100;
+    };
+
+    const isPasswordStrong = (pwd: string) => {
+        // Min 9 chars, 1 uppercase, 1 special char
+        return pwd.length >= 9 && /[A-Z]/.test(pwd) && /[!@#$%^&*]/.test(pwd);
+    };
+
     const isBirthdateValid = (date: Date | null) => {
         if (!date) return false;
         const today = new Date();
         const age = today.getFullYear() - date.getFullYear();
         return age >= 1 && age <= 120;
     };
+
     const getAgeFromBirthdate = (date: Date | null) => {
         if (!date) return '';
         const today = new Date();
@@ -110,49 +72,171 @@ const Register: React.FC = () => {
         }
         return age;
     };
-    const isEmailValid = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
-    // --- Event Handlers ---
-    const handleClickShowPassword = () => setShowPassword((show) => !show);
-    const handleClickShowConfirmPassword = () => setShowConfirmPassword((show) => !show);
-    const handleMouseDownPassword = (event: React.MouseEvent<HTMLButtonElement>) => {
-        event.preventDefault();
+    // --- INLINE VALIDATORS (UX Improvement: Immediate Feedback) ---
+
+    const validateEmailInline = async (val: string) => {
+        setEmail(val);
+        setErrors((prev) => ({ ...prev, email: '' })); // Clear prev error
+        
+        if (!val) return;
+        if (!isEmailValid(val)) {
+            setErrors((prev) => ({ ...prev, email: 'Please enter a valid email address.' }));
+            return;
+        }
+        
+        // Check uniqueness asynchronously
+        try {
+            const res = await fetch(`${apiUrl}/api/auth/check-email`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: val })
+            });
+            const data = await res.json();
+            if (!data.valid) {
+                setErrors((prev) => ({ ...prev, email: 'This email is already registered.' }));
+            }
+        } catch (err) {
+            // Silent fail on network check during typing
+        }
     };
-    const handleGoToLogin = () => navigate('/');
+
+    const validatePhoneInline = async (val: string) => {
+        const filtered = val.replace(/[^0-9]/g, '').slice(0, 11);
+        setPhoneNumber(filtered);
+        setErrors((prev) => ({ ...prev, phoneNumber: '' }));
+        
+        if (!filtered) return;
+        if (!isPhoneValid(filtered)) {
+            setErrors((prev) => ({ ...prev, phoneNumber: 'Phone number must be 11 digits.' }));
+            return;
+        }
+
+        try {
+            const res = await fetch(`${apiUrl}/api/auth/check-phone`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ phone_number: filtered })
+            });
+            const data = await res.json();
+            if (!data.valid) {
+                setErrors((prev) => ({ ...prev, phoneNumber: 'This phone number is already in use.' }));
+            }
+        } catch (err) {
+            // Silent fail
+        }
+    };
+
+    const validateSerialInline = async (val: string) => {
+        const upperVal = val.toUpperCase();
+        setSerialNumber(upperVal);
+        setErrors((prev) => ({ ...prev, serialNumber: '' }));
+        
+        if (!upperVal) return;
+        if (!isSerialValid(upperVal)) {
+            setErrors((prev) => ({ ...prev, serialNumber: 'Format must be GL001 to GL100.' }));
+            return;
+        }
+
+        try {
+            const res = await fetch(`${apiUrl}/api/auth/check-serial`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ serial_number: upperVal })
+            });
+            const data = await res.json();
+            if (!data.valid) {
+                setErrors((prev) => ({ ...prev, serialNumber: 'This device is already assigned.' }));
+            }
+        } catch (err) {
+             // Silent fail
+        }
+    };
+
+    const validateNameInline = (val: string, field: 'firstName' | 'lastName') => {
+        const filtered = val.replace(/[^a-zA-Z\s]/g, '');
+        if (field === 'firstName') setFirstName(filtered);
+        else setLastName(filtered);
+
+        setErrors((prev) => {
+            const newErrors = { ...prev };
+            if (!filtered.trim()) newErrors[field] = `${field === 'firstName' ? 'First' : 'Last'} name is required.`;
+            else delete newErrors[field];
+            return newErrors;
+        });
+    };
+
+    const validatePasswordInline = (val: string) => {
+        setPassword(val);
+        setErrors((prev) => {
+            const newErrors = { ...prev };
+            if (!val) newErrors.password = 'Password is required.';
+            else if (!isPasswordStrong(val)) newErrors.password = 'Weak password (min 9 chars, 1 uppercase, 1 symbol).';
+            else delete newErrors.password;
+            
+            // Check confirm password live
+            if (confirmPassword && val !== confirmPassword) newErrors.confirmPassword = 'Passwords do not match.';
+            else if (confirmPassword && val === confirmPassword) delete newErrors.confirmPassword;
+            
+            return newErrors;
+        });
+    };
+
+    const validateConfirmPasswordInline = (val: string) => {
+        setConfirmPassword(val);
+        setErrors((prev) => {
+            const newErrors = { ...prev };
+            if (val !== password) newErrors.confirmPassword = 'Passwords do not match.';
+            else delete newErrors.confirmPassword;
+            return newErrors;
+        });
+    };
+
+    const validateUserPhoneInline = (val: string) => {
+        const filtered = val.replace(/[^0-9]/g, '').slice(0, 11);
+        setUserPhoneNumber(filtered);
+        setErrors((prev) => {
+            const newErrors = { ...prev };
+            if (filtered && !isPhoneValid(filtered)) newErrors.userPhoneNumber = 'Must be 11 digits.';
+            else delete newErrors.userPhoneNumber;
+            return newErrors;
+        });
+    };
+
+    // --- FORM SUBMISSION ---
+
     const validateForm = () => {
         const newErrors: { [key: string]: string } = {};
-        if (!firstName) newErrors.firstName = 'First name is required';
-        if (!lastName) newErrors.lastName = 'Last name is required';
-        if (!phoneNumber) newErrors.phoneNumber = 'Caregiver phone number is required';
-        else if (!isPhoneValid(phoneNumber)) newErrors.phoneNumber = 'Must be 11 digits';
-        if (!email) newErrors.email = 'Email is required';
-        else if (!isEmailValid(email)) newErrors.email = 'Invalid email format';
-        if (!relationship) newErrors.relationship = 'Relationship is required';
-        if (relationship === 'Other' && !otherRelationship) newErrors.otherRelationship = 'Please specify relationship';
-        if (!serialNumber) newErrors.serialNumber = 'Device serial number is required';
-        if (!password) newErrors.password = 'Password is required';
-        else if (password.length < 8) newErrors.password = 'Password must be at least 8 characters';
-        if (!confirmPassword) newErrors.confirmPassword = 'Confirm password is required';
-        else if (password !== confirmPassword) newErrors.confirmPassword = 'Passwords do not match';
-        if (!userFullName) newErrors.userFullName = 'Full name of person to monitor is required';
-        if (!userBirthdate) newErrors.userBirthdate = 'Birthdate is required';
-        else if (!isBirthdateValid(userBirthdate)) newErrors.userBirthdate = 'Enter a valid birthdate (age 1-120)';
-        if (userPhoneNumber && !isPhoneValid(userPhoneNumber)) newErrors.userPhoneNumber = 'Must be 11 digits';
-        if (!impairmentLevel) newErrors.impairmentLevel = 'Impairment level is required';
-        if (!terms) newErrors.terms = 'You must agree to the terms';
+        
+        if (!firstName) newErrors.firstName = 'First name is required.';
+        if (!lastName) newErrors.lastName = 'Last name is required.';
+        if (!phoneNumber || !isPhoneValid(phoneNumber)) newErrors.phoneNumber = 'Valid phone number required.';
+        if (!email || !isEmailValid(email)) newErrors.email = 'Valid email required.';
+        if (!relationship) newErrors.relationship = 'Please select a relationship.';
+        if (relationship === 'Other' && !otherRelationship) newErrors.otherRelationship = 'Please specify.';
+        
+        if (!serialNumber || !isSerialValid(serialNumber)) newErrors.serialNumber = 'Valid device serial required.';
+        
+        if (!password || !isPasswordStrong(password)) newErrors.password = 'Password does not meet requirements.';
+        if (password !== confirmPassword) newErrors.confirmPassword = 'Passwords do not match.';
+        
+        if (!userFullName) newErrors.userFullName = 'Beneficiary name is required.';
+        if (!userBirthdate || !isBirthdateValid(userBirthdate)) newErrors.userBirthdate = 'Valid birthdate required.';
+        if (userPhoneNumber && !isPhoneValid(userPhoneNumber)) newErrors.userPhoneNumber = 'Invalid beneficiary phone.';
+        if (!impairmentLevel) newErrors.impairmentLevel = 'Select impairment level.';
+        if (!terms) newErrors.terms = 'You must agree to the terms.';
 
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
     };
 
-    // --- Submit Handler (with the API call) ---
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setErrorMsg('');
         setSuccessMsg('');
 
         if (!validateForm()) {
-            setErrorMsg("Please fix the errors in the form.");
+            setErrorMsg(AUTH_MESSAGES.REGISTER.VALIDATION_ERROR);
             return;
         }
 
@@ -161,7 +245,7 @@ const Register: React.FC = () => {
         const blind_age = getAgeFromBirthdate(userBirthdate);
 
         try {
-            const res = await fetch(`${process.env.REACT_APP_API_URL}/api/auth/register`, {
+            const res = await fetch(`${apiUrl}/api/auth/register`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -175,60 +259,76 @@ const Register: React.FC = () => {
 
             const contentType = res.headers.get("content-type");
             if (!contentType || !contentType.includes("application/json")) {
-                 throw new Error("Server sent an unexpected response. (Not JSON)");
+                 throw new Error("Unexpected server response.");
             }
 
             const data = await res.json();
-            console.log('Register response:', data);
 
             if (res.ok) {
-                setSuccessMsg(`Registration successful! Device Serial: ${data.serial_number || serialNumber}. Redirecting...`);
-                if (data.token) { // If backend auto-verifies and sends token
+                setSuccessMsg(AUTH_MESSAGES.REGISTER.SUCCESS);
+                // Logic for redirect based on whether token is present
+                if (data.token) { 
                     sessionStorage.setItem('token', data.token);
                     setTimeout(() => navigate('/dashboard'), 2000);
-                } else { // Redirect to verification page
+                } else { 
                     setTimeout(() => navigate(`/verify?email=${encodeURIComponent(email)}`), 2000);
                 }
             } else {
-                let specificError = data.message || 'Registration failed!';
-                if (data.message && data.message.toLowerCase().includes('already assigned')) {
-                    specificError = 'Device serial number is already assigned. Please use a different device.';
-                } else if (data.message && (data.message.toLowerCase().includes('already exists') || data.message.toLowerCase().includes('duplicate entry'))) {
-                    // Check for duplicate email/phone or device
-                    if (data.message.toLowerCase().includes('serial')) {
-                         specificError = 'Device serial number is already assigned. Please use a different device.';
-                    } else {
-                         specificError = 'An account with this Email or Phone Number already exists.';
-                    }
+                // Map backend errors to User Friendly "iOS style" messages
+                let friendlyError = data.message || 'Registration failed.';
+                const lowerMsg = friendlyError.toLowerCase();
+
+                if (lowerMsg.includes('serial') || lowerMsg.includes('assigned')) {
+                    friendlyError = 'This device serial number is already in use.';
+                } else if (lowerMsg.includes('email') && lowerMsg.includes('exist')) {
+                    friendlyError = 'This email address is already registered.';
+                } else if (lowerMsg.includes('phone') && lowerMsg.includes('exist')) {
+                    friendlyError = 'This phone number is already registered.';
                 }
-                setErrorMsg(specificError);
+                
+                setErrorMsg(friendlyError);
             }
         } catch (err: any) {
-            setErrorMsg(err.message || 'A network error occurred. Please try again.');
-            console.error('Register network error:', err);
+            setErrorMsg(AUTH_MESSAGES.REGISTER.NETWORK_ERROR);
         } finally {
             setLoading(false);
         }
     };
 
-    // Bundle all state and handlers into a props object
+    // --- EVENT HANDLERS ---
+    const handleClickShowPassword = () => setShowPassword((show) => !show);
+    const handleClickShowConfirmPassword = () => setShowConfirmPassword((show) => !show);
+    const handleMouseDownPassword = (event: React.MouseEvent<HTMLButtonElement>) => {
+        event.preventDefault();
+    };
+    const handleGoToLogin = () => navigate('/');
+
+    // --- PROPS BUNDLE ---
     const formProps: RegisterFormProps = {
         firstName, lastName, phoneNumber, email, relationship, otherRelationship,
         serialNumber, password, confirmPassword, userFullName, userBirthdate,
         userPhoneNumber, impairmentLevel, terms, showPassword,
         showConfirmPassword, loading, errorMsg, successMsg, errors,
         handleSubmit, handleGoToLogin,
-        handleClickShowPassword, handleClickShowConfirmPassword, handleMouseDownPassword,
-        setFirstName, setLastName,
+        handleClickShowPassword, 
+        handleClickShowConfirmPassword, 
+        handleMouseDownPassword,
+        setFirstName: (v) => validateNameInline(v, 'firstName'),
+        setLastName: (v) => validateNameInline(v, 'lastName'),
         setPhoneNumber: validatePhoneInline,
         setEmail: validateEmailInline,
         setRelationship, setOtherRelationship,
         setSerialNumber: validateSerialInline,
-        setPassword, setConfirmPassword,
-        setUserFullName, setUserBirthdate, setUserPhoneNumber, setImpairmentLevel, setTerms
+        setPassword: validatePasswordInline,
+        setConfirmPassword: validateConfirmPasswordInline,
+        setUserFullName, setUserBirthdate, setUserPhoneNumber: validateUserPhoneInline, setImpairmentLevel, setTerms
     };
 
-    return <RegisterForm {...formProps} />;
+    return (
+        <ThemeProvider theme={lightTheme}>
+            <RegisterForm {...formProps} />
+        </ThemeProvider>
+    );
 };
 
 export default Register;

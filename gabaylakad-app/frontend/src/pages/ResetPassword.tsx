@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import { ThemeProvider } from '@mui/material/styles';
 // Import the "design" component
 import ResetPasswordForm, { ResetPasswordFormProps } from '../components/AuthComp/RegisterCompDesktopMobile/AuthReset/ResetPasswordForm';
+import { lightTheme } from '../theme';
 
 // This is your page component
 const ResetPassword: React.FC = () => {
@@ -101,7 +103,11 @@ const ResetPassword: React.FC = () => {
     };
 
     // Render the "dumb" form component and pass it all the props
-    return <ResetPasswordForm {...formProps} />;
+    return (
+        <ThemeProvider theme={lightTheme}>
+            <ResetPasswordForm {...formProps} />
+        </ThemeProvider>
+    );
 };
 
 export default ResetPassword;

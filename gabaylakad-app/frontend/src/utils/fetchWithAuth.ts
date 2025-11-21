@@ -1,14 +1,18 @@
 // Central fetch wrapper to always attach the correct Authorization header
-// Checks both sessionStorage and localStorage for 'accessToken'
+// Includes automatic token refresh on 401/403 responses with retry logic
 
 export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) {
   let token = sessionStorage.getItem('accessToken') || localStorage.getItem('accessToken');
+  const refreshToken = sessionStorage.getItem('refreshToken') || localStorage.getItem('refreshToken');
+  const isSessionStorage = !!sessionStorage.getItem('accessToken');
+  
   if (!init.headers) init.headers = {};
   if (token) {
     (init.headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
   } else {
     console.warn('[fetchWithAuth] No accessToken found in storage.');
   }
+  
   let response: Response;
   try {
     response = await fetch(input, init);
@@ -16,16 +20,87 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
     // Network error
     throw new Error('Network error. Please check your connection.');
   }
-  // Check for refreshed token in response headers
+  
+  // Check for refreshed token in response headers (sliding window expiration)
   const refreshedToken = response.headers.get('X-Refreshed-Token');
   if (refreshedToken) {
     // Update the token in the same storage where it was found
-    if (sessionStorage.getItem('accessToken')) {
+    if (isSessionStorage) {
       sessionStorage.setItem('accessToken', refreshedToken);
-    } else if (localStorage.getItem('accessToken')) {
+    } else {
       localStorage.setItem('accessToken', refreshedToken);
     }
+    console.log('[fetchWithAuth] Token refreshed via sliding window');
   }
+  
+  // Handle 401/403 - Try to refresh token and retry
+  if ((response.status === 401 || response.status === 403) && refreshToken && token) {
+    console.log('[fetchWithAuth] Got 401/403, attempting to refresh token...');
+    
+    try {
+      const refreshRes = await fetch(`${process.env.REACT_APP_API_URL}/api/auth/refresh-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken })
+      });
+      
+      if (refreshRes.ok) {
+        const refreshData = await refreshRes.json();
+        const newAccessToken = refreshData.token;
+        const newRefreshToken = refreshData.refreshToken;
+        
+        // Store new tokens in same location as old ones
+        if (isSessionStorage) {
+          sessionStorage.setItem('accessToken', newAccessToken);
+          sessionStorage.setItem('refreshToken', newRefreshToken);
+        } else {
+          localStorage.setItem('accessToken', newAccessToken);
+          localStorage.setItem('refreshToken', newRefreshToken);
+        }
+        
+        console.log('[fetchWithAuth] Token refreshed successfully, retrying request...');
+        
+        // Retry the original request with new token
+        if (!init.headers) init.headers = {};
+        (init.headers as Record<string, string>)["Authorization"] = `Bearer ${newAccessToken}`;
+        
+        try {
+          response = await fetch(input, init);
+          
+          // Check for another refreshed token in retry response
+          const retriedRefreshedToken = response.headers.get('X-Refreshed-Token');
+          if (retriedRefreshedToken) {
+            if (isSessionStorage) {
+              sessionStorage.setItem('accessToken', retriedRefreshedToken);
+            } else {
+              localStorage.setItem('accessToken', retriedRefreshedToken);
+            }
+          }
+          
+          return response;
+        } catch (retryErr) {
+          throw new Error('Failed to retry request after token refresh');
+        }
+      } else {
+        // Refresh failed - tokens are invalid, user must log in again
+        console.error('[fetchWithAuth] Token refresh failed, clearing tokens');
+        sessionStorage.removeItem('accessToken');
+        sessionStorage.removeItem('refreshToken');
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        window.location.href = '/login';
+      }
+    } catch (err) {
+      console.error('[fetchWithAuth] Token refresh error:', err);
+      // Clear tokens and redirect to login
+      sessionStorage.removeItem('accessToken');
+      sessionStorage.removeItem('refreshToken');
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      window.location.href = '/login';
+    }
+  }
+  
   return response;
 }
 

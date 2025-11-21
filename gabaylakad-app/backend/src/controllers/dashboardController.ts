@@ -46,14 +46,27 @@ export const getDeviceStatus = async (req: Request, res: Response) => {
 
 export const getSensorLog = async (req: Request, res: Response) => {
     try {
-        // Fetch the latest 20 sensor events (can adjust as needed)
+        // Get current user's device_id
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows as any[];
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        
+        // Fetch the latest 20 sensor events for THIS user's device only
         const [rows] = await pool.query(`
             SELECT al.id, al.device_id, d.serial_number, al.event_type, al.payload, al.timestamp
             FROM activity_log al
             JOIN device d ON al.device_id = d.device_id
+            WHERE al.device_id = ?
             ORDER BY al.timestamp DESC
             LIMIT 20
-        `);
+        `, [deviceId]);
         // Parse payload JSON and flatten for frontend
         const data = (rows as RowDataPacket[]).map(row => {
             let payload = {};
@@ -143,6 +156,19 @@ export interface DeviceLocation {
 }
 export const getEmergencyStatus = async (req: Request, res: Response) => {
     try {
+        // Get current user's device_id
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows as any[];
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        
+        // Get emergency status ONLY for THIS user's device
         const [rows] = await pool.query(`
             SELECT d.device_id AS device_id, d.serial_number, a.alert_id AS alert_id, a.alert_type, a.alert_description, a.created_at,
                    a.trigger_type
@@ -150,11 +176,11 @@ export const getEmergencyStatus = async (req: Request, res: Response) => {
             LEFT JOIN (
                 SELECT alert.* FROM alert
                 INNER JOIN (
-                    SELECT device_id, MAX(created_at) AS max_created FROM alert WHERE alert_type = 'emergency' GROUP BY device_id
+                    SELECT device_id, MAX(created_at) AS max_created FROM alert WHERE device_id = ? AND alert_type = 'emergency' GROUP BY device_id
                 ) latest ON alert.device_id = latest.device_id AND alert.created_at = latest.max_created AND alert.alert_type = 'emergency'
             ) a ON d.device_id = a.device_id
-            ORDER BY d.device_id ASC
-        `);
+            WHERE d.device_id = ?
+        `, [deviceId, deviceId]);
         // Ensure trigger_type is always present in the response
         const mappedRows = (rows as any[]).map(row => ({
             ...row,
@@ -168,15 +194,27 @@ export const getEmergencyStatus = async (req: Request, res: Response) => {
 
 export const getNightReflectorStatus = async (req: Request, res: Response) => {
     try {
+        // Get current user's device_id
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows as any[];
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        
+        // Get night reflector status ONLY for THIS user's device
         const [rows] = await pool.query(`
             SELECT n.device_id, d.serial_number, n.status, n.timestamp AS last_checked
             FROM night_reflector_status n
             JOIN device d ON n.device_id = d.device_id
-            WHERE n.timestamp = (
-                SELECT MAX(timestamp) FROM night_reflector_status WHERE device_id = n.device_id
+            WHERE n.device_id = ? AND n.timestamp = (
+                SELECT MAX(timestamp) FROM night_reflector_status WHERE device_id = ?
             )
-            ORDER BY n.device_id ASC
-        `);
+        `, [deviceId, deviceId]);
         // Ensure last_checked is always present in the response
         const mappedRows = (rows as any[]).map(row => ({
             ...row,
@@ -190,6 +228,19 @@ export const getNightReflectorStatus = async (req: Request, res: Response) => {
 
 export const getActivityLog = async (req: Request, res: Response) => {
     try {
+        // Get current user's device_id
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows as any[];
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        
+        // Get activity log ONLY for THIS user's device
         const [rows] = await pool.query(`
             SELECT d.device_id AS device_id, d.serial_number, al.id AS activity_id, al.event_type AS activity_type, al.timestamp
             FROM device d
@@ -197,13 +248,13 @@ export const getActivityLog = async (req: Request, res: Response) => {
                 SELECT al1.* FROM activity_log al1
                 INNER JOIN (
                     SELECT device_id, MAX(timestamp) AS max_ts FROM activity_log al1
-                    WHERE al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
+                    WHERE device_id = ? AND al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
                     GROUP BY device_id
                 ) latest ON al1.device_id = latest.device_id AND al1.timestamp = latest.max_ts
                 WHERE al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
             ) al ON d.device_id = al.device_id
-            ORDER BY d.device_id ASC
-        `);
+            WHERE d.device_id = ?
+        `, [deviceId, deviceId]);
         res.status(200).json({ success: true, data: rows });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Failed to fetch activity log', error: error instanceof Error ? error.message : error });
@@ -367,6 +418,19 @@ export const getReflectorStatus = async (req: Request, res: Response) => {
 
 export const getActivitySummary = async (req: Request, res: Response) => {
     try {
+        // Get current user's device_id
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows as any[];
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        
+        // Get activity summary ONLY for THIS user's device
         const [rows] = await pool.query(`
             SELECT d.device_id AS device_id, d.serial_number, al.id AS activity_id, al.event_type AS activity_type, al.timestamp
             FROM device d
@@ -374,14 +438,14 @@ export const getActivitySummary = async (req: Request, res: Response) => {
                 SELECT al1.* FROM activity_log al1
                 INNER JOIN (
                     SELECT device_id, MAX(timestamp) AS max_ts FROM activity_log al1
-                    WHERE al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
+                    WHERE device_id = ? AND al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
                     GROUP BY device_id
                 ) latest ON al1.device_id = latest.device_id AND al1.timestamp = latest.max_ts
                 WHERE al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
             ) al ON d.device_id = al.device_id
-            ORDER BY d.device_id ASC
-        `);
-        res.status(200).json({ data: rows });
+            WHERE d.device_id = ?
+        `, [deviceId, deviceId]);
+        res.status(200).json({ success: true, data: rows });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Failed to fetch activity summary', error: error instanceof Error ? error.message : error });
     }

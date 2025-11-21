@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import DashboardCardBoundary from './DashboardCardBoundary';
-import LoadingValue from '../../utils/LoadingValue';
-import { Paper, Stack, Typography } from '@mui/material';
+import { Paper, Stack, Typography, Box, Skeleton, alpha, useTheme } from '@mui/material';
 import BatteryStdIcon from '@mui/icons-material/BatteryStd';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
-import { useTheme } from '@mui/material/styles';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const fetchBattery = async () => {
   const res = await fetchWithAuth('/api/dashboard/battery');
@@ -14,100 +13,113 @@ const fetchBattery = async () => {
 const DashboardBatteryCard: React.FC = () => {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
 
   useEffect(() => {
     let mounted = true;
-    let lastData: any = null;
-    const fetchAndUpdate = () => {
-      setLoading(true);
-      fetchBattery()
-        .then((res) => {
-          if (mounted) {
-            if (res && Object.keys(res).length > 0) {
-              setData(res);
-              lastData = res;
-            } else if (lastData) {
-              setData(lastData);
-            }
-            setLoading(false);
-          }
-        })
-        .catch(() => {
-          if (mounted && lastData) {
-            setData(lastData);
-            setLoading(false);
-          }
-        });
+    const fetchData = async (isBackground = false) => {
+      if (isBackground) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const res = await fetchBattery();
+        if (mounted && res) setData(res);
+      } finally {
+        if (mounted) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
     };
-    fetchAndUpdate();
-    const interval = setInterval(fetchAndUpdate, 5000);
-    return () => {
-      mounted = false;
-      clearInterval(interval);
-    };
+    fetchData();
+    const interval = setInterval(() => fetchData(true), 5000);
+    return () => { mounted = false; clearInterval(interval); };
   }, []);
 
-  // Handle both object and array response, map correct backend fields
-  // New format: { success: true, data: [{ device_id, serial_number, battery_level, timestamp }] }
   let batt: any = null;
+  if (Array.isArray(data?.data) && data.data.length > 0) batt = data.data[0];
+  else if (data && !Array.isArray(data)) batt = data;
   
-  if (Array.isArray(data?.data) && data.data.length > 0) {
-    batt = data.data[0];  // Get first (and only) device
-  } else if (data && !Array.isArray(data)) {
-    batt = data;
-  }
+  const level = batt?.level ?? batt?.battery_level;
+  const validLevel = !loading && level !== undefined ? level : null;
   
-  const level =
-    !loading &&
-    batt &&
-    (typeof batt.level !== 'undefined' || typeof batt.battery_level !== 'undefined') &&
-    String(batt.level ?? batt.battery_level).trim()
-      ? batt.level ?? batt.battery_level
-      : '';
-  const updatedAt =
-    !loading &&
-    batt &&
-    (typeof batt.updated_at !== 'undefined' || typeof batt.timestamp !== 'undefined') &&
-    String(batt.updated_at ?? batt.timestamp).trim()
-      ? batt.updated_at ?? batt.timestamp
-      : '';
+  // Color Logic
+  let COLOR = '#34C759';
+  if (validLevel && validLevel < 20) COLOR = '#FF3B30';
+  else if (validLevel && validLevel < 50) COLOR = '#FF9500';
+
+  const LoadingSkeleton = () => (
+    <Box>
+      <Skeleton variant="text" width="80%" height={60} sx={{ mb: 1 }} />
+      <Skeleton variant="text" width="40%" height={20} />
+    </Box>
+  );
 
   return (
     <DashboardCardBoundary>
       <Paper
-        elevation={2}
+        elevation={0}
         sx={{
-          p: 2,
-          borderRadius: 3,
+          p: 2.5,
+          borderRadius: '24px',
           height: '100%',
+          minHeight: 180,
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
+          bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
+          border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
+          position: 'relative',
+          overflow: 'hidden'
         }}
       >
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
-          <Typography variant="body2" fontWeight="600" color="text.secondary">
+        {refreshing && (
+          <Box 
+            sx={{ 
+              position: 'absolute', top: 0, left: 0, width: '100%', height: 2, 
+              background: `linear-gradient(90deg, transparent, ${theme.palette.primary.main}, transparent)`,
+              animation: 'loadingScan 1.5s infinite linear',
+              '@keyframes loadingScan': {
+                '0%': { transform: 'translateX(-100%)' },
+                '100%': { transform: 'translateX(100%)' }
+              }
+            }} 
+          />
+        )}
+        <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+          <Box sx={{ 
+            width: 36, height: 36, borderRadius: '10px',
+            background: `linear-gradient(135deg, ${COLOR} 0%, ${alpha(COLOR, 0.7)} 100%)`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            boxShadow: `0 4px 12px ${alpha(COLOR, 0.3)}`
+          }}>
+            <BatteryStdIcon sx={{ color: 'white', fontSize: 20 }} />
+          </Box>
+          <Typography variant="caption" fontWeight={700} sx={{ color: isDark ? '#8E8E93' : '#C7C7CC', letterSpacing: 1 }}>
             BATTERY
           </Typography>
-          <BatteryStdIcon sx={{ color: theme.palette.primary.main, fontSize: '2rem' }} />
         </Stack>
-        <Stack spacing={0.5}>
-          <Typography variant="caption" color="text.secondary">
-            Status
-          </Typography>
-          <Typography variant="h6" fontWeight="600" noWrap title={String(level)} component="span">
-            <LoadingValue loading={loading} value={level} height="1.55em" />
-          </Typography>
-        </Stack>
-        <Stack spacing={0.5} sx={{ mt: 1 }}>
-          <Typography variant="caption" color="text.secondary">
-            Timestamp
-          </Typography>
-          <Typography variant="body2" noWrap title={String(updatedAt)} component="span">
-            <LoadingValue loading={loading} value={updatedAt} height="1.48em" />
-          </Typography>
-        </Stack>
+
+        {loading ? (
+          <LoadingSkeleton />
+        ) : (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={validLevel}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.5 }}
+            >
+              <Typography variant="h3" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', letterSpacing: '-1px' }}>
+                {validLevel !== null ? `${validLevel}%` : '--'}
+              </Typography>
+              <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 1, fontWeight: 500 }}>
+                Last updated just now
+              </Typography>
+            </motion.div>
+          </AnimatePresence>
+        )}
       </Paper>
     </DashboardCardBoundary>
   );

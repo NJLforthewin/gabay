@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import DashboardCardBoundary from './DashboardCardBoundary';
-import { Paper, Stack, Typography } from '@mui/material';
+import { Paper, Stack, Typography, Box, Skeleton, alpha, useTheme } from '@mui/material';
 import HighlightIcon from '@mui/icons-material/Highlight';
-import { useTheme } from '@mui/material/styles';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
-import LoadingValue from '../../utils/LoadingValue';
+import { motion } from 'framer-motion';
 
 const fetchNightReflector = async () => {
   const res = await fetchWithAuth('/api/dashboard/nightreflector');
@@ -12,95 +11,116 @@ const fetchNightReflector = async () => {
 };
 
 const DashboardNightReflectorCard: React.FC = () => {
-  const theme = useTheme();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  const COLOR = '#AF52DE';
 
   useEffect(() => {
     let mounted = true;
-    let lastData: any = null;
-    const fetchAndUpdate = () => {
-      setLoading(true);
-      fetchNightReflector().then(res => {
+    const fetchData = async (isBackground = false) => {
+      if (isBackground) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const res = await fetchNightReflector();
+        if (mounted && res) setData(res);
+      } finally {
         if (mounted) {
-          if (res && Object.keys(res).length > 0) {
-            setData(res);
-            lastData = res;
-          } else if (lastData) {
-            setData(lastData);
-          }
           setLoading(false);
+          setRefreshing(false);
         }
-      }).catch(() => {
-        if (mounted && lastData) {
-          setData(lastData);
-          setLoading(false);
-        }
-      });
+      }
     };
-    fetchAndUpdate();
-    const interval = setInterval(fetchAndUpdate, 5000);
+    fetchData();
+    const interval = setInterval(() => fetchData(true), 5000);
     return () => { mounted = false; clearInterval(interval); };
   }, []);
 
-  // Accept both object and array response, map correct backend fields
   const refl = Array.isArray(data?.data) ? data.data[0] : Array.isArray(data) ? data[0] : data;
-  const status = !loading && refl && (refl.status || refl.reflector_status) && String(refl.status ?? refl.reflector_status).trim()
-    ? refl.status ?? refl.reflector_status
-    : '';
-  // map raw status to human-friendly On/Off for desktop
+  const rawStatus = refl?.status || refl?.reflector_status;
   let statusLabel = 'Unknown';
-  if (status === 'Loading...') {
-    statusLabel = 'Loading...';
-  } else if (status && status !== 'Missing') {
-    const s = String(status).toLowerCase();
-    if (s === 'on' || s === 'active') statusLabel = 'On';
-    else if (s === 'off' || s === 'inactive') statusLabel = 'Off';
-    else statusLabel = String(status);
-  } else if (status === 'Missing') {
-    statusLabel = 'Missing';
+  if (rawStatus) {
+     const s = String(rawStatus).toLowerCase();
+     if (s === 'on' || s === 'active') statusLabel = 'On';
+     else if (s === 'off' || s === 'inactive') statusLabel = 'Off';
+     else statusLabel = String(rawStatus);
   }
-  // show Light Sensor label on desktop as requested
-  // (not displayed on mobile currently)
-  const lastChecked = !loading && refl && refl.last_checked && String(refl.last_checked).trim()
-    ? refl.last_checked
-    : '';
+  const isOn = statusLabel === 'On';
+  const lastChecked = refl?.last_checked || '-';
+
+  const LoadingSkeleton = () => (
+    <Box>
+       <Skeleton variant="text" width={80} height={40} />
+       <Skeleton variant="text" width={120} height={20} sx={{ mt: 1 }} />
+    </Box>
+  );
+
   return (
     <DashboardCardBoundary>
-      <Paper 
-        elevation={2} 
-        sx={{ 
-          p: 2, 
-          borderRadius: 3, 
-          height: 180, 
-        minHeight: 180, 
-          display: 'flex', 
-          flexDirection: 'column', 
-          justifyContent: 'space-between' 
+      <Paper
+        elevation={0}
+        sx={{
+          p: 2.5,
+          borderRadius: '24px',
+          height: '100%',
+          minHeight: 180,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          // Ambient glow if ON
+          background: isOn 
+             ? (isDark ? `linear-gradient(180deg, #1C1C1E 0%, ${alpha(COLOR, 0.2)} 100%)` : `linear-gradient(180deg, #FFFFFF 0%, ${alpha(COLOR, 0.05)} 100%)`)
+             : (isDark ? '#1C1C1E' : '#FFFFFF'),
+          border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
+          boxShadow: isOn && !isDark ? `0 8px 24px ${alpha(COLOR, 0.15)}` : 'none',
+          position: 'relative',
+          overflow: 'hidden'
         }}
       >
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
-          <Typography variant="body2" fontWeight="600" color="text.secondary">
-            NIGHT REFLECTOR
+        {refreshing && (
+          <Box 
+            sx={{ 
+              position: 'absolute', top: 0, left: 0, width: '100%', height: 2, 
+              background: `linear-gradient(90deg, transparent, ${theme.palette.primary.main}, transparent)`,
+              animation: 'loadingScan 1.5s infinite linear',
+              '@keyframes loadingScan': {
+                '0%': { transform: 'translateX(-100%)' },
+                '100%': { transform: 'translateX(100%)' }
+              }
+            }} 
+          />
+        )}
+        <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+          <Box sx={{ 
+            width: 36, height: 36, borderRadius: '10px',
+            background: `linear-gradient(135deg, ${COLOR} 0%, ${alpha(COLOR, 0.7)} 100%)`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            boxShadow: `0 4px 12px ${alpha(COLOR, 0.3)}`
+          }}>
+            <HighlightIcon sx={{ color: 'white', fontSize: 20 }} />
+          </Box>
+          <Typography variant="caption" fontWeight={700} sx={{ color: isDark ? '#8E8E93' : '#C7C7CC', letterSpacing: 1 }}>
+            LIGHTS
           </Typography>
-          <HighlightIcon sx={{ color: theme.palette.primary.main, fontSize: '2rem' }} />
         </Stack>
-        <Stack spacing={0.5}>
-          <Typography variant="caption" color="text.secondary">
-            Status
-          </Typography>
-          <Typography variant="h6" fontWeight="600" noWrap title={String(statusLabel)} component="span">
-            <LoadingValue loading={loading} value={statusLabel} height="1.55em" />
-          </Typography>
-        </Stack>
-        <Stack spacing={0.5} sx={{ mt: 1 }}>
-          <Typography variant="caption" color="text.secondary">
-            Last Checked
-          </Typography>
-          <Typography variant="body2" noWrap title={String(lastChecked)} component="span">
-            <LoadingValue loading={loading} value={lastChecked} height="1.48em" />
-          </Typography>
-        </Stack>
+
+        {loading ? (
+           <LoadingSkeleton />
+        ) : (
+           <Box>
+             <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
+               MODE
+             </Typography>
+             <Typography variant="h5" fontWeight={800} sx={{ color: isOn ? COLOR : (isDark ? '#FFF' : '#1C1C1E') }}>
+               {statusLabel}
+             </Typography>
+             <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 0.5, fontWeight: 500 }}>
+               Checked: {lastChecked}
+             </Typography>
+           </Box>
+        )}
       </Paper>
     </DashboardCardBoundary>
   );

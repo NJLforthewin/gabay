@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import DashboardCardBoundary from './DashboardCardBoundary';
-import LoadingValue from '../../utils/LoadingValue';
 import { useTheme } from '@mui/material/styles';
-import { Paper, Stack, Typography } from '@mui/material';
+import { Paper, Stack, Typography, Box, Skeleton, alpha } from '@mui/material';
 import TimelineIcon from '@mui/icons-material/Timeline'; 
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const fetchActivity = async () => {
   const res = await fetchWithAuth('/api/dashboard/activity');
@@ -13,104 +13,149 @@ const fetchActivity = async () => {
 
 const DashboardActivityCard: React.FC = () => {
   const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); // Initial load
+  const [refreshing, setRefreshing] = useState(false); // Background refresh
   const [error, setError] = useState<string | null>(null);
   const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
 
   useEffect(() => {
     let mounted = true;
-    let lastData: any = null;
-    const fetchAndUpdate = () => {
-      setLoading(true);
-      setError(null);
-      fetchActivity().then(res => {
+    
+    const fetchData = async (isBackground = false) => {
+      if (!isBackground) setLoading(true);
+      else setRefreshing(true);
+      
+      try {
+        const res = await fetchActivity();
         if (mounted) {
           if (res && Object.keys(res).length > 0) {
             setData(res);
-            lastData = res;
-          } else if (lastData) {
-            setData(lastData);
           }
-          setLoading(false);
+          setError(null);
         }
-      }).catch((err) => {
+      } catch (err) {
         if (mounted) {
-          setError('Failed to fetch activity data. Check network/API.');
           console.error('[DashboardActivityCard] Fetch error:', err);
-          if (lastData) {
-            setData(lastData);
-          }
-          setLoading(false);
+          // Don't clear data on background error, just show indicator if needed
+          if (!isBackground) setError('Unavailable');
         }
-      });
+      } finally {
+        if (mounted) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
     };
-    fetchAndUpdate();
-    const interval = setInterval(fetchAndUpdate, 5000);
+
+    fetchData();
+    const interval = setInterval(() => fetchData(true), 5000);
     return () => { mounted = false; clearInterval(interval); };
   }, []);
 
   const act = Array.isArray(data?.data) ? data.data[0] : Array.isArray(data) ? data[0] : data;
-  const activity =
-    !loading && act && (act.event_type || act.last_activity || act.activity_type || act.activity)
-      ? act.event_type ?? act.last_activity ?? act.activity_type ?? act.activity
-      : loading
-        ? ''
-        : 'Missing';
-  const steps =
-    !loading && act && act.payload && typeof act.payload.steps !== 'undefined' && act.payload.steps !== null && String(act.payload.steps).trim()
-      ? act.payload.steps
-      : loading
-        ? ''
-        : 'Missing';
+  const activity = act && (act.activity_type || act.event_type || act.last_activity || act.activity) 
+    ? act.activity_type ?? act.event_type ?? act.last_activity ?? act.activity : 'None';
+  const steps = act?.payload?.steps ? act.payload.steps : 0;
 
-  const cardContent = (
-    <>
+  // Skeleton Component
+  const LoadingSkeleton = () => (
+    <Box>
+      <Stack spacing={0.5} mb={2}>
+        <Skeleton variant="text" width={60} height={20} />
+        <Skeleton variant="rectangular" width={120} height={32} sx={{ borderRadius: 1 }} />
+      </Stack>
       <Stack spacing={0.5}>
-        <Typography variant="caption" color="text.secondary">
-          Status
-        </Typography>
-                <Typography variant="h6" fontWeight="600" noWrap title={activity} component="span" sx={{ height: '1.6em', display: 'inline-block' }}>
-          <LoadingValue loading={loading} value={activity} height="1.52em" />
-        </Typography>
+        <Skeleton variant="text" width={60} height={20} />
+        <Skeleton variant="text" width={100} height={24} />
       </Stack>
-      <Stack spacing={0.5} sx={{ mt: 1 }}>
-        <Typography variant="caption" color="text.secondary">
-          Steps
-        </Typography>
-        <Typography variant="body2" noWrap title={steps ? `${steps} steps today` : ''} component="span">
-          <LoadingValue loading={loading} value={steps ? `${steps} steps today` : ''} height="1.48em" />
-        </Typography>
-      </Stack>
-    </>
+    </Box>
   );
 
   return (
     <DashboardCardBoundary>
-      {error && (
-        <Typography color="error" sx={{ mb: 1, fontWeight: 'bold' }}>{error}</Typography>
-      )}
       <Paper 
-        elevation={2} 
+        elevation={0}
         sx={{ 
-          p: 2, 
-          borderRadius: 3, 
+          p: 2.5, 
+          borderRadius: '24px', 
           height: '100%', 
+          minHeight: 180, 
           display: 'flex', 
           flexDirection: 'column', 
-          justifyContent: 'space-between' 
+          justifyContent: 'space-between',
+          bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
+          border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
+          boxShadow: isDark ? 'none' : '0 8px 24px rgba(0,0,0,0.04)',
+          position: 'relative',
+          overflow: 'hidden'
         }}
       >
+        {/* Pulse indicator for auto-refresh */}
+        {refreshing && (
+           <Box 
+             sx={{ 
+               position: 'absolute', top: 0, left: 0, width: '100%', height: 2, 
+               background: `linear-gradient(90deg, transparent, ${theme.palette.primary.main}, transparent)`,
+               animation: 'loadingScan 1.5s infinite linear',
+               '@keyframes loadingScan': {
+                 '0%': { transform: 'translateX(-100%)' },
+                 '100%': { transform: 'translateX(100%)' }
+               }
+             }} 
+           />
+        )}
+
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
-          <Typography variant="body2" fontWeight="600" color="text.secondary">
+          <Box sx={{ 
+            width: 36, height: 36, borderRadius: '10px',
+            background: `linear-gradient(135deg, #FF9500 0%, ${alpha('#FF9500', 0.7)} 100%)`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            boxShadow: `0 4px 12px ${alpha('#FF9500', 0.3)}`
+          }}>
+            <TimelineIcon sx={{ color: 'white', fontSize: 20 }} />
+          </Box>
+          <Typography variant="caption" fontWeight={700} sx={{ color: isDark ? '#8E8E93' : '#C7C7CC', letterSpacing: 1 }}>
             ACTIVITY
           </Typography>
-          <TimelineIcon sx={{ color: theme.palette.primary.main, fontSize: '2rem' }} />
         </Stack>
-        {cardContent}
+
+        {loading ? (
+          <LoadingSkeleton />
+        ) : error ? (
+          <Typography color="error" variant="body2">{error}</Typography>
+        ) : (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activity} // Triggers animation on change
+              initial={{ opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -5 }}
+              transition={{ duration: 0.3 }}
+            >
+               <Box>
+                  <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
+                    STATUS
+                  </Typography>
+                  <Typography variant="h5" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', textTransform: 'capitalize' }}>
+                    {activity}
+                  </Typography>
+                  
+                  <Stack direction="row" alignItems="baseline" spacing={0.5} mt={1}>
+                     <Typography variant="h6" fontWeight={700} sx={{ color: '#FF9500' }}>
+                       {steps}
+                     </Typography>
+                     <Typography variant="caption" fontWeight={600} color={isDark ? '#AEAEB2' : '#8E8E93'}>
+                       STEPS TODAY
+                     </Typography>
+                  </Stack>
+               </Box>
+            </motion.div>
+          </AnimatePresence>
+        )}
       </Paper>
     </DashboardCardBoundary>
   );
 };
 
 export default DashboardActivityCard;
-

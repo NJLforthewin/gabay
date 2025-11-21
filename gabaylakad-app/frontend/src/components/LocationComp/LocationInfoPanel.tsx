@@ -8,6 +8,8 @@ import {
   Skeleton,
   Divider,
   Button,
+  useTheme,
+  alpha,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import MapIcon from '@mui/icons-material/Map'; // New Action
@@ -59,6 +61,8 @@ const IOS_BG_GRAY = '#F2F2F7';
 const IOS_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
 const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, isLoading = false }) => {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   if (!data) return null;
 
   // --- Logic ---
@@ -106,10 +110,11 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
         mr: 1.5,
         width: 28,
         height: 28,
-        bgcolor: 'white',
+        bgcolor: isDark ? alpha('#007AFF', 0.1) : 'white',
         borderRadius: '8px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-      }}>
+        boxShadow: isDark ? 'none' : '0 1px 3px rgba(0,0,0,0.05)'
+      }}
+      >
         {icon}
       </Box>
       <Box sx={{ flex: 1 }}>
@@ -122,7 +127,7 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
            </Typography>
         )}
       </Box>
-      {!isLast && <Divider sx={{ position: 'absolute', bottom: 0, right: 0, left: 56, borderColor: '#E5E5EA' }} />}
+      {!isLast && <Divider sx={{ position: 'absolute', bottom: 0, right: 0, left: 56, borderColor: isDark ? 'rgba(255,255,255,0.1)' : '#E5E5EA' }} />}
     </Stack>
   );
 
@@ -139,7 +144,7 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
         <Box sx={{ flex: 1, pr: 1 }}>
           <Typography variant="h4" sx={{ 
             fontWeight: 700, 
-            color: '#000', 
+            color: isDark ? '#FFF' : '#000', 
             fontSize: { xs: '1.5rem', lg: '1.75rem' }, 
             letterSpacing: '-0.5px',
             lineHeight: 1.1,
@@ -157,11 +162,11 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
           <IconButton 
             onClick={onClose}
             sx={{ 
-              bgcolor: '#EEF0F4', 
-              color: '#8E8E93',
+              bgcolor: isDark ? alpha('#FFF', 0.1) : '#EEF0F4', 
+              color: isDark ? '#FFF' : '#8E8E93',
               width: 30,
               height: 30,
-              '&:hover': { bgcolor: '#E5E5EA', color: '#000' }
+              '&:hover': { bgcolor: isDark ? alpha('#FFF', 0.2) : '#E5E5EA', color: isDark ? '#FFF' : '#000' }
             }}
           >
             <CloseIcon sx={{ fontSize: 18, fontWeight: 700 }} />
@@ -198,12 +203,12 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
           onClick={handleShare}
           disableElevation
           sx={{ 
-            minWidth: 54, // Square-ish look
+            minWidth: 54,
             px: 0,
-            bgcolor: '#EEF0F4', 
+            bgcolor: isDark ? alpha('#FFF', 0.1) : '#EEF0F4', 
             color: IOS_BLUE,
             borderRadius: '12px', 
-            '&:hover': { bgcolor: '#E5E5EA' }
+            '&:hover': { bgcolor: isDark ? alpha('#FFF', 0.2) : '#E5E5EA' }
           }}
         >
           <ShareIcon sx={{ fontSize: 22 }} />
@@ -212,10 +217,10 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
 
       {/* Data List (Order: Landmark -> Time -> Status) */}
       <Box sx={{ 
-        bgcolor: IOS_BG_GRAY, 
+        bgcolor: isDark ? '#1C1C1E' : IOS_BG_GRAY, 
         borderRadius: '12px', 
         overflow: 'hidden',
-        border: '1px solid rgba(0,0,0,0.04)' 
+        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)'
       }}>
         
         {/* 1. Landmark */}
@@ -269,10 +274,10 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
           maxHeight: '90vh',
           overflow: 'auto',
           padding: { xs: '16px 16px 24px', sm: '20px 20px 24px' },
-          backgroundColor: 'rgba(255, 255, 255, 0.85)',
+          backgroundColor: isDark ? 'rgba(28, 28, 30, 0.95)' : 'rgba(255, 255, 255, 0.85)',
           backdropFilter: 'blur(20px)',
           webkitBackdropFilter: 'blur(20px)',
-          boxShadow: '0 -10px 40px rgba(0, 0, 0, 0.1)',
+          boxShadow: isDark ? '0 -10px 40px rgba(0, 0, 0, 0.5)' : '0 -10px 40px rgba(0, 0, 0, 0.1)',
           animation: `${slideInFromBottom} 0.4s cubic-bezier(0.32, 0.72, 0, 1)`,
         }}
       >
@@ -294,11 +299,11 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
           borderRadius: '16px 0 0 16px',
           overflow: 'auto',
           padding: '28px',
-          backgroundColor: 'rgba(255, 255, 255, 0.9)',
+          backgroundColor: isDark ? 'rgba(28, 28, 30, 0.95)' : 'rgba(255, 255, 255, 0.9)',
           backdropFilter: 'blur(20px)',
           webkitBackdropFilter: 'blur(20px)',
-          boxShadow: '-10px 0 40px rgba(0, 0, 0, 0.1)',
-          borderLeft: '1px solid rgba(0,0,0,0.05)',
+          boxShadow: isDark ? '-10px 0 40px rgba(0, 0, 0, 0.5)' : '-10px 0 40px rgba(0, 0, 0, 0.1)',
+          borderLeft: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
           animation: `${slideInFromRight} 0.5s cubic-bezier(0.32, 0.72, 0, 1)`,
           '&::-webkit-scrollbar': { width: '0px' },
         }}

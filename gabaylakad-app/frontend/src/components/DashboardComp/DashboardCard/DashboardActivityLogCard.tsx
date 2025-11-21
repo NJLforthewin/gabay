@@ -1,26 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Paper,
-  Stack,
-  Typography,
-  IconButton,
-  List,
-  ListItem,
-  ListItemText,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  CircularProgress,
-  Box,
-  ListItemIcon,
+  Paper, Stack, Typography, IconButton, List, ListItem, 
+  ListItemText, Dialog, DialogTitle, DialogContent, Box, 
+  ListItemIcon, Skeleton, useTheme, alpha
 } from '@mui/material';
 import { Maximize2, X } from 'lucide-react'; 
 import { Scrollbar } from 'react-scrollbars-custom';
-
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
-import NotesIcon from '@mui/icons-material/Notes';
 import DirectionsWalkIcon from '@mui/icons-material/DirectionsWalk';
-import DirectionsRunIcon from '@mui/icons-material/DirectionsRun';
 import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
 import ErrorIcon from '@mui/icons-material/Error';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
@@ -31,225 +18,150 @@ const fetchActivityLog = async () => {
 };
 
 const DashboardActivityLogCard: React.FC = () => {
-  const [data, setData] = useState<any>(null);
-  const [cardLogs, setCardLogs] = useState<any[] | null>(null); // Cache logs for main card
-  const [modalOpen, setModalOpen] = useState(false); // Modal state
-  const [modalLogs, setModalLogs] = useState<any[] | null>(null); // Cache logs for modal
-
-  // Detect mobile
+  const [logs, setLogs] = useState<any[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const theme = useTheme();
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 600;
+  const isDark = theme.palette.mode === 'dark';
 
   useEffect(() => {
     let mounted = true;
-    let lastData: any = null;
-    const fetchAndUpdate = () => {
-      fetchActivityLog().then(res => {
+    const fetchData = async () => {
+      if(!logs) setLoading(true); // Only show full skeleton on first load
+      try {
+        const res = await fetchActivityLog();
         if (mounted) {
-          let logs = Array.isArray(res?.logs) ? res.logs : Array.isArray(res?.data) ? res.data : [];
-          if (logs.length > 0) {
-            setData({ logs });
-            setCardLogs(logs);
-            lastData = { logs };
-          } else if (lastData) {
-            setData(lastData);
-          }
+          const newLogs = Array.isArray(res?.logs) ? res.logs : Array.isArray(res?.data) ? res.data : [];
+          setLogs(newLogs);
         }
-      }).catch(() => {
-        if (mounted && lastData) {
-          setData(lastData);
-        }
-      });
+      } catch (error) {
+        console.error("Log fetch failed", error);
+      } finally {
+        if (mounted) setLoading(false);
+      }
     };
-    fetchAndUpdate();
-    const interval = setInterval(fetchAndUpdate, 5000);
+
+    fetchData();
+    const interval = setInterval(fetchData, 5000);
     return () => { mounted = false; clearInterval(interval); };
   }, []);
 
-  const renderLogItem = (log: any, idx: number) => {
-    const action = log.event_type ?? log.action ?? log.activity_type ?? 'Unknown';
-    const date = log.timestamp ?? log.date ?? '';
-    const steps = log.payload?.steps;
+  // Skeleton List
+  const LogSkeleton = () => (
+    <List>
+      {[1, 2, 3].map((i) => (
+        <ListItem key={i} sx={{ mb: 1.5, p: 0 }}>
+           <Skeleton variant="circular" width={40} height={40} sx={{ mr: 2 }} />
+           <Box flex={1}>
+             <Skeleton variant="text" width="60%" height={24} />
+             <Skeleton variant="text" width="40%" height={20} />
+           </Box>
+        </ListItem>
+      ))}
+    </List>
+  );
 
-    // Choose icon and border color based on action/event type
-    let icon = <NotesIcon color="primary" />;
-    let borderColor = 'primary.main';
-    if (/walk|walking/i.test(action)) {
-      icon = <DirectionsWalkIcon color="success" />;
-      borderColor = 'success.main';
-    } else if (/run|running/i.test(action)) {
-      icon = <DirectionsRunIcon color="success" />;
-      borderColor = 'success.main';
-    } else if (/idle|rest|sleep/i.test(action)) {
-      icon = <PauseCircleOutlineIcon color="info" />;
-      borderColor = 'info.main';
-    } else if (/error|fail|problem/i.test(action)) {
-      icon = <ErrorIcon color="error" />;
-      borderColor = 'error.main';
+  const renderLogItem = (log: any, idx: number) => {
+    const action = log.activity_type ?? log.event_type ?? log.action ?? 'Unknown';
+    const date = log.timestamp ?? '';
+    let icon = <AccessTimeIcon sx={{ color: '#007AFF' }} />;
+    let bgColor = alpha('#007AFF', 0.1);
+
+    if (/walk|run/i.test(action)) {
+      icon = <DirectionsWalkIcon sx={{ color: '#34C759' }} />;
+      bgColor = alpha('#34C759', 0.1);
+    } else if (/idle|rest/i.test(action)) {
+      icon = <PauseCircleOutlineIcon sx={{ color: '#FF9500' }} />;
+      bgColor = alpha('#FF9500', 0.1);
+    } else if (/error/i.test(action)) {
+      icon = <ErrorIcon sx={{ color: '#FF3B30' }} />;
+      bgColor = alpha('#FF3B30', 0.1);
     }
 
     return (
       <ListItem 
         key={idx} 
         sx={{ 
-          bgcolor: 'background.default', 
-          borderRadius: 2, 
-          mb: 1.5, 
-          boxShadow: 1,
-          borderLeft: '4px solid',
-          borderColor,
+          bgcolor: isDark ? alpha(bgColor, 0.05) : '#F2F2F7', 
+          borderRadius: '12px', 
+          mb: 1.5,
+          border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.02)'}` 
         }}
       >
-        <ListItemIcon sx={{ minWidth: 40 }}>
-          {icon}
+        <ListItemIcon sx={{ minWidth: 44 }}>
+          <Box sx={{ p: 1, borderRadius: '8px', bgcolor: isDark ? 'rgba(255,255,255,0.05)' : '#FFFFFF', display: 'flex' }}>
+             {icon}
+          </Box>
         </ListItemIcon>
         <ListItemText
-          primary={
-            <Typography variant="body1" fontWeight="600">
-              {action}
-              {steps !== undefined && (
-                <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1.5 }}>
-                  (Steps: {steps})
-                </Typography>
-              )}
-            </Typography>
-          }
-          secondary={date}
+          primary={<Typography variant="body2" fontWeight="600">{action}</Typography>}
+          secondary={<Typography variant="caption" color="text.secondary">{date}</Typography>}
         />
       </ListItem>
     );
   };
 
-  // On mobile, always show expanded log (no modal)
-  if (isMobile) {
-    // Limit to 10 logs before enabling scroll
-    const enableScroll = cardLogs && cardLogs.length > 5;
-    // Estimate height per log card: ~72px
-    const logCardHeight = 72;
-    const maxHeight = enableScroll ? `${logCardHeight * 5 + 10}px` : 'none';
+  const CardContent = () => (
+    <>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+         <Typography variant="h6" fontWeight="700" sx={{ fontSize: '1rem', color: isDark ? '#FFF' : '#1C1C1E' }}>
+           Recent Activity
+         </Typography>
+         {!isMobile && (
+            <IconButton size="small" onClick={() => setModalOpen(true)}>
+               <Maximize2 size={18} color={isDark ? '#FFF' : '#000'} />
+            </IconButton>
+         )}
+      </Stack>
+      
+      <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
+        {loading && !logs ? (
+           <LogSkeleton />
+        ) : logs && logs.length > 0 ? (
+           isMobile ? (
+             <Box sx={{ overflowY: 'auto', maxHeight: 300 }}>
+                <List sx={{ p: 0 }}>{logs.slice(0, 5).map(renderLogItem)}</List>
+             </Box>
+           ) : (
+             <Scrollbar style={{ width: '100%', height: '100%' }}>
+                <List sx={{ p: 0 }}>{logs.map(renderLogItem)}</List>
+             </Scrollbar>
+           )
+        ) : (
+           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 4 }}>
+             No logs available
+           </Typography>
+        )}
+      </Box>
+    </>
+  );
 
-    return (
-      <Paper 
-        elevation={2}
-        sx={{
-          p: 2,
-          borderRadius: 3,
-          width: '100%',
-          mt: 2
-        }}
-      >
-        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2 }}>
-          <AccessTimeIcon color="primary" sx={{ fontSize: '1.7rem' }} />
-          <Typography variant="h6" fontWeight="600" color="text.secondary">
-            Real-time Activity Log
-          </Typography>
-        </Stack>
-        <Box
-          sx={{
-            width: '100%',
-            minHeight: 90,
-            maxHeight: maxHeight,
-            overflowY: enableScroll ? 'auto' : 'visible',
-            position: 'relative',
-            transition: 'max-height 0.2s',
-          }}
-        >
-          {cardLogs === null ? (
-            <Stack alignItems="center" justifyContent="center" sx={{ minHeight: 90 }}>
-              <CircularProgress />
-            </Stack>
-          ) : cardLogs.length > 0 ? (
-            <List sx={{ p: 0 }}>
-              {(cardLogs || []).map(renderLogItem)}
-            </List>
-          ) : (
-            <Typography variant="body2" color="text.secondary" fontStyle="italic" textAlign="center" sx={{ p: 2 }}>
-              No activity detected
-            </Typography>
-          )}
-        </Box>
-      </Paper>
-    );
-  }
-
-  // Desktop: keep modal expand
   return (
     <Paper
-      elevation={2}
+      elevation={0}
       sx={{
-        p: 2,
-        borderRadius: 3,
+        p: 2.5,
+        borderRadius: '24px',
         width: '100%',
-        height: '100%',
+        height: isMobile ? 'auto' : '100%',
+        minHeight: 200,
         display: 'flex',
         flexDirection: 'column',
+        bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
+        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
       }}
     >
-      {/* Header with expand icon */}
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <AccessTimeIcon color="primary" sx={{ fontSize: '1.7rem' }} />
-          <Typography variant="h6" fontWeight="600" color="text.secondary">
-            Real-time Activity Log
-          </Typography>
-        </Stack>
-        <IconButton
-          aria-label="Expand activity log"
-          onClick={() => {
-            setModalLogs(Array.isArray(data?.logs) ? data.logs : null);
-            setModalOpen(true);
-          }}
-        >
-          <Maximize2 size={22} />
-        </IconButton>
-      </Stack>
-      <Scrollbar style={{ width: '100%', flex: 1, minHeight: 90, position: 'relative' }}>
-        {cardLogs === null ? (
-          <Stack alignItems="center" justifyContent="center" sx={{ minHeight: 90 }}>
-            <CircularProgress />
-          </Stack>
-        ) : cardLogs.length > 0 ? (
-          <List sx={{ p: 0 }}>
-            {cardLogs.map(renderLogItem)}
-          </List>
-        ) : (
-          <Typography variant="body2" color="text.secondary" fontStyle="italic" textAlign="center" sx={{ p: 2 }}>
-            No activity detected
-          </Typography>
-        )}
-      </Scrollbar>
-
-      {/* Modal for expanded log view */}
-      <Dialog
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        fullWidth
-        maxWidth="sm"
-        PaperProps={{ sx: { borderRadius: 3 } }}
-      >
+      <CardContent />
+      
+      {/* Desktop Modal */}
+      <Dialog open={modalOpen} onClose={() => setModalOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Typography variant="h6" fontWeight="600" color="text.secondary">
-            Real-time Activity Log
-          </Typography>
-          <IconButton aria-label="Close activity log modal" onClick={() => setModalOpen(false)}>
-            <X size={22} />
-          </IconButton>
+          Activity Log
+          <IconButton onClick={() => setModalOpen(false)}><X size={20} /></IconButton>
         </DialogTitle>
         <DialogContent dividers>
-          <Box sx={{ minHeight: '50vh', maxHeight: '70vh', overflowY: 'auto' }}>
-            {modalLogs === null ? (
-              <Stack alignItems="center" justifyContent="center" sx={{ minHeight: '50vh' }}>
-                <CircularProgress />
-              </Stack>
-            ) : modalLogs.length > 0 ? (
-              <List sx={{ p: 0 }}>
-                {modalLogs.map(renderLogItem)}
-              </List>
-            ) : (
-              <Typography variant="body2" color="text.secondary" fontStyle="italic" textAlign="center" sx={{ p: 2 }}>
-                No activity detected
-              </Typography>
-            )}
-          </Box>
+           <List>{logs?.map(renderLogItem)}</List>
         </DialogContent>
       </Dialog>
     </Paper>

@@ -1,166 +1,128 @@
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSocketLocation } from '../../../hooks/useSocketLocation';
-  import React, { useState, useEffect, useMemo } from 'react';
-  import { DeviceInfo } from '../../LocationComp/DeviceInfoModal';
-  import DashboardCardBoundary from './DashboardCardBoundary';
-  import LoadingValue from '../../utils/LoadingValue';
-  import { Paper, Stack, Typography } from '@mui/material';
-  import LocationOnIcon from '@mui/icons-material/LocationOn';
-  import { fetchWithAuth } from '../../../utils/fetchWithAuth';
-  import { useTheme } from '@mui/material/styles';
+import DashboardCardBoundary from './DashboardCardBoundary';
+import { Paper, Stack, Typography, Box, Skeleton, alpha, useTheme } from '@mui/material';
+import LocationOnIcon from '@mui/icons-material/LocationOn';
+import { fetchWithAuth } from '../../../utils/fetchWithAuth';
+import { motion } from 'framer-motion';
 
 const fetchLocation = async () => {
   const res = await fetchWithAuth('/api/dashboard/location');
-  if (!res.ok) throw new Error('Failed to fetch device locations');
   return await res.json();
 };
 
-
-
-interface DashboardLocationCardProps {
-  serialNumber: string;
-}
-
-
-
-const DashboardLocationCard: React.FC<DashboardLocationCardProps> = ({ serialNumber }) => {
+const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumber }) => {
   const { location: socketLocation } = useSocketLocation(serialNumber);
   const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  const COLOR = '#007AFF';
 
   useEffect(() => {
     let mounted = true;
-    let lastData: any = null;
-    const fetchAndUpdate = () => {
-      setLoading(true);
-      fetchLocation().then(res => {
-        // DEBUG: Log backend response
+    const fetchData = async (isBackground = false) => {
+      if (isBackground) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const res = await fetchLocation();
+        if (mounted && res) {
+            const deviceData = Array.isArray(res.data) ? res.data[0] : null;
+            if (deviceData) setData(deviceData);
+        }
+      } finally {
         if (mounted) {
           setLoading(false);
-          // Backend now returns a single row array for the current user's device
-          const deviceData = Array.isArray(res.data) ? res.data[0] : null;
-          if (deviceData) {
-            setData(deviceData);
-            lastData = deviceData;
-          } else if (lastData) {
-            setData(lastData);
-          } else {
-            setData(null);
-          }
+          setRefreshing(false);
         }
-      }).catch(() => {
-        setLoading(false);
-        if (mounted && lastData) {
-          setData(lastData);
-        }
-      });
+      }
     };
-    fetchAndUpdate();
-    const interval = setInterval(fetchAndUpdate, 5000);
+    fetchData();
+    const interval = setInterval(() => fetchData(true), 5000);
     return () => { mounted = false; clearInterval(interval); };
   }, [serialNumber]);
 
-  const info: DeviceInfo | null = useMemo(() => {
-    let lat, lng, ts;
-    if (socketLocation) {
-      lat = socketLocation.latitude;
-      lng = socketLocation.longitude;
-      ts = socketLocation.timestamp;
-      return {
-        latitude: lat,
-        longitude: lng,
-        timestamp: ts,
-        battery_level: socketLocation.battery_level ?? null,
-        signal_strength: socketLocation.signal_strength ?? null,
-        speed: socketLocation.speed ?? null,
-        altitude: socketLocation.altitude ?? null,
-        accuracy: socketLocation.accuracy ?? null,
-        street_name: socketLocation.street_name ?? null,
-        city_name: socketLocation.city_name ?? null,
-        place_name: socketLocation.place_name ?? null,
-        context_tag: socketLocation.context_tag ?? null,
-        poi_name: socketLocation.poi_name ?? null,
-        poi_type: socketLocation.poi_type ?? null,
-        poi_lat: socketLocation.poi_lat ?? null,
-        poi_lon: socketLocation.poi_lon ?? null,
-        poi_distance_km: socketLocation.poi_distance_km ?? null,
-        poi_distance_m: socketLocation.poi_distance_m ?? null
-      };
-    } else {
-      const loc = data;
-      lat = loc?.latitude;
-      lng = loc?.longitude;
-      ts = loc?.timestamp || loc?.location_timestamp;
-      return lat !== undefined ? {
-        latitude: lat,
-        longitude: lng,
-        timestamp: ts,
-        battery_level: loc?.battery_level ?? null,
-        signal_strength: loc?.signal_strength ?? null,
-        speed: loc?.speed ?? null,
-        altitude: loc?.altitude ?? null,
-        accuracy: loc?.accuracy ?? null,
-        street_name: loc?.street_name ?? null,
-        city_name: loc?.city_name ?? null,
-        place_name: loc?.place_name ?? null,
-        context_tag: loc?.context_tag ?? null,
-        poi_name: loc?.poi_name ?? null,
-        poi_type: loc?.poi_type ?? null,
-        poi_lat: loc?.poi_lat ?? null,
-        poi_lon: loc?.poi_lon ?? null,
-        poi_distance_km: loc?.poi_distance_km ?? null,
-        poi_distance_m: loc?.poi_distance_m ?? null
-      } : null;
-    }
+  const info = useMemo(() => {
+      // Merge logic (Socket priority > API)
+      if (socketLocation) return { ...socketLocation, street_name: socketLocation.street_name, place_name: socketLocation.place_name };
+      if (data) return { ...data, street_name: data.street_name, place_name: data.place_name };
+      return null;
   }, [socketLocation, data]);
-  
-  const displayStreet = !loading && info && info.street_name && String(info.street_name).trim()
-    ? info.street_name
-    : '';
-  const displayPlace = !loading && info && info.place_name && String(info.place_name).trim()
-    ? info.place_name
-    : '';
+
+  const street = info?.street_name || 'Unknown St';
+  const place = info?.place_name || 'Unknown Place';
+
+  const LoadingSkeleton = () => (
+    <Box>
+      <Skeleton variant="text" width="90%" height={32} sx={{ mb: 0.5 }} />
+      <Skeleton variant="text" width="60%" height={20} />
+    </Box>
+  );
 
   return (
     <DashboardCardBoundary>
       <Paper 
-        elevation={2} 
+        elevation={0}
         sx={{ 
-          p: 2, 
-          borderRadius: 3, 
-          height: 180, 
+          p: 2.5, 
+          borderRadius: '24px', 
+          height: '100%', 
           minHeight: 180, 
           display: 'flex', 
           flexDirection: 'column', 
-          justifyContent: 'space-between' 
+          justifyContent: 'space-between',
+          bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
+          border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
+          position: 'relative',
+          overflow: 'hidden'
         }}
       >
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
-          <Typography variant="body2" fontWeight="600" color="text.secondary">
+        {refreshing && (
+          <Box 
+            sx={{ 
+              position: 'absolute', top: 0, left: 0, width: '100%', height: 2, 
+              background: `linear-gradient(90deg, transparent, ${theme.palette.primary.main}, transparent)`,
+              animation: 'loadingScan 1.5s infinite linear',
+              '@keyframes loadingScan': {
+                '0%': { transform: 'translateX(-100%)' },
+                '100%': { transform: 'translateX(100%)' }
+              }
+            }} 
+          />
+        )}
+        <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+          <Box sx={{ 
+            width: 36, height: 36, borderRadius: '10px',
+            background: `linear-gradient(135deg, ${COLOR} 0%, ${alpha(COLOR, 0.7)} 100%)`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            boxShadow: `0 4px 12px ${alpha(COLOR, 0.3)}`
+          }}>
+            <LocationOnIcon sx={{ color: 'white', fontSize: 20 }} />
+          </Box>
+          <Typography variant="caption" fontWeight={700} sx={{ color: isDark ? '#8E8E93' : '#C7C7CC', letterSpacing: 1 }}>
             LOCATION
           </Typography>
-          <LocationOnIcon sx={{ color: theme.palette.primary.main, fontSize: '2rem' }} />
         </Stack>
-        <Stack spacing={0.5}>
-          <Typography variant="caption" color="text.secondary">
-            Street
-          </Typography>
-            <Typography  component="span" >
-              <LoadingValue loading={loading} value={displayStreet} height="1.48em" />
-            </Typography>
-        </Stack>
-        <Stack spacing={0.5} sx={{ mt: 1 }}>
-          <Typography variant="caption" color="text.secondary">
-            Place
-          </Typography>
-            <Typography component="span" >
-              <LoadingValue loading={loading} value={displayPlace}  height="1.48em" />
-            </Typography>
-        </Stack>
+
+        {loading && !info ? (
+           <LoadingSkeleton />
+        ) : (
+           <Box>
+             <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
+               CURRENTLY AT
+             </Typography>
+             <Typography variant="h6" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', lineHeight: 1.2 }}>
+               {street}
+             </Typography>
+             <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 0.5, fontWeight: 500 }}>
+               {place}
+             </Typography>
+           </Box>
+        )}
       </Paper>
     </DashboardCardBoundary>
   );
-
 };
 
 export default DashboardLocationCard;

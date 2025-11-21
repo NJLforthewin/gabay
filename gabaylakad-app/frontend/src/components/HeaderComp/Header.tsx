@@ -1,101 +1,94 @@
 import React, { useState, useEffect, useContext } from 'react';
-import LogoTitle from '../utils/LogoTitle';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { UserContext } from '../../pages/Profile'; 
-import ProfileDialog from '../ProfileDialog/ProfileDialog';
-import {
-  AppBar,
-  Toolbar,
-  Box,
-  Typography,
-  IconButton,
-  Avatar,
-  Menu,
-  MenuItem,
-  Divider,
-  ListItemIcon,
-  ListItemText,
-  AppBarProps,
+import { 
+  AppBar, Toolbar, Box, Typography, IconButton, Avatar, Menu, MenuItem, 
+  Divider, ListItemIcon, ListItemText, alpha, useTheme, Button
 } from '@mui/material';
-import { fetchWithAuth } from '../../utils/fetchWithAuth';
+import useScrollTrigger from '@mui/material/useScrollTrigger';
 
+// Icons
 import HomeIcon from '@mui/icons-material/Home';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import HistoryIcon from '@mui/icons-material/History';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
-import NotificationBell, { EmergencyAlert } from '../DashboardComp/NotificationBell';
 import LogoutIcon from '@mui/icons-material/Logout';
-import useScrollTrigger from '@mui/material/useScrollTrigger';
-const navTabs = [
-  { key: 'dashboard', label: 'Dashboard', icon: <HomeIcon /> },
-  { key: 'profile', label: 'Account', icon: <AccountCircleIcon /> },
-  { key: 'history', label: 'History', icon: <HistoryIcon /> },
-  { key: 'location', label: 'Location Tracking', icon: <LocationOnIcon /> },
+import MenuIcon from '@mui/icons-material/Menu'; // For mobile if needed
+
+// Utils & Contexts
+import LogoTitle from '../utils/LogoTitle';
+import { UserContext } from '../../pages/Profile'; 
+import { fetchWithAuth } from '../../utils/fetchWithAuth';
+import ProfileDialog from '../ProfileDialog/ProfileDialog';
+import NotificationBell, { EmergencyAlert } from '../DashboardComp/NotificationBell';
+
+// --- CONSTANTS ---
+const NAV_TABS = [
+  { key: 'dashboard', label: 'Dashboard', icon: <HomeIcon fontSize="small" /> },
+  { key: 'history', label: 'History', icon: <HistoryIcon fontSize="small" /> },
+  { key: 'location', label: 'Location', icon: <LocationOnIcon fontSize="small" /> },
+  { key: 'profile', label: 'Account', icon: <AccountCircleIcon fontSize="small" /> },
 ];
 
+// --- HOOKS ---
 function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(window.innerWidth <= 430);
+  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth <= 600 : false);
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 430);
+    const handleResize = () => setIsMobile(window.innerWidth <= 600);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
   return isMobile;
 }
 
-const Header: React.FC<AppBarProps> = ({ sx, ...otherProps }) => {
-  const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleMenuClose = () => {
-    setAnchorEl(null);
-  };
-
-  const getAvatarSrc = () => {
-    if (user && user.avatar) return user.avatar;
-    return '/default-avatar.svg';
-  };
-
-  const handleNavigate = (path: string) => {
-    handleMenuClose();
-    if (path === '/profile') {
-      setProfileDialogOpen(true);
-    } else {
-      navigate(path);
-    }
-  };
-
-  const handleLogout = () => {
-    handleMenuClose();
-    navigate('/login');
-  };
-
-  const { user } = useContext(UserContext);
+// --- COMPONENT ---
+const Header: React.FC<any> = ({ sx, onStartTour, ...otherProps }) => {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   const isMobile = useIsMobile();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useContext(UserContext);
+  
+  // Scroll Trigger for Glassmorphism effect
   const trigger = useScrollTrigger({
     disableHysteresis: true,
     threshold: 0,
   });
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const userMenuOpen = Boolean(anchorEl);
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
 
-  // Check if we should open ProfileDialog from location state
+  // State
+  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
+  const [alerts, setAlerts] = useState<EmergencyAlert[]>([]);
+  const [loadingAlerts, setLoadingAlerts] = useState(false);
+  const [alertAnchorEl, setAlertAnchorEl] = useState<null | HTMLElement>(null);
+
+  const userMenuOpen = Boolean(anchorEl);
+  const alertMenuOpen = Boolean(alertAnchorEl);
+
+  // Effects
   useEffect(() => {
     if (location.state?.openProfileDialog) {
       setProfileDialogOpen(true);
-      // Clear the state so it doesn't trigger again
       window.history.replaceState({}, document.title);
     }
   }, [location]);
 
-  const [alertAnchorEl, setAlertAnchorEl] = useState<null | HTMLElement>(null);
-  const [alerts, setAlerts] = useState<EmergencyAlert[]>([]);
-  const [loadingAlerts, setLoadingAlerts] = useState(false);
-  const alertMenuOpen = Boolean(alertAnchorEl);
+  // Handlers
+  const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => setAnchorEl(event.currentTarget);
+  const handleMenuClose = () => setAnchorEl(null);
+
+  const handleNavigate = (path: string) => {
+    handleMenuClose();
+    if (path === '/profile') setProfileDialogOpen(true);
+    else navigate(path);
+  };
+
+  const handleLogout = () => {
+    handleMenuClose();
+    sessionStorage.clear();
+    localStorage.clear();
+    navigate('/login');
+  };
 
   const fetchAlerts = async () => {
     setLoadingAlerts(true);
@@ -114,218 +107,173 @@ const Header: React.FC<AppBarProps> = ({ sx, ...otherProps }) => {
     setAlertAnchorEl(event.currentTarget);
     fetchAlerts();
   };
-  const handleAlertMenuClose = () => {
-    setAlertAnchorEl(null);
+
+  const getAvatarSrc = () => {
+    if (user?.avatar) return user.avatar;
+    const name = encodeURIComponent((user?.first_name || '') + ' ' + (user?.last_name || 'User'));
+    return `https://ui-avatars.com/api/?name=${name}&background=007AFF&color=fff`; 
   };
-  // Import useTheme
-  const theme = (typeof window !== 'undefined') ? require('@mui/material/styles').useTheme() : undefined;
+
+  // Check if on location page
+  const isLocationPage = location.pathname === '/location';
+
+  // --- STYLES ---
+  const glassStyle = {
+    backgroundColor: isLocationPage ? 'transparent' : (isDark ? alpha('#1C1C1E', 0.8) : alpha('#FFFFFF', 0.8)),
+    backdropFilter: isLocationPage ? 'none' : 'blur(20px)',
+    borderBottom: isLocationPage ? 'none' : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)'),
+    boxShadow: isLocationPage ? 'none' : (trigger ? (isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.03)') : 'none'),
+    transition: 'all 0.3s ease',
+  };
+
   return (
-    <AppBar
-      position="sticky"
-      color="default"
-      elevation={isMobile ? (trigger ? 4 : 1) : 1}
-      sx={{
-        // Responsive background for dark mode
-        backgroundColor: isMobile
-          ? (trigger
-              ? theme?.palette.background.paper
-              : theme?.palette.background.default)
-          : theme?.palette.background.paper,
-        top: 0,
-        ...sx
-      }}
-      {...otherProps}
-    >
-      <Toolbar>
-        {isMobile ? (
-          // Mobile Header
-          <>
-            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-              <Box
-                component="button"
-                onClick={() => navigate('/dashboard')}
-                sx={{
-                  p: 0,
-                  m: 0,
-                  border: 'none',
-                  background: 'none',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
+    <>
+      <AppBar
+        position="sticky"
+        color="transparent"
+        elevation={0}
+        sx={{ ...glassStyle, top: 0, ...sx }}
+        {...otherProps}
+      >
+        <Toolbar sx={{ minHeight: { xs: 56, sm: 64 }, px: { xs: 2, md: 4 } }}>
+          
+          {/* 1. LOGO */}
+          <Box 
+            onClick={() => navigate('/dashboard')} 
+            sx={{ 
+              cursor: 'pointer', 
+              display: 'flex', 
+              alignItems: 'center',
+              transition: 'opacity 0.2s',
+              '&:hover': { opacity: 0.8 }
+            }}
+          >
+            <LogoTitle />
+          </Box>
+
+          <Box sx={{ flexGrow: 1 }} />
+
+          {/* 2. ACTIONS AREA */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, md: 2 } }}>
+            
+            {/* Desktop: Start Tour Button (Optional) */}
+            {!isMobile && onStartTour && (
+              <Button 
+                variant="text" 
+                size="small" 
+                onClick={onStartTour}
+                sx={{ 
+                  color: isDark ? '#0A84FF' : '#007AFF', 
+                  fontWeight: 600,
+                  textTransform: 'none'
                 }}
               >
-                <LogoTitle />
-              </Box>
-            </Box>
-            <Box sx={{ flexGrow: 1 }} />
+                Start Tour
+              </Button>
+            )}
+
+            {/* Notification Bell */}
             <NotificationBell
               alerts={alerts}
               loading={loadingAlerts}
               onBellClick={handleAlertBellClick}
               anchorEl={alertAnchorEl}
               open={alertMenuOpen}
-              onMenuClose={handleAlertMenuClose}
+              onMenuClose={() => setAlertAnchorEl(null)}
+              iconColor={isDark ? '#0A84FF' : '#007AFF'}
             />
-            <IconButton onClick={handleMenuClick} size="small" sx={{ ml: 1 }}>
+
+            {/* Profile Avatar Trigger */}
+            <IconButton 
+              onClick={handleMenuClick} 
+              size="small"
+              sx={{ 
+                p: 0.5,
+                border: `2px solid ${isDark ? '#333' : '#F2F2F7'}`,
+                transition: 'transform 0.2s',
+                '&:active': { transform: 'scale(0.95)' }
+              }}
+            >
               <Avatar
                 src={getAvatarSrc()}
-                alt="Avatar"
-                sx={{ width: 36, height: 36 }}
+                alt="User"
+                sx={{ width: 32, height: 32 }}
               />
             </IconButton>
-          </>
-        ) : (
-          // Desktop Header
-          <>
-            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-              <Box
-                component="button"
-                onClick={() => navigate('/dashboard')}
-                sx={{
-                  p: 0,
-                  m: 0,
-                  border: 'none',
-                  background: 'none',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                }}
-              >
-                <LogoTitle />
-              </Box>
-            </Box>
+          </Box>
 
-            <Box sx={{ flexGrow: 1 }} /> {/* Spacer */}
-
-              {/* Start Dashboard Tour Button and actions */}
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                {/*
-                <Button
-                  variant="contained"
-                  color="primary"
-                  size="small"
-                  sx={{ mr: 1 }}
-                  onClick={handleStartTour}
-                  id="dashboard-tour-btn"
-                >
-                  Start Dashboard Tour
-                </Button>
-                */}
-                <NotificationBell
-                  alerts={alerts}
-                  loading={loadingAlerts}
-                  onBellClick={handleAlertBellClick}
-                  anchorEl={alertAnchorEl}
-                  open={alertMenuOpen}
-                  onMenuClose={handleAlertMenuClose}
-                />
-                <IconButton onClick={handleMenuClick} size="small" sx={{ ml: 2 }}>
-                  <Avatar
-                    src={getAvatarSrc()}
-                    alt="Avatar"
-                    sx={{ width: 36, height: 36 }}
-                  />
-                </IconButton>
-              </Box>
-          </>
-        )}
-
-        {/* User Menu (shared by mobile and desktop) */}
-        <Menu
-          anchorEl={anchorEl}
-          open={userMenuOpen}
-          onClose={handleMenuClose}
-          disableScrollLock={true}
-          MenuListProps={{
-            'aria-labelledby': 'user-menu-button',
-          }}
-          // --- Refined Positioning ---
-          anchorOrigin={{
-            vertical: 'bottom',
-            horizontal: 'right', // Anchor point on the button
-          }}
-          transformOrigin={{
-            vertical: 'top',
-            horizontal: 'right', // Point on the menu to align with anchorOrigin
-          }}
-          // --- End Refined Positioning ---
-          PaperProps={{
-            elevation: 3,
-            sx: (theme) => ({
-              overflow: 'visible',
-              mt: 1.5,
-              width: 260,
-              borderRadius: 2,
-              boxShadow: 'none',
-              border: 'none',
-              backgroundColor: theme.palette.background.paper,
-              borderColor: theme.palette.divider,
-              '& .MuiAvatar-root': {
-                width: 36,
-                height: 36,
-                ml: -0.5,
-                mr: 1.5,
-              },
-              '&::before': {
-                content: '""',
-                display: 'block',
-                position: 'absolute',
-                top: 0,
-                right: '18px',
-                width: 10,
-                height: 10,
-                backgroundColor: theme.palette.background.paper,
-                borderLeft: '1px solid',
-                borderTop: '1px solid',
-                borderColor: theme.palette.divider,
-                transform: 'translateY(-50%) rotate(45deg)',
-                zIndex: 0,
-              },
-            }),
-          }}
-        >
-          {/* User Info Header */}
-          <Box sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'center' }}>
-            <Avatar src={getAvatarSrc()} alt="Avatar" />
-            <Box sx={{ overflow: 'hidden' }}> {/* Prevent long names/emails overflowing */}
-              <Typography variant="body1" fontWeight="600" noWrap>
-                {(user?.first_name || '') + ' ' + (user?.last_name || '')}
+          {/* 3. USER MENU (iOS Context Menu Style) */}
+          <Menu
+            anchorEl={anchorEl}
+            open={userMenuOpen}
+            onClose={handleMenuClose}
+            disableScrollLock
+            PaperProps={{
+              elevation: 0,
+              sx: {
+                mt: 1.5,
+                width: 260,
+                borderRadius: '16px',
+                bgcolor: isDark ? '#2C2C2E' : '#FFFFFF', // iOS Menu Bg
+                boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
+                border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
+                overflow: 'hidden',
+                '& .MuiMenuItem-root': {
+                  fontSize: '0.9rem',
+                  fontWeight: 500,
+                  py: 1.5,
+                  mx: 1,
+                  borderRadius: '8px',
+                  mb: 0.5,
+                  '&:hover': { bgcolor: isDark ? 'rgba(255,255,255,0.1)' : '#F2F2F7' }
+                }
+              }
+            }}
+            transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+            anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+          >
+            {/* User Header inside Menu */}
+            <Box sx={{ px: 2.5, py: 2, pb: 1.5 }}>
+              <Typography variant="subtitle2" fontWeight={700} noWrap sx={{ color: isDark ? '#FFF' : '#000' }}>
+                {(user?.first_name || 'User') + ' ' + (user?.last_name || '')}
               </Typography>
-              <Typography variant="body2" color="text.secondary" noWrap>
+              <Typography variant="caption" sx={{ color: '#8E8E93' }} noWrap>
                 {user?.email || 'user@email.com'}
               </Typography>
             </Box>
-          </Box>
-          <Divider sx={{ mb: 1 }} />
+            
+            <Divider sx={{ my: 0.5, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }} />
 
-           {/* Render all nav links in the menu for BOTH mobile and desktop */}
-           {navTabs.map(tab => (
-             <MenuItem key={tab.key} onClick={() => handleNavigate(`/${tab.key}`)}>
-               <ListItemIcon>{tab.icon}</ListItemIcon>
-               <ListItemText>{tab.label}</ListItemText>
-             </MenuItem>
-           ))}
+            {/* Navigation Links */}
+            {NAV_TABS.map(tab => (
+              <MenuItem key={tab.key} onClick={() => handleNavigate(`/${tab.key}`)}>
+                <ListItemIcon sx={{ minWidth: 36, color: isDark ? '#0A84FF' : '#007AFF' }}>
+                  {tab.icon}
+                </ListItemIcon>
+                <ListItemText primary={tab.label} />
+              </MenuItem>
+            ))}
 
-          <Divider sx={{ my: 1 }} />
+            <Divider sx={{ my: 0.5, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }} />
 
-          {/* Logout Button */}
-          <MenuItem onClick={handleLogout} sx={{ color: 'error.main' }}>
-            <ListItemIcon>
-              <LogoutIcon color="error" />
-            </ListItemIcon>
-            <ListItemText>Logout</ListItemText>
-          </MenuItem>
-        </Menu>
+            {/* Logout */}
+            <MenuItem onClick={handleLogout} sx={{ color: '#FF3B30' }}>
+              <ListItemIcon sx={{ minWidth: 36, color: '#FF3B30' }}>
+                <LogoutIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText primary="Log Out" />
+            </MenuItem>
+          </Menu>
+        </Toolbar>
+      </AppBar>
 
-        {/* Profile Dialog */}
-        <ProfileDialog 
-          open={profileDialogOpen} 
-          onClose={() => setProfileDialogOpen(false)} 
-        />
-      </Toolbar>
-    </AppBar>
+      {/* Profile Dialog Component */}
+      <ProfileDialog 
+        open={profileDialogOpen} 
+        onClose={() => setProfileDialogOpen(false)} 
+      />
+    </>
   );
 };
 
 export default Header;
-

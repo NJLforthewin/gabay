@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ThemeProvider } from '@mui/material/styles';
 import ForgotPasswordForm, { ForgotPasswordFormProps } from '../components/AuthComp/LoginCompDesktopMobile/AuthForgot/ForgotPasswordForm';
+import { lightTheme } from '../theme';
 
 const ForgotPassword: React.FC = () => {
     // --- All State and Logic Lives Here ---
@@ -72,7 +74,11 @@ const ForgotPassword: React.FC = () => {
     };
 
     // Render the "dumb" form component and pass it all the props
-    return <ForgotPasswordForm {...formProps} />;
+    return (
+        <ThemeProvider theme={lightTheme}>
+            <ForgotPasswordForm {...formProps} />
+        </ThemeProvider>
+    );
 };
 
 export default ForgotPassword;
