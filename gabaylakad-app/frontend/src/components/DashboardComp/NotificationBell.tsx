@@ -1,9 +1,17 @@
 import React from 'react';
-import { IconButton, Menu, Box, Typography, Badge, Divider, Button, useTheme, useMediaQuery } from '@mui/material';
-import NotificationsIcon from '@mui/icons-material/Notifications';
+import { 
+  IconButton, Menu, Box, Typography, Badge, Button, 
+  useTheme, useMediaQuery, Avatar, Stack, alpha 
+} from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+
+// Icons
+import NotificationsNoneRoundedIcon from '@mui/icons-material/NotificationsNoneRounded';
+import NotificationsActiveRoundedIcon from '@mui/icons-material/NotificationsActiveRounded';
+import WarningRoundedIcon from '@mui/icons-material/WarningRounded';
+import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
+import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
+import DoneAllRoundedIcon from '@mui/icons-material/DoneAllRounded';
 
 export interface EmergencyAlert {
   alert_id?: number;
@@ -40,153 +48,209 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
   const navigate = useNavigate();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const isDark = theme.palette.mode === 'dark';
+
+  // iOS Colors
+  const IOS_RED = '#FF3B30';
+  const IOS_GREEN = '#34C759';
+  const IOS_BLUE = '#007AFF';
 
   const handleViewAll = () => {
     onMenuClose();
     navigate('/history', { state: { tab: 1 } });
   };
 
-  const handleMarkAsRead = (alertId?: number) => {
+  const handleMarkAsRead = () => {
     if (onMarkAsRead) {
-      onMarkAsRead(alertId);
+      onMarkAsRead(); // Mark all
     }
+  };
+
+  // Format time to look like iOS (e.g., "10:42 AM" or "Yesterday")
+  const formatTime = (timestamp?: string) => {
+    if (!timestamp) return '';
+    const date = new Date(timestamp);
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
   return (
     <>
-      <Badge badgeContent={unreadCount} color="error" overlap="circular">
-        <IconButton 
-          color="inherit" 
-          onClick={onBellClick} 
-          sx={{ position: 'relative', ...(iconColor && { color: iconColor }) }}
-          aria-label="notifications"
+      {/* Bell Icon */}
+      <IconButton 
+        onClick={onBellClick} 
+        sx={{ 
+          width: 40, height: 40,
+          color: iconColor || (isDark ? '#FFF' : '#000'),
+          transition: 'transform 0.2s',
+          '&:active': { transform: 'scale(0.92)' }
+        }}
+      >
+        <Badge 
+          badgeContent={unreadCount} 
+          sx={{ 
+            '& .MuiBadge-badge': { 
+              bgcolor: IOS_RED, 
+              color: 'white', 
+              fontWeight: 700,
+              boxShadow: `0 0 0 2px ${isDark ? '#000' : '#FFF'}`
+            } 
+          }}
         >
-          <NotificationsIcon />
-        </IconButton>
-      </Badge>
+          {unreadCount > 0 ? <NotificationsActiveRoundedIcon /> : <NotificationsNoneRoundedIcon />}
+        </Badge>
+      </IconButton>
+
+      {/* Dropdown Menu */}
       <Menu
         anchorEl={anchorEl}
         open={open}
         onClose={onMenuClose}
+        disableScrollLock
         PaperProps={{
+          elevation: 0,
           sx: {
             mt: 1.5,
-            width: { xs: 'calc(100vw - 32px)', sm: 350, md: 380 },
-            maxWidth: 380,
-            borderRadius: 2,
-            bgcolor: 'background.paper',
-            boxShadow: 3,
-            p: 0,
+            width: { xs: 'calc(100vw - 24px)', sm: 360 },
+            maxWidth: 360,
+            borderRadius: '24px',
+            bgcolor: isDark ? '#1C1C1E' : '#FFFFFF', // iOS Card Background
+            boxShadow: '0 12px 40px rgba(0,0,0,0.15)',
+            border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
+            overflow: 'hidden'
           },
         }}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
       >
-        <Box sx={{ maxHeight: 600, display: 'flex', flexDirection: 'column' }}>
-          {/* Header */}
-          <Box sx={{ px: 2, py: 1.5 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-              <Typography variant="h6" fontWeight={600} color="error.main">
-                Emergency Alerts
-              </Typography>
-              {unreadCount > 0 && (
-                <Badge badgeContent={unreadCount} color="error" />
-              )}
+        {/* Header */}
+        <Box sx={{ 
+          px: 2.5, py: 2, 
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'}`,
+          bgcolor: isDark ? alpha('#000', 0.2) : alpha('#F2F2F7', 0.5),
+          backdropFilter: 'blur(10px)'
+        }}>
+          <Typography variant="h6" fontWeight={800} sx={{ letterSpacing: '-0.5px' }}>
+            Notifications
+          </Typography>
+          {unreadCount > 0 && (
+            <Button 
+              size="small" 
+              onClick={() => handleMarkAsRead()}
+              startIcon={<DoneAllRoundedIcon sx={{ fontSize: 16 }} />}
+              sx={{ 
+                textTransform: 'none', 
+                color: IOS_BLUE, 
+                fontSize: '0.85rem', 
+                fontWeight: 600,
+                bgcolor: alpha(IOS_BLUE, 0.1),
+                borderRadius: '12px',
+                px: 1.5,
+                '&:hover': { bgcolor: alpha(IOS_BLUE, 0.2) }
+              }}
+            >
+              Mark read
+            </Button>
+          )}
+        </Box>
+
+        {/* Content List */}
+        <Box sx={{ maxHeight: 400, overflowY: 'auto' }}>
+          {loading ? (
+            <Box py={4} textAlign="center">
+              <Typography variant="body2" color="text.secondary">Updating...</Typography>
             </Box>
-          </Box>
+          ) : alerts.length === 0 ? (
+            <Box py={6} textAlign="center" px={3}>
+              <Box sx={{ 
+                width: 48, height: 48, borderRadius: '50%', mx: 'auto', mb: 1.5,
+                bgcolor: isDark ? '#2C2C2E' : '#F2F2F7', display: 'flex', alignItems: 'center', justifyContent: 'center'
+              }}>
+                <NotificationsNoneRoundedIcon sx={{ color: 'text.disabled' }} />
+              </Box>
+              <Typography variant="body2" color="text.secondary">No new notifications</Typography>
+            </Box>
+          ) : (
+            alerts.slice(0, 8).map((alert, idx) => {
+              const isResolved = alert.is_resolved;
+              const color = isResolved ? IOS_GREEN : IOS_RED;
+              const Icon = isResolved ? CheckCircleRoundedIcon : WarningRoundedIcon;
 
-          <Divider sx={{ m: 0 }} />
-
-          {/* Content */}
-          <Box sx={{ overflowY: 'auto', flex: 1, px: 2, py: 1.5 }}>
-            {loading ? (
-              <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
-                Loading alerts...
-              </Typography>
-            ) : alerts.length === 0 ? (
-              <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
-                No emergency alerts
-              </Typography>
-            ) : (
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                {alerts.slice(0, 10).map((alert, idx) => (
-                  <Box
-                    key={alert.alert_id ?? idx}
+              return (
+                <Box
+                  key={alert.alert_id ?? idx}
+                  onClick={handleViewAll}
+                  sx={{
+                    display: 'flex',
+                    p: 2,
+                    cursor: 'pointer',
+                    borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)'}`,
+                    transition: 'background-color 0.2s',
+                    '&:hover': { bgcolor: isDark ? 'rgba(255,255,255,0.05)' : '#F9F9F9' }
+                  }}
+                >
+                  {/* Icon Squircle */}
+                  <Avatar
+                    variant="rounded"
                     sx={{
-                      p: 1.5,
-                      borderRadius: 2,
-                      bgcolor: alert.is_resolved ? 'success.light' : 'error.light',
-                      border: `1px solid ${alert.is_resolved ? theme.palette.success.main : theme.palette.error.main}`,
-                      transition: 'all 0.3s ease',
-                      '&:hover': {
-                        boxShadow: 2,
-                        transform: 'translateY(-2px)',
-                      },
+                      width: 42, height: 42,
+                      borderRadius: '12px',
+                      bgcolor: alpha(color, 0.15),
+                      color: color,
+                      mr: 2
                     }}
                   >
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
-                      <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography 
-                          variant="body2" 
-                          fontWeight={600} 
-                          color={alert.is_resolved ? 'success.main' : 'error.main'}
-                          sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                        >
-                          {alert.alert_type ?? alert.status ?? 'Emergency'}
-                        </Typography>
-                        {alert.trigger_type && (
-                          <Typography 
-                            variant="caption" 
-                            color="text.secondary"
-                            sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                          >
-                            Trigger: {alert.trigger_type}
-                          </Typography>
-                        )}
-                        <Typography 
-                          variant="caption" 
-                          color="text.secondary" 
-                          sx={{ display: 'block', fontSize: { xs: '0.65rem', sm: '0.75rem' } }}
-                        >
-                          {alert.timestamp ? new Date(alert.timestamp).toLocaleString() : ''}
-                        </Typography>
-                      </Box>
-                      {alert.is_resolved && (
-                        <CheckCircleIcon sx={{ color: 'success.main', fontSize: '1.2rem', mt: 0.5, flexShrink: 0 }} />
-                      )}
+                    <Icon fontSize="small" />
+                  </Avatar>
+
+                  {/* Text Content */}
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Box display="flex" justifyContent="space-between" alignItems="baseline" mb={0.5}>
+                      <Typography variant="body2" fontWeight={700} sx={{ color: isDark ? '#FFF' : '#1C1C1E' }}>
+                        {alert.alert_type ?? 'System Alert'}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: '#8E8E93', fontSize: '0.75rem' }}>
+                        {formatTime(alert.timestamp)}
+                      </Typography>
                     </Box>
+                    
+                    <Typography variant="caption" sx={{ color: isDark ? '#AEAEB2' : '#3C3C43', display: 'block', lineHeight: 1.3 }}>
+                      {alert.trigger_type 
+                        ? `Triggered by ${alert.trigger_type}` 
+                        : isResolved ? 'Issue has been resolved.' : 'Attention required.'
+                      }
+                    </Typography>
                   </Box>
-                ))}
-              </Box>
-            )}
-          </Box>
+                </Box>
+              );
+            })
+          )}
+        </Box>
 
-          <Divider sx={{ m: 0 }} />
-
-          {/* Footer */}
-          <Box sx={{ px: 2, py: 1.5, display: 'flex', gap: 1 }}>
-            <Button
-              size="small"
-              fullWidth
-              variant="outlined"
-              onClick={handleViewAll}
-              endIcon={<ArrowForwardIcon sx={{ fontSize: '1rem' }} />}
-              sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}
-            >
-              View All
-            </Button>
-            {unreadCount > 0 && (
-              <Button
-                size="small"
-                fullWidth
-                variant="contained"
-                onClick={() => handleMarkAsRead()}
-                sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}
-              >
-                Mark Read
-              </Button>
-            )}
-          </Box>
+        {/* Footer */}
+        <Box sx={{ p: 2, pt: 1.5, bgcolor: isDark ? '#1C1C1E' : '#FFFFFF' }}>
+          <Button
+            fullWidth
+            variant="contained"
+            onClick={handleViewAll}
+            endIcon={<ArrowForwardRoundedIcon sx={{ fontSize: 16 }} />}
+            sx={{
+              borderRadius: '14px',
+              textTransform: 'none',
+              fontWeight: 700,
+              fontSize: '0.95rem',
+              bgcolor: isDark ? '#3A3A3C' : '#F2F2F7',
+              color: isDark ? '#FFF' : '#1C1C1E',
+              boxShadow: 'none',
+              py: 1.2,
+              '&:hover': {
+                bgcolor: isDark ? '#48484A' : '#E5E5EA',
+                boxShadow: 'none'
+              }
+            }}
+          >
+            View History
+          </Button>
         </Box>
       </Menu>
     </>

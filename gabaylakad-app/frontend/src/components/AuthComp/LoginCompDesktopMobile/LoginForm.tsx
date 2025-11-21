@@ -75,7 +75,7 @@ const LoginForm: React.FC<LoginFormProps> = (props) => {
                             component="img"
                             src="/Logo.png"
                             alt="Logo"
-                            sx={{ height: 60, width: 'auto', mb: 2, display: 'block', mx: 'auto' }}
+                            sx={{ height: 100, width: 'auto', mb: 2, display: 'block', mx: 'auto' }}
                         />
                         <Typography variant="h4" fontWeight={800} sx={{ letterSpacing: '-0.5px' }}>
                             Welcome Back
