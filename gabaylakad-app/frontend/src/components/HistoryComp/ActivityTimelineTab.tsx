@@ -115,8 +115,8 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
     <Box
       sx={{
         width: '100%',
-        height: { xs: '400px', sm: '450px', md: '600px' },
-        minHeight: { xs: '400px', sm: '450px', md: '600px' },
+        height: { xs: '400px', sm: '450px', md: '550px' },
+        minHeight: { xs: '400px', sm: '450px', md: '550px' },
         backgroundColor: "#ffffff",
         borderRadius: "28px",
         boxShadow: "0 12px 40px -12px rgba(0,0,0,0.08)",
@@ -139,7 +139,7 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
               </svg>
             </Box>
             <Typography variant="subtitle2" sx={{ color: "#8E8E93", fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', fontSize: '0.75rem' }}>
-              Activity
+              Activity History
             </Typography>
           </Box>
           <Typography variant="h4" sx={{ fontWeight: 700, color: "#1C1C1E", letterSpacing: '-0.5px' }}>

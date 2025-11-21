@@ -34,8 +34,8 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
         bgcolor: '#FFFFFF',
         boxShadow: '0 4px 20px rgba(0,0,0,0.05)',
         border: '1px solid rgba(0,0,0,0.05)',
-        height: { xs: '400px', sm: '450px', md: '600px' },
-        minHeight: { xs: '400px', sm: '450px', md: '600px' },
+        height: { xs: '400px', sm: '450px', md: '550px' },
+        minHeight: { xs: '400px', sm: '450px', md: '550px' },
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden'
