@@ -19,6 +19,7 @@ import {
   Typography,
   Stack,
   Divider,
+  useTheme,
 } from '@mui/material';
 interface DashboardProps {
   sidebarExpanded: boolean;
@@ -37,7 +38,9 @@ function useIsMobile() {
 const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpanded }) => {
   const headerRef = useRef<HTMLDivElement>(null);
   const locationCardRef = useRef<HTMLDivElement>(null);
-    const [tourStep, setTourStep] = useState<'none' | 'header' | 'location'>('none');
+  const [tourStep, setTourStep] = useState<'none' | 'header' | 'location'>('none');
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
 
   const isMobile = useIsMobile();
   useEffect(() => {
@@ -97,14 +100,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
 
   usePolling(fetchData, 5000);
 
-  const renderLoadingOrError = (message: string, isError: boolean = false) => (
-    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '80vh', textAlign: 'center', p: 2, bgcolor: 'background.default' }}>
-      {!isError && <CircularProgress sx={{ mb: 3 }} size={60} />}
-      <Typography variant="h6" color={isError ? 'error' : 'text.primary'} fontWeight={600}>
-        {message}
-      </Typography>
-    </Box>
-  );
+
   const [lastSerial, setLastSerial] = useState<string>('');
   const user = contextUser || data?.user || {};
   useEffect(() => {
@@ -123,22 +119,6 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
     }
   }, [user?.serial_number, lastSerial]);
 
-  if (!data || data === 'INACTIVE_DEEP_LOADING') {
-    return renderLoadingOrError('Loading dashboard...');
-  }
-  if (data === 'INACTIVE_LOGOUT' || (data?.error?.name === 'TokenExpiredError')) {
-      return renderLoadingOrError('Session expired due to inactivity. Logging out...', true);
-  }
-   if (loadingError) {
-     return renderLoadingOrError(loadingError, true);
-   }
-   if (data.error && typeof data.error === 'string') {
-        return renderLoadingOrError(data.error, true);
-   }
-   if (!data.user && !contextUser) {
-        return renderLoadingOrError('Loading user data...');
-   }
-
   if (isMobile) {
     return <DashboardMobile user={user} data={data} />;
   }
@@ -154,7 +134,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
     || '--';
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', bgcolor: 'background.default', height: '100vh', overflow: 'clip' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', bgcolor: isDark ? '#000000' : '#F2F2F7', height: '100vh', overflow: 'clip' }}>
       <Box component="main" sx={{ flexGrow: 1, p: 3, pt: { xs: 2, sm: 3 }, overflow: 'clip', maxHeight: '100%' }}>
         <div ref={headerRef} id="dashboard-header-card">
           <DashboardHeaderCard

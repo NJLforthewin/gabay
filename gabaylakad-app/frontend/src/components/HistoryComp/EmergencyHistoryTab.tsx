@@ -27,9 +27,9 @@ type EmergencyHistoryTabProps = {
 };
 
 // iOS Status Badge Component
-const StatusBadge = ({ status }: { status: string }) => {
+const StatusBadge = ({ status, isDark }: { status: string; isDark: boolean }) => {
   let color = '#8E8E93'; // Gray
-  let bg = '#F2F2F7';
+  let bg = isDark ? '#2C2C2E' : '#F2F2F7';
   let icon = <WarningAmberRoundedIcon sx={{ fontSize: 14 }} />;
 
   const s = status.toLowerCase();
@@ -55,6 +55,8 @@ const StatusBadge = ({ status }: { status: string }) => {
 };
 
 const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading, error }) => {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
 
   return (
     <Paper
@@ -62,9 +64,9 @@ const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading
       sx={{
         p: 3,
         borderRadius: '24px',
-        bgcolor: '#FFFFFF',
-        boxShadow: '0 4px 20px rgba(0,0,0,0.05)',
-        border: '1px solid rgba(0,0,0,0.05)',
+        bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
+        boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.05)',
+        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
         height: { xs: '400px', sm: '450px', md: '550px' },
         minHeight: { xs: '400px', sm: '450px', md: '550px' },
         minWidth: 0,
@@ -77,7 +79,7 @@ const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading
         <Box sx={{ p: 0.5, borderRadius: '8px', bgcolor: '#FF3B30' }}>
            <NotificationsActiveIcon sx={{ color: 'white', fontSize: 20 }} />
         </Box>
-        <Typography variant="h6" fontWeight={700} sx={{ letterSpacing: '-0.5px' }}>
+        <Typography variant="h6" fontWeight={700} sx={{ letterSpacing: '-0.5px', color: isDark ? '#FFF' : '#1C1C1E' }}>
           Emergency History
         </Typography>
       </Box>
@@ -86,7 +88,7 @@ const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading
       
       <Stack spacing={1.5} sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0, minWidth: 0 }}>
         {loading ? (
-           [1,2,3,4].map(i => <Box key={i} sx={{ height: 60, bgcolor: '#F2F2F7', borderRadius: '16px' }} />)
+           [1,2,3,4].map(i => <Box key={i} sx={{ height: 60, bgcolor: isDark ? '#2C2C2E' : '#F2F2F7', borderRadius: '16px' }} />)
         ) : data.length === 0 ? (
            <Box textAlign="center" py={4}><Typography color="text.secondary">No emergencies recorded.</Typography></Box>
         ) : (
@@ -99,24 +101,24 @@ const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading
                   animationFillMode: 'both',
                   p: 2,
                   borderRadius: '16px',
-                  border: '1px solid rgba(0,0,0,0.04)',
-                  bgcolor: '#FAFAFA',
+                  border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
+                  bgcolor: isDark ? '#2C2C2E' : '#FAFAFA',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  '&:hover': { bgcolor: '#F2F2F7' },
+                  '&:hover': { bgcolor: isDark ? '#3A3A3C' : '#F2F2F7' },
                   transition: 'background-color 0.2s'
                 }}
              >
                <Box>
-                 <Typography variant="body1" fontWeight={600} color="#1C1C1E">
+                 <Typography variant="body1" fontWeight={600} color={isDark ? '#FFF' : "#1C1C1E"}>
                    {row.type}
                  </Typography>
                  <Typography variant="caption" color="#8E8E93" sx={{ display: 'block', mt: 0.5 }}>
                    {row.triggeredBy} • {row.timestamp}
                  </Typography>
                </Box>
-               <StatusBadge status={row.status} />
+               <StatusBadge status={row.status} isDark={isDark} />
              </Box>
            ))
         )}

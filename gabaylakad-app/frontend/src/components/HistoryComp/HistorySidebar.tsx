@@ -28,6 +28,9 @@ const IOS_BG = '#F2F2F7';
 const HistorySidebar: React.FC<HistorySidebarProps> = ({
   summary, loading, error,
 }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const isDark = theme.palette.mode === 'dark';
 
   // Custom widget row for desktop
   const SummaryRow = ({ icon, label, value, color }: any) => (
@@ -48,7 +51,7 @@ const HistorySidebar: React.FC<HistorySidebarProps> = ({
         <Typography variant="caption" color="#8E8E93" fontWeight={600} textTransform="uppercase" letterSpacing={0.5}>
           {label}
         </Typography>
-        <Typography variant="body1" fontWeight={700} color="#1C1C1E">
+        <Typography variant="body1" fontWeight={700} color={isDark ? '#FFF' : '#1C1C1E'}>
           {value || '-'}
         </Typography>
       </Box>
@@ -61,9 +64,9 @@ const HistorySidebar: React.FC<HistorySidebarProps> = ({
       sx={{
         p: 2,
         borderRadius: '16px',
-        background: '#FFFFFF',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-        border: '1px solid rgba(0,0,0,0.04)',
+        background: isDark ? '#1C1C1E' : '#FFFFFF',
+        boxShadow: isDark ? 'none' : '0 4px 12px rgba(0,0,0,0.05)',
+        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
         textAlign: 'center',
       }}
     >
@@ -87,14 +90,11 @@ const HistorySidebar: React.FC<HistorySidebarProps> = ({
       <Typography variant="caption" color="#8E8E93" fontWeight={600} textTransform="uppercase" letterSpacing={0.5} display="block" sx={{ fontSize: '0.7rem' }}>
         {label}
       </Typography>
-      <Typography variant="body2" fontWeight={700} color="#1C1C1E" sx={{ mt: 0.5 }}>
+      <Typography variant="body2" fontWeight={700} color={isDark ? '#FFF' : '#1C1C1E'} sx={{ mt: 0.5 }}>
         {value || '-'}
       </Typography>
     </Paper>
   );
-
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
   return (
     <Stack spacing={1.5} sx={{ height: { xs: '400px', sm: '450px', md: '560px' }, minHeight: { xs: '400px', sm: '450px', md: '560px' }, display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
@@ -105,24 +105,25 @@ const HistorySidebar: React.FC<HistorySidebarProps> = ({
         sx={{ 
           p: 3, 
           borderRadius: '24px', 
-          background: '#FFFFFF',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.06)',
+          background: isDark ? '#1C1C1E' : '#FFFFFF',
+          boxShadow: isDark ? 'none' : '0 8px 24px rgba(0,0,0,0.06)',
+          border: isDark ? '1px solid rgba(255,255,255,0.1)' : 'none',
           animation: `${fadeIn} 0.4s ease-out`,
           flexShrink: 0,
           minWidth: 0,
           display: isMobile ? 'none' : 'block'
         }}
       >
-        <Typography variant="h6" fontWeight={800} sx={{ mb: 2, letterSpacing: '-0.02em', flexShrink: 0 }}>
+        <Typography variant="h6" fontWeight={800} sx={{ mb: 2, letterSpacing: '-0.02em', flexShrink: 0, color: isDark ? '#FFF' : '#1C1C1E' }}>
           Overview
         </Typography>
         
         {loading ? (
-          <Stack spacing={2}>{[1,2,3,4].map(i => <Skeleton key={i} variant="rounded" height={40} />)}</Stack>
+          <Stack spacing={2}>{[1,2,3,4].map(i => <Skeleton key={i} variant="rounded" height={40} sx={{ bgcolor: isDark ? '#2C2C2E' : 'inherit' }} />)}</Stack>
         ) : error ? (
           <Alert severity="error" sx={{ borderRadius: '12px' }}>{error}</Alert>
         ) : summary ? (
-          <Stack spacing={0} divider={<Divider sx={{ my: 1, borderColor: 'rgba(0,0,0,0.04)' }} />}>
+          <Stack spacing={0} divider={<Divider sx={{ my: 1, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.04)' }} />}>
             <SummaryRow icon={<AccessTimeFilledIcon fontSize="small" />} label="Peak Time" value={summary.peakActivityTime.label} color="#FF9500" />
             <SummaryRow icon={<StraightenIcon fontSize="small" />} label="Distance" value={`${summary.avgDailyDistance.totalDistance} km`} color="#34C759" />
             <SummaryRow icon={<PlaceIcon fontSize="small" />} label="Top Spot" value={summary.mostFrequentLocation.name} color="#007AFF" />

@@ -45,6 +45,7 @@ const getEventStyle = (eventType: string) => {
 const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const isDark = theme.palette.mode === 'dark';
 
   return (
     <Paper
@@ -52,9 +53,9 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
       sx={{
         p: 0,
         borderRadius: '20px',
-        backgroundColor: '#FFFFFF',
-        boxShadow: '0 4px 20px rgba(0,0,0,0.05)',
-        border: '1px solid rgba(0,0,0,0.05)',
+        backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
+        boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.05)',
+        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
         overflow: 'hidden',
         height: { xs: '400px', sm: '450px', md: '550px' },
         minHeight: { xs: '400px', sm: '450px', md: '550px' },
@@ -63,11 +64,11 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
       }}
     >
       {/* Header */}
-      <Box sx={{ p: 3, pb: 2, borderBottom: '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Box sx={{ p: 0.8, borderRadius: '8px', bgcolor: 'rgba(0,122,255,0.1)' }}>
+      <Box sx={{ p: 3, pb: 2, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Box sx={{ p: 0.8, borderRadius: '8px', bgcolor: isDark ? 'rgba(0,122,255,0.2)' : 'rgba(0,122,255,0.1)' }}>
           <DnsIcon sx={{ color: '#007AFF', fontSize: 20 }} />
         </Box>
-        <Typography variant="h6" fontWeight={700} sx={{ fontSize: '1.1rem', letterSpacing: '-0.5px' }}>
+        <Typography variant="h6" fontWeight={700} sx={{ fontSize: '1.1rem', letterSpacing: '-0.5px', color: isDark ? '#FFF' : '#1C1C1E' }}>
           Sensor History
         </Typography>
       </Box>
@@ -79,11 +80,11 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
         ) : loading ? (
           <Stack spacing={0} p={0}>
             {Array.from({ length: 8 }).map((_, i) => (
-              <Box key={i} sx={{ p: 2, borderBottom: '1px solid #f0f0f0', display: 'flex', gap: 2 }}>
-                 <Box sx={{ width: 40, height: 40, borderRadius: '10px', bgcolor: '#f2f2f7' }} />
+              <Box key={i} sx={{ p: 2, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #f0f0f0', display: 'flex', gap: 2 }}>
+                 <Box sx={{ width: 40, height: 40, borderRadius: '10px', bgcolor: isDark ? '#2C2C2E' : '#f2f2f7' }} />
                  <Box flex={1} display="flex" flexDirection="column" gap={1}>
-                    <Box sx={{ width: '40%', height: 14, bgcolor: '#f2f2f7', borderRadius: 1 }} />
-                    <Box sx={{ width: '70%', height: 12, bgcolor: '#f2f2f7', borderRadius: 1 }} />
+                    <Box sx={{ width: '40%', height: 14, bgcolor: isDark ? '#2C2C2E' : '#f2f2f7', borderRadius: 1 }} />
+                    <Box sx={{ width: '70%', height: 12, bgcolor: isDark ? '#2C2C2E' : '#f2f2f7', borderRadius: 1 }} />
                  </Box>
               </Box>
             ))}
@@ -107,9 +108,9 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
                     pl: 3,
                     cursor: 'default',
                     '&:not(:last-child)': {
-                      borderBottom: '1px solid rgba(60, 60, 67, 0.08)', // iOS Separator color
+                      borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(60, 60, 67, 0.08)', // iOS Separator color
                     },
-                    '&:hover': { bgcolor: '#F2F2F7' },
+                    '&:hover': { bgcolor: isDark ? '#2C2C2E' : '#F2F2F7' },
                     transition: 'background-color 0.2s'
                   }}
                 >
@@ -133,14 +134,14 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
                   {/* Content */}
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Box display="flex" justifyContent="space-between" alignItems="baseline">
-                      <Typography variant="body2" fontWeight={600} color="#000">
+                      <Typography variant="body2" fontWeight={600} color={isDark ? '#FFF' : '#000'}>
                         {row.eventType}
                       </Typography>
                       <Typography variant="caption" color="#8E8E93" fontWeight={500}>
                         {row.timestamp}
                       </Typography>
                     </Box>
-                    <Typography variant="body2" color="#3C3C4399" noWrap sx={{ fontSize: '0.85rem', mt: 0.5 }}>
+                    <Typography variant="body2" color={isDark ? 'rgba(255,255,255,0.6)' : '#3C3C4399'} noWrap sx={{ fontSize: '0.85rem', mt: 0.5 }}>
                       {row.details}
                     </Typography>
                   </Box>

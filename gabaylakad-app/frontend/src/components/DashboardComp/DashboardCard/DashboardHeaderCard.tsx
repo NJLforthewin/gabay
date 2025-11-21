@@ -169,7 +169,7 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
                 <Box sx={{ 
                   display: 'flex', alignItems: 'center', gap: 0.5,
                   px: 1.5, py: 0.5, borderRadius: '12px',
-                  bgcolor: isDark ? 'rgba(10, 132, 255, 0.15)' : '#EAF4FF',
+                  bgcolor: isDark ? 'rgba(10, 132, 255, 0.15)' : '#F0F6FF',
                   color: '#007AFF'
                 }}>
                   <SensorsIcon sx={{ fontSize: 14 }} />

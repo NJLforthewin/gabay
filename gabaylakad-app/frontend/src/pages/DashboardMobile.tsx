@@ -23,6 +23,7 @@ const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
   const safeUser = user || {};
   const [lastSerial, setLastSerial] = useState<string>(() => sessionStorage.getItem('lastSerial') || '');
   const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   useEffect(() => {
     // Try to get serial from user data first, then from storage
     const userSerial = safeUser?.serial_number;
@@ -42,7 +43,7 @@ const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
   const initials = (safeUser?.blind_full_name || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
 
   return (
-  <Box sx={{ flex: 1, overflowY: 'auto', p: 2, bgcolor: theme.palette.background.default }}>
+  <Box sx={{ flex: 1, overflowY: 'auto', p: 2, bgcolor: isDark ? '#000000' : '#F2F2F7' }}>
     <main>
       <MobileHeaderCard
         initials={initials}

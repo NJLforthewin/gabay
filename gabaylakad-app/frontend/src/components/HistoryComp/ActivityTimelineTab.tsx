@@ -98,6 +98,7 @@ const LoadingSkeleton = () => (
 const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading, error }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const isDark = theme.palette.mode === 'dark';
 
   // Aggregation Logic
   const chartData = useMemo(() => {
@@ -117,14 +118,14 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
         width: '100%',
         height: { xs: '400px', sm: '450px', md: '550px' },
         minHeight: { xs: '400px', sm: '450px', md: '550px' },
-        backgroundColor: "#ffffff",
+        backgroundColor: isDark ? "#1C1C1E" : "#ffffff",
         borderRadius: "28px",
-        boxShadow: "0 12px 40px -12px rgba(0,0,0,0.08)",
+        boxShadow: isDark ? 'none' : "0 12px 40px -12px rgba(0,0,0,0.08)",
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
         position: 'relative',
-        border: '1px solid rgba(0,0,0,0.03)',
+        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.03)',
         animation: `${fadeInUp} 0.5s ease-out`,
       }}
     >
@@ -142,7 +143,7 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
               Activity History
             </Typography>
           </Box>
-          <Typography variant="h4" sx={{ fontWeight: 700, color: "#1C1C1E", letterSpacing: '-0.5px' }}>
+          <Typography variant="h4" sx={{ fontWeight: 700, color: isDark ? "#FFF" : "#1C1C1E", letterSpacing: '-0.5px' }}>
             {loading ? "..." : totalEvents}
           </Typography>
           <Typography variant="body2" sx={{ color: "#8E8E93", mt: 0.5 }}>
@@ -200,13 +201,13 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
                 <CartesianGrid 
                   strokeDasharray="3 5" 
                   vertical={false} 
-                  stroke="#E5E5EA" 
+                  stroke={isDark ? 'rgba(255,255,255,0.1)' : "#E5E5EA"} 
                 />
                 <XAxis 
                   dataKey="activity" 
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: '#8E8E93', fontSize: 11, fontWeight: 600 }}
+                  tick={{ fill: isDark ? 'rgba(255,255,255,0.6)' : '#8E8E93', fontSize: 11, fontWeight: 600 }}
                   dy={10}
                   interval="preserveStartEnd"
                 />
@@ -214,7 +215,7 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
                 <YAxis hide />
                 <Tooltip 
                   content={<CustomTooltip />} 
-                  cursor={{ fill: '#F2F2F7', radius: 8 }}
+                  cursor={{ fill: isDark ? '#2C2C2E' : '#F2F2F7', radius: 8 }}
                 />
                 <Bar 
                   dataKey="count" 

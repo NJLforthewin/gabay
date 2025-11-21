@@ -24,6 +24,7 @@ type LocationTrackingTabProps = {
 
 const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading, error }) => {
   const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
 
   return (
     <Paper
@@ -31,9 +32,9 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
       sx={{
         p: 0,
         borderRadius: '20px',
-        bgcolor: '#FFFFFF',
-        boxShadow: '0 4px 20px rgba(0,0,0,0.05)',
-        border: '1px solid rgba(0,0,0,0.05)',
+        bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
+        boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.05)',
+        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
         height: { xs: '400px', sm: '450px', md: '550px' },
         minHeight: { xs: '400px', sm: '450px', md: '550px' },
         display: 'flex',
@@ -42,12 +43,12 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
       }}
     >
        {/* Header */}
-       <Box sx={{ p: 3, pb: 2, borderBottom: '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+       <Box sx={{ p: 3, pb: 2, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
          <Stack direction="row" spacing={1.5} alignItems="center">
-            <Box sx={{ p: 0.8, borderRadius: '50%', bgcolor: '#E5F2FF' }}>
+            <Box sx={{ p: 0.8, borderRadius: '50%', bgcolor: isDark ? 'rgba(0,122,255,0.2)' : '#E5F2FF' }}>
                <LocationOnIcon sx={{ color: '#007AFF', fontSize: 20 }} />
             </Box>
-            <Typography variant="h6" fontWeight={700} sx={{ fontSize: '1.1rem', letterSpacing: '-0.5px' }}>
+            <Typography variant="h6" fontWeight={700} sx={{ fontSize: '1.1rem', letterSpacing: '-0.5px', color: isDark ? '#FFF' : '#1C1C1E' }}>
               Location History
             </Typography>
          </Stack>
@@ -59,7 +60,7 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
         
         {loading ? (
            <Stack p={3} spacing={3}>
-             {[1,2,3].map(i => <Box key={i} sx={{ height: 40, bgcolor: '#F2F2F7', borderRadius: 2 }} />)}
+             {[1,2,3].map(i => <Box key={i} sx={{ height: 40, bgcolor: isDark ? '#2C2C2E' : '#F2F2F7', borderRadius: 2 }} />)}
            </Stack>
         ) : data.length === 0 ? (
             <Box p={4} textAlign="center"><Typography color="text.secondary">No locations recorded.</Typography></Box>
@@ -84,14 +85,14 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
                     left: 60, // Indent separator
                     right: 0,
                     height: '1px',
-                    bgcolor: 'rgba(60,60,67,0.1)',
+                    bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(60,60,67,0.1)',
                     display: index === data.length - 1 ? 'none' : 'block'
                   }
                 }}
               >
                 {/* Time Column */}
                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 45, pt: 0.5 }}>
-                   <Typography variant="caption" fontWeight={600} color="#000">
+                   <Typography variant="caption" fontWeight={600} color={isDark ? '#FFF' : "#000"}>
                      {row.timestamp.split(' ')[0]} {/* Example: Just time */}
                    </Typography>
                    <Typography variant="caption" color="#8E8E93" sx={{ fontSize: '0.65rem' }}>
@@ -100,23 +101,23 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
                    
                    {/* Connecting Line (Visual flourish) */}
                    {index !== data.length - 1 && (
-                     <Box sx={{ width: 2, flex: 1, bgcolor: '#E5E5EA', mt: 1, borderRadius: 1 }} />
+                     <Box sx={{ width: 2, flex: 1, bgcolor: isDark ? 'rgba(255,255,255,0.2)' : '#E5E5EA', mt: 1, borderRadius: 1 }} />
                    )}
                 </Box>
 
                 {/* Details */}
                 <Box sx={{ flex: 1, pb: 2 }}>
-                  <Typography variant="body2" fontWeight={700} color="#1C1C1E">
+                  <Typography variant="body2" fontWeight={700} color={isDark ? '#FFF' : "#1C1C1E"}>
                     {row.place || row.street}
                   </Typography>
-                  <Typography variant="body2" color="#3C3C4399" sx={{ mt: 0.5 }}>
+                  <Typography variant="body2" color={isDark ? 'rgba(255,255,255,0.6)' : "#3C3C4399"} sx={{ mt: 0.5 }}>
                     {row.street}, {row.barangay}
                   </Typography>
                   <Chip 
                     icon={<NavigationIcon sx={{ fontSize: '12px !important', transform: 'rotate(45deg)' }} />} 
                     label="Visited" 
                     size="small" 
-                    sx={{ mt: 1, height: 20, fontSize: '0.65rem', bgcolor: '#F2F2F7', color: '#8E8E93' }} 
+                    sx={{ mt: 1, height: 20, fontSize: '0.65rem', bgcolor: isDark ? '#2C2C2E' : '#F2F2F7', color: '#8E8E93' }} 
                   />
                 </Box>
               </Box>

@@ -64,7 +64,7 @@ const DashboardEmergencyCard: React.FC = () => {
           justifyContent: 'space-between',
           // Dynamic Background based on Alert Status
           bgcolor: isAlert 
-             ? (isDark ? alpha(COLOR, 0.15) : '#FFF5F5') 
+             ? (isDark ? alpha(COLOR, 0.15) : '#FFEFEE') 
              : (isDark ? '#1C1C1E' : '#FFFFFF'),
           border: isAlert 
              ? `1px solid ${COLOR}` 
