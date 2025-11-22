@@ -20,6 +20,7 @@ const fetchActivityLog = async () => {
 const DashboardActivityLogCard: React.FC = () => {
   const [logs, setLogs] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const theme = useTheme();
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 600;
@@ -27,8 +28,9 @@ const DashboardActivityLogCard: React.FC = () => {
 
   useEffect(() => {
     let mounted = true;
-    const fetchData = async () => {
+    const fetchData = async (isBackground = false) => {
       if(!logs) setLoading(true); // Only show full skeleton on first load
+      if(isBackground) setRefreshing(true);
       try {
         const res = await fetchActivityLog();
         if (mounted) {
@@ -38,12 +40,15 @@ const DashboardActivityLogCard: React.FC = () => {
       } catch (error) {
         console.error("Log fetch failed", error);
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     };
 
     fetchData();
-    const interval = setInterval(fetchData, 5000);
+    const interval = setInterval(() => fetchData(true), 5000);
     return () => { mounted = false; clearInterval(interval); };
   }, []);
 
@@ -115,9 +120,9 @@ const DashboardActivityLogCard: React.FC = () => {
          )}
       </Stack>
       
-      <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
-        {loading && !logs ? (
-           <LogSkeleton />
+      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', transition: 'all 0.2s ease-in-out' }}>
+        {loading && !logs && !refreshing ? (
+          <LogSkeleton />
         ) : logs && logs.length > 0 ? (
            isMobile ? (
              <Box sx={{ overflowY: 'auto', maxHeight: 300 }}>

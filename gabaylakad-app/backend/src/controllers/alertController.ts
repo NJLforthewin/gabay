@@ -46,7 +46,7 @@ export const createAlert = async (req: Request, res: Response) => {
         // Also insert into emergency_log if alert_type is Emergency
         if (alert.alert_type && alert.alert_type.toLowerCase() === 'emergency') {
             try {
-                await pool.query(
+                const [emergencyResult] = await pool.query(
                     'INSERT INTO emergency_log (device_id, event_type, status, triggered_by, timestamp) VALUES (?, ?, ?, ?, NOW())',
                     [
                         alert.device_id,
@@ -56,6 +56,20 @@ export const createAlert = async (req: Request, res: Response) => {
                     ]
                 );
                 console.log('[ALERT] Emergency event also written to emergency_log.');
+
+                // Emit real-time emergency alert via socket
+                const io = req.app.get('io');
+                if (io) {
+                    io.emit('emergency_alert', {
+                        id: (emergencyResult as ResultSetHeader).insertId,
+                        device_id: alert.device_id,
+                        type: alert.alert_type,
+                        triggered_by: alert.trigger_type || null,
+                        status: alert.status || null,
+                        timestamp: new Date().toISOString()
+                    });
+                    console.log(`🚨 Emitting emergency_alert for device ${alert.device_id}`);
+                }
             } catch (elogErr) {
                 console.error('[ALERT] Failed to write to emergency_log:', elogErr);
             }

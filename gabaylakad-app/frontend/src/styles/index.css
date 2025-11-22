@@ -7,6 +7,7 @@
 html {
     overflow: auto;
     height: 100%;
+    background-color: #F2F2F7; /* Light mode default - prevents white flash on reload */
 }
 
 body {
@@ -14,11 +15,13 @@ body {
     color: var(--mui-body-text, #333);
     overflow: auto;
     height: 100%;
+    background-color: #F2F2F7; /* Light mode default - prevents white flash on reload */
 }
 
 #root {
     height: 100%;
     overflow: auto;
+    background-color: #F2F2F7; /* Light mode default - prevents white flash on reload */
 }
 
 h1, h2, h3, h4, h5, h6 {

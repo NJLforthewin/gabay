@@ -49,10 +49,11 @@ const DashboardBatteryCard: React.FC = () => {
   if (validLevel && validLevel < 20) COLOR = '#FF3B30';
   else if (validLevel && validLevel < 50) COLOR = '#FF9500';
 
+  // Skeleton Component - Only for content (not labels)
   const LoadingSkeleton = () => (
     <Box>
-      <Skeleton variant="text" width="80%" height={60} sx={{ mb: 1 }} />
-      <Skeleton variant="text" width="40%" height={20} />
+      <Skeleton variant="text" width="70%" height={48} sx={{ mb: 1 }} />
+      <Skeleton variant="text" width="60%" height={20} />
     </Box>
   );
 
@@ -87,6 +88,7 @@ const DashboardBatteryCard: React.FC = () => {
             }} 
           />
         )}
+        {/* Header with Icon and Label - Always Visible */}
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
           <Box sx={{ 
             width: 36, height: 36, borderRadius: '10px',
@@ -101,15 +103,16 @@ const DashboardBatteryCard: React.FC = () => {
           </Typography>
         </Stack>
 
-        {loading ? (
+        {/* Content Area - Animated */}
+        {loading && !refreshing ? (
           <LoadingSkeleton />
         ) : (
           <AnimatePresence mode="wait">
             <motion.div
               key={validLevel}
-              initial={{ opacity: 0 }}
+              initial={loading ? { opacity: 0 } : false}
               animate={{ opacity: 1 }}
-              transition={{ duration: 0.5 }}
+              transition={loading ? { duration: 0.5 } : { duration: 0 }}
             >
               <Typography variant="h3" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', letterSpacing: '-1px' }}>
                 {validLevel !== null ? `${validLevel}%` : '--'}

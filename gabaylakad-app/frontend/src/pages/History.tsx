@@ -14,7 +14,6 @@ import {
   InputAdornment,
   alpha
 } from "@mui/material";
-import { motion, AnimatePresence } from "framer-motion";
 
 // Icons
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
@@ -28,6 +27,7 @@ import LocationTrackingTab from "../components/HistoryComp/LocationTrackingTab";
 import ActivityTimelineTab from "../components/HistoryComp/ActivityTimelineTab";
 import HistorySidebar from "../components/HistoryComp/HistorySidebar";
 import { formatHistoryStats, createSummaryCards, HistoryStatsResponse } from "../utils/historyStatsFormatters";
+import { useHistorySocket } from "../hooks/useHistorySocket";
 
 // --- STYLES & CONSTANTS ---
 const IOS_BLUE = "#007AFF";
@@ -92,15 +92,25 @@ export default function HistoryPage() {
   const [selectedDevice, setSelectedDevice] = useState("All devices");
 
   // Data
-  const [sensorLogs, setSensorLogs] = useState([]);
-  const [emergencyHistory, setEmergencyHistory] = useState([]);
-  const [locationTracking, setLocationTracking] = useState([]);
-  const [activityTimeline, setActivityTimeline] = useState([]);
+  const [sensorLogs, setSensorLogs] = useState<any[]>([]);
+  const [emergencyHistory, setEmergencyHistory] = useState<any[]>([]);
+  const [locationTracking, setLocationTracking] = useState<any[]>([]);
+  const [activityTimeline, setActivityTimeline] = useState<any[]>([]);
   const [historyStats, setHistoryStats] = useState<HistoryStatsResponse | null>(null);
   const [summaryCards, setSummaryCards] = useState<any[]>([]);
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Real-time history socket listener
+  const { 
+    sensorLogs: newSensorLogs, 
+    emergencyAlerts: newEmergencyAlerts,
+    locations: newLocations,
+    activities: newActivities,
+    connected: socketConnected,
+    error: socketError
+  } = useHistorySocket();
 
   const handleExportCSV = async () => {
     try {
@@ -233,6 +243,67 @@ export default function HistoryPage() {
     fetchAll();
   }, [startDate, endDate, selectedEventType, selectedDevice]);
 
+  // Merge real-time socket events with existing state
+  useEffect(() => {
+    if (newSensorLogs && newSensorLogs.length > 0) {
+      setSensorLogs((prev) => {
+        // Map socket events to match component format
+        const mapped = newSensorLogs.map((event: any) => ({
+          id: event.id,
+          eventType: event.event_type,
+          details: event.details,
+          timestamp: event.timestamp,
+        }));
+        return [...mapped, ...prev];
+      });
+    }
+  }, [newSensorLogs]);
+
+  // Merge real-time emergency alerts
+  useEffect(() => {
+    if (newEmergencyAlerts && newEmergencyAlerts.length > 0) {
+      setEmergencyHistory((prev) => {
+        const mapped = newEmergencyAlerts.map((event: any) => ({
+          id: event.id,
+          type: event.type,
+          triggeredBy: event.triggered_by || '-',
+          status: event.status || '-',
+          timestamp: event.timestamp,
+        }));
+        return [...mapped, ...prev];
+      });
+    }
+  }, [newEmergencyAlerts]);
+
+  // Merge real-time location updates
+  useEffect(() => {
+    if (newLocations && newLocations.length > 0) {
+      setLocationTracking((prev) => {
+        const mapped = newLocations.map((event: any) => ({
+          id: event.id,
+          street: event.street_name || '-',
+          place: event.place_name || '-',
+          barangay: event.barangay || '-',
+          timestamp: event.timestamp,
+        }));
+        return [...mapped, ...prev];
+      });
+    }
+  }, [newLocations]);
+
+  // Merge real-time activity events
+  useEffect(() => {
+    if (newActivities && newActivities.length > 0) {
+      setActivityTimeline((prev) => {
+        const mapped = newActivities.map((event: any) => ({
+          activity: event.activity_type || '-',
+          dateTime: event.timestamp,
+        }));
+        return [...mapped, ...prev];
+      });
+    }
+  }, [newActivities]);
+
   const tabs = [
     { label: "Sensor Logs", id: 0 },
     { label: "Emergency", id: 1 },
@@ -243,11 +314,13 @@ export default function HistoryPage() {
   return (
     <Box sx={{ 
         p: { xs: 2, md: 4 }, 
-        backgroundColor: isDark ? '#000000' : '#F2F2F7', 
+        backgroundColor: isDark ? '#000000' : '#F2F2F7',
+        backgroundImage: isDark ? 'none' : 'none',
         height: "100vh", 
         display: 'flex', 
         flexDirection: 'column', 
-        overflow: 'hidden' 
+        overflow: 'hidden',
+        transition: 'background-color 0.2s ease' // Smooth transition when theme changes
     }}>
       {/* 1. HEADER & CONTROLS */}
       <Stack
@@ -302,63 +375,68 @@ export default function HistoryPage() {
         </Stack>
       </Stack>
 
-      {/* 2. SUMMARY WIDGETS (2x2 Grid on Mobile, 1x4 on Desktop) */}
+      {/* 2. SUMMARY WIDGETS (2x2 Grid on Mobile, 1x4 on Desktop) - Fixed height, no movement, no label reload */}
       <Box
         sx={{
           display: 'grid',
           gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
           gap: 2,
           mb: 3,
-          flexShrink: 0
+          flexShrink: 0,
+          minHeight: 130, // Stable height to prevent layout shift
         }}
       >
-        <AnimatePresence mode="wait">
-          {summaryCards.length > 0 ? (
-            summaryCards.map((card, i) => (
-              <Paper
-                key={i}
-                component={motion.div}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: i * 0.05 }}
-                elevation={0}
-                sx={{
-                  p: 2.5,
-                  borderRadius: '20px',
-                  bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
-                  boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.03)',
-                  border: isDark ? '1px solid rgba(255,255,255,0.1)' : 'none',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'center',
-                  height: '100%',
-                  minHeight: 110
-                }}
-              >
+        {/* Show 4 cards always - merged skeleton and loaded state */}
+        {(() => {
+          // Default cards for skeleton state
+          const displayCards = summaryCards.length > 0 ? summaryCards : [
+            { num: '', label: 'Peak Activity Time', subtitle: '(-- events)', isLoading: loading },
+            { num: '', label: 'Avg Daily Distance', subtitle: '(-- km total)', isLoading: loading },
+            { num: '', label: 'Most Frequent Location', subtitle: '(-- visits)', isLoading: loading },
+            { num: '', label: 'Device Uptime', subtitle: '(--/-- days)', isLoading: loading },
+          ];
+
+          return displayCards.map((card, i) => (
+            <Paper
+              key={i}
+              elevation={0}
+              sx={{
+                p: 2.5,
+                borderRadius: '20px',
+                bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
+                boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.03)',
+                border: isDark ? '1px solid rgba(255,255,255,0.1)' : 'none',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                height: '100%',
+                minHeight: 110,
+                maxHeight: 110 // Prevent growth - stable dimension
+              }}
+            >
+              {/* Value - Shows skeleton or actual value, no animation */}
+              {card.num ? (
                 <Typography variant="h4" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', letterSpacing: '-1px', fontSize: { xs: '1.5rem', md: '2rem' } }}>
                   {card.num}
                 </Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', mt: 0.5, display: 'block', fontSize: { xs: '0.65rem', md: '0.75rem' } }}>
-                  {card.label}
+              ) : (
+                <Box sx={{ width: '60%', height: 36, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)', mb: 1 }} />
+              )}
+              
+              {/* Label - Always Visible, Never Changes */}
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', mt: 0.5, display: 'block', fontSize: { xs: '0.65rem', md: '0.75rem' }, flexShrink: 0 }}>
+                {card.label}
+              </Typography>
+              
+              {/* Subtitle - Always Visible, Changes with data */}
+              {card.subtitle && (
+                <Typography variant="caption" sx={{ color: IOS_BLUE, fontWeight: 600, fontSize: { xs: '0.6rem', md: '0.7rem' }, flexShrink: 0 }}>
+                  {card.subtitle}
                 </Typography>
-                {card.subtitle && (
-                  <Typography variant="caption" sx={{ color: IOS_BLUE, fontWeight: 600, fontSize: { xs: '0.6rem', md: '0.7rem' } }}>
-                    {card.subtitle}
-                  </Typography>
-                )}
-              </Paper>
-            ))
-          ) : (
-            // Loading / Empty State (Spans all columns)
-            <Box sx={{ gridColumn: '1 / -1' }}>
-              <Paper sx={{ width: '100%', p: 2, borderRadius: '16px', textAlign: 'center', bgcolor: isDark ? '#1C1C1E' : '#FFFFFF' }}>
-                 <Typography variant="body2" color="text.secondary">
-                   {loading ? 'Loading stats...' : 'No activity data found'}
-                 </Typography>
-              </Paper>
-            </Box>
-          )}
-        </AnimatePresence>
+              )}
+            </Paper>
+          ));
+        })()}
       </Box>
 
       {/* 3. MAIN LAYOUT */}
@@ -370,7 +448,7 @@ export default function HistoryPage() {
       >
         {/* LEFT COLUMN: Content */}
         <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-          {/* Navigation Tabs */}
+          {/* Navigation Tabs - Fixed height to prevent jumping */}
           <Paper 
             elevation={0} 
             sx={{ 
@@ -379,7 +457,12 @@ export default function HistoryPage() {
               bgcolor: isDark ? '#1C1C1E' : '#FFFFFF', 
               p: 0.5,
               width: 'fit-content',
-              border: isDark ? '1px solid rgba(255,255,255,0.1)' : 'none'
+              border: isDark ? '1px solid rgba(255,255,255,0.1)' : 'none',
+              flexShrink: 0,
+              height: 56,
+              minHeight: 56,
+              maxHeight: 56,
+              overflow: 'hidden'
             }}
           >
             <Tabs
@@ -388,7 +471,7 @@ export default function HistoryPage() {
               variant="scrollable"
               scrollButtons="auto"
               TabIndicatorProps={{ style: { display: 'none' } }} // Hide default indicator
-              sx={{ minHeight: 44 }}
+              sx={{ minHeight: 56, height: 56, maxHeight: 56 }}
             >
               {tabs.map((t) => (
                 <Tab key={t.id} label={t.label} sx={tabSx} />
@@ -396,23 +479,12 @@ export default function HistoryPage() {
             </Tabs>
           </Paper>
 
-          {/* Tab Content */}
+          {/* Tab Content - NO ANIMATION to prevent jumping during load */}
           <Box sx={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={tab}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.2 }}
-                style={{ height: '100%' }}
-              >
-                {tab === 0 && <SensorLogsTab data={sensorLogs} loading={loading} error={error} />}
-                {tab === 1 && <EmergencyHistoryTab data={emergencyHistory} loading={loading} error={error} />}
-                {tab === 2 && <LocationTrackingTab data={locationTracking} loading={loading} error={error} />}
-                {tab === 3 && <ActivityTimelineTab data={activityTimeline} loading={loading} error={error} />}
-              </motion.div>
-            </AnimatePresence>
+            {tab === 0 && <SensorLogsTab data={sensorLogs} loading={loading} error={error} />}
+            {tab === 1 && <EmergencyHistoryTab data={emergencyHistory} loading={loading} error={error} />}
+            {tab === 2 && <LocationTrackingTab data={locationTracking} loading={loading} error={error} />}
+            {tab === 3 && <ActivityTimelineTab data={activityTimeline} loading={loading} error={error} />}
           </Box>
         </Box>
 

@@ -55,8 +55,8 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
 
   const LoadingSkeleton = () => (
     <Box>
-      <Skeleton variant="text" width="90%" height={32} sx={{ mb: 0.5 }} />
-      <Skeleton variant="text" width="60%" height={20} />
+      <Skeleton variant="text" width="85%" height={28} sx={{ mb: 1 }} />
+      <Skeleton variant="text" width="65%" height={20} />
     </Box>
   );
 
@@ -91,6 +91,7 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
             }} 
           />
         )}
+        {/* Header with Icon and Label - Always Visible */}
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
           <Box sx={{ 
             width: 36, height: 36, borderRadius: '10px',
@@ -105,13 +106,14 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
           </Typography>
         </Stack>
 
-        {loading && !info ? (
-           <LoadingSkeleton />
+        {/* Content Area - Animated */}
+        {loading && !info && !refreshing ? (
+          <LoadingSkeleton />
         ) : (
-           <Box>
-             <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
-               CURRENTLY AT
-             </Typography>
+          <Box sx={{ transition: 'all 0.2s ease-in-out' }}>
+            <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
+              CURRENTLY AT
+            </Typography>
              <Typography variant="h6" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', lineHeight: 1.2 }}>
                {street}
              </Typography>

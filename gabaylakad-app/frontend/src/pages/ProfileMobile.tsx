@@ -352,6 +352,7 @@ const ProfileMobile: React.FC<ProfileMobileProps> = ({
         onClose={() => setShowAvatarPicker(false)} 
         fullWidth 
         maxWidth="xs"
+        sx={{ zIndex: 10000 }}
         PaperProps={{
           sx: { 
             borderRadius: '20px', 

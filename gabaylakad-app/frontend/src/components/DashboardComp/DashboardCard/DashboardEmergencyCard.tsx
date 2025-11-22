@@ -45,8 +45,8 @@ const DashboardEmergencyCard: React.FC = () => {
 
   const LoadingSkeleton = () => (
     <Box>
-       <Skeleton variant="text" width={100} height={40} />
-       <Skeleton variant="text" width={140} height={20} sx={{ mt: 1 }} />
+      <Skeleton variant="text" width={120} height={36} />
+      <Skeleton variant="text" width={140} height={20} sx={{ mt: 1 }} />
     </Box>
   );
 
@@ -86,6 +86,7 @@ const DashboardEmergencyCard: React.FC = () => {
             }} 
           />
         )}
+        {/* Header with Icon and Label - Always Visible */}
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
           <Box sx={{ 
             width: 36, height: 36, borderRadius: '10px',
@@ -100,13 +101,14 @@ const DashboardEmergencyCard: React.FC = () => {
           </Typography>
         </Stack>
 
-        {loading ? (
-           <LoadingSkeleton />
+        {/* Content Area - Animated */}
+        {loading && !refreshing ? (
+          <LoadingSkeleton />
         ) : (
-           <Box>
-             <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
-                STATUS
-             </Typography>
+          <Box sx={{ transition: 'all 0.2s ease-in-out' }}>
+            <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
+              STATUS
+            </Typography>
              <Typography variant="h5" fontWeight={800} sx={{ color: isAlert ? COLOR : (isDark ? '#FFF' : '#1C1C1E'), textTransform: 'uppercase' }}>
                 {status}
              </Typography>

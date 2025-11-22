@@ -4,8 +4,8 @@ import LocationOnIcon from '@mui/icons-material/LocationOn';
 import NavigationIcon from '@mui/icons-material/Navigation';
 
 const fadeInLeft = keyframes`
-  from { opacity: 0; transform: translateX(-10px); }
-  to { opacity: 1; transform: translateX(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 `;
 
 type LocationEvent = {
@@ -35,15 +35,15 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
         bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
         boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.05)',
         border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
-        height: { xs: '400px', sm: '450px', md: '550px' },
-        minHeight: { xs: '400px', sm: '450px', md: '550px' },
+        height: { xs: '400px', sm: '450px', md: '520px' },
+        minHeight: { xs: '400px', sm: '450px', md: '520px' },
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden'
       }}
     >
-       {/* Header */}
-       <Box sx={{ p: 3, pb: 2, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+       {/* Header - Always Visible */}
+       <Box sx={{ p: 3, pb: 2, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
          <Stack direction="row" spacing={1.5} alignItems="center">
             <Box sx={{ p: 0.8, borderRadius: '50%', bgcolor: isDark ? 'rgba(0,122,255,0.2)' : '#E5F2FF' }}>
                <LocationOnIcon sx={{ color: '#007AFF', fontSize: 20 }} />
@@ -54,7 +54,7 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
          </Stack>
        </Box>
 
-       {/* Timeline List */}
+       {/* Timeline List - Content Area */}
        <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', p: 0, minHeight: 0, minWidth: 0 }}>
         {error && <Box p={2}><Typography color="error">{error}</Typography></Box>}
         

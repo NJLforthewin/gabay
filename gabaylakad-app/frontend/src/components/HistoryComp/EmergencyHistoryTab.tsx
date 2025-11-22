@@ -6,8 +6,8 @@ import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 
 const fadeInUp = keyframes`
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 `;
 
 type EmergencyStatus = 'Resolved' | 'Active' | 'Pending' | string;
@@ -67,15 +67,15 @@ const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading
         bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
         boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.05)',
         border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
-        height: { xs: '400px', sm: '450px', md: '550px' },
-        minHeight: { xs: '400px', sm: '450px', md: '550px' },
+        height: { xs: '400px', sm: '450px', md: '520px' },
+        minHeight: { xs: '400px', sm: '450px', md: '520px' },
         minWidth: 0,
         display: 'flex', 
         flexDirection: 'column',
         overflow: 'hidden'
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 3, gap: 1 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', mb: 3, gap: 1, flexShrink: 0 }}>
         <Box sx={{ p: 0.5, borderRadius: '8px', bgcolor: '#FF3B30' }}>
            <NotificationsActiveIcon sx={{ color: 'white', fontSize: 20 }} />
         </Box>
@@ -86,6 +86,7 @@ const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading
 
       {error && <Typography color="error">{error}</Typography>}
       
+      {/* Content Area - Only this loads/animates */}
       <Stack spacing={1.5} sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0, minWidth: 0 }}>
         {loading ? (
            [1,2,3,4].map(i => <Box key={i} sx={{ height: 60, bgcolor: isDark ? '#2C2C2E' : '#F2F2F7', borderRadius: '16px' }} />)

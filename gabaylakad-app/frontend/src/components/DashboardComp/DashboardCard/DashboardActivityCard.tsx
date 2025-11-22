@@ -58,16 +58,13 @@ const DashboardActivityCard: React.FC = () => {
     ? act.activity_type ?? act.event_type ?? act.last_activity ?? act.activity : 'None';
   const steps = act?.payload?.steps ? act.payload.steps : 0;
 
-  // Skeleton Component
+  // Skeleton Component - Only for content (not labels)
   const LoadingSkeleton = () => (
     <Box>
-      <Stack spacing={0.5} mb={2}>
-        <Skeleton variant="text" width={60} height={20} />
-        <Skeleton variant="rectangular" width={120} height={32} sx={{ borderRadius: 1 }} />
-      </Stack>
-      <Stack spacing={0.5}>
-        <Skeleton variant="text" width={60} height={20} />
-        <Skeleton variant="text" width={100} height={24} />
+      <Skeleton variant="text" width={140} height={40} sx={{ mb: 1 }} />
+      <Stack direction="row" alignItems="baseline" spacing={0.5} mt={1}>
+        <Skeleton variant="text" width={50} height={28} />
+        <Skeleton variant="text" width={100} height={16} />
       </Stack>
     </Box>
   );
@@ -106,6 +103,7 @@ const DashboardActivityCard: React.FC = () => {
            />
         )}
 
+        {/* Header with Icon and Label - Always Visible */}
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
           <Box sx={{ 
             width: 36, height: 36, borderRadius: '10px',
@@ -120,20 +118,21 @@ const DashboardActivityCard: React.FC = () => {
           </Typography>
         </Stack>
 
-        {loading ? (
+        {/* Content Area - Animated */}
+        {loading && !refreshing ? (
           <LoadingSkeleton />
         ) : error ? (
           <Typography color="error" variant="body2">{error}</Typography>
         ) : (
           <AnimatePresence mode="wait">
             <motion.div
-              key={activity} // Triggers animation on change
-              initial={{ opacity: 0, y: 5 }}
+              key={activity}
+              initial={loading ? { opacity: 0, y: 5 } : false}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -5 }}
-              transition={{ duration: 0.3 }}
+              transition={loading ? { duration: 0.3 } : { duration: 0 }}
             >
-               <Box>
+              <Box>
                   <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
                     STATUS
                   </Typography>

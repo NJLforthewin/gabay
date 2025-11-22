@@ -8,8 +8,8 @@ import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import DnsIcon from '@mui/icons-material/Dns';
 
 const fadeInUp = keyframes`
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 `;
 
 // --- TYPES ---
@@ -57,14 +57,14 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
         boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.05)',
         border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
         overflow: 'hidden',
-        height: { xs: '400px', sm: '450px', md: '550px' },
-        minHeight: { xs: '400px', sm: '450px', md: '550px' },
+        height: { xs: '400px', sm: '450px', md: '520px' },
+        minHeight: { xs: '400px', sm: '450px', md: '520px' },
         display: 'flex',
         flexDirection: 'column'
       }}
     >
-      {/* Header */}
-      <Box sx={{ p: 3, pb: 2, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      {/* Header - Always Visible */}
+      <Box sx={{ p: 3, pb: 2, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0 }}>
         <Box sx={{ p: 0.8, borderRadius: '8px', bgcolor: isDark ? 'rgba(0,122,255,0.2)' : 'rgba(0,122,255,0.1)' }}>
           <DnsIcon sx={{ color: '#007AFF', fontSize: 20 }} />
         </Box>
@@ -73,7 +73,7 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
         </Typography>
       </Box>
 
-      {/* Scrollable Content */}
+      {/* Scrollable Content Area */}
       <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', px: 0, minHeight: 0, py: 0 }}>
         {error ? (
           <Box p={3}><Typography color="error" align="center">{error}</Typography></Box>

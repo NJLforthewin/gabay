@@ -14,14 +14,16 @@ const fetchSensorData = async () => {
 const DashboardSensorCard: React.FC = () => {
   const [logs, setLogs] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 600;
 
   useEffect(() => {
     let mounted = true;
-    const fetchData = async () => {
+    const fetchData = async (isBackground = false) => {
       if(!logs) setLoading(true);
+      if(isBackground) setRefreshing(true);
       try {
         const res = await fetchSensorData();
         if(mounted) {
@@ -29,11 +31,14 @@ const DashboardSensorCard: React.FC = () => {
            setLogs(newLogs);
         }
       } finally {
-        if(mounted) setLoading(false);
+        if(mounted) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     };
     fetchData();
-    const interval = setInterval(fetchData, 5000);
+    const interval = setInterval(() => fetchData(true), 5000);
     return () => { mounted = false; clearInterval(interval); };
   }, []);
 
@@ -106,10 +111,10 @@ const DashboardSensorCard: React.FC = () => {
         </Typography>
       </Stack>
 
-      <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
-         {loading && !logs ? (
-            <SkeletonList />
-         ) : relevantLogs.length > 0 ? (
+      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', transition: 'all 0.2s ease-in-out' }}>
+        {loading && !logs && !refreshing ? (
+          <SkeletonList />
+        ) : relevantLogs.length > 0 ? (
             isMobile ? (
                <Box sx={{ overflowY: 'auto', maxHeight: 300 }}>
                   <List sx={{ p: 0 }}>{relevantLogs.map(renderLogItem)}</List>

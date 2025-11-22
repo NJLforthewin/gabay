@@ -4,16 +4,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGri
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz'; // Optional: for the "menu" dots often seen in iOS
 
 // Animation keyframes
-const fadeInUp = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-`;
+
 
 const fadeIn = keyframes`
   from { opacity: 0; }
@@ -76,7 +67,7 @@ const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
   return null;
 };
 
-// Loading Skeleton with Pulse Animation
+// Loading Skeleton with Pulse Animation - Only for chart (not header)
 const LoadingSkeleton = () => (
   <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1.5, height: '100%', width: '100%', px: 2, pb: 2 }}>
     {Array.from({ length: 7 }).map((_, i) => (
@@ -116,8 +107,8 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
     <Box
       sx={{
         width: '100%',
-        height: { xs: '400px', sm: '450px', md: '550px' },
-        minHeight: { xs: '400px', sm: '450px', md: '550px' },
+        height: { xs: '400px', sm: '450px', md: '520px' },
+        minHeight: { xs: '400px', sm: '450px', md: '520px' },
         backgroundColor: isDark ? "#1C1C1E" : "#ffffff",
         borderRadius: "28px",
         boxShadow: isDark ? 'none' : "0 12px 40px -12px rgba(0,0,0,0.08)",
@@ -126,11 +117,11 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
         overflow: 'hidden',
         position: 'relative',
         border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.03)',
-        animation: `${fadeInUp} 0.5s ease-out`,
+
       }}
     >
-      {/* Header Section */}
-      <Box sx={{ p: 3, pb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      {/* Header Section - Always Visible (Not affected by loading) */}
+      <Box sx={{ p: 3, pb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexShrink: 0 }}>
         <Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
             {/* Small Icon resembling iOS settings or activity icon */}
@@ -144,7 +135,7 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
             </Typography>
           </Box>
           <Typography variant="h4" sx={{ fontWeight: 700, color: isDark ? "#FFF" : "#1C1C1E", letterSpacing: '-0.5px' }}>
-            {loading ? "..." : totalEvents}
+            {totalEvents}
           </Typography>
           <Typography variant="body2" sx={{ color: "#8E8E93", mt: 0.5 }}>
             Total events recorded
@@ -155,7 +146,7 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
         </IconButton>
       </Box>
 
-      {/* Content Area */}
+      {/* Content Area - Only this animates/loads */}
       <Box sx={{ flex: 1, width: '100%', position: 'relative', minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
         {loading ? (
           <Box sx={{ height: '100%', width: '100%', position: 'absolute' }}>

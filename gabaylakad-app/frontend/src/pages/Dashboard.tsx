@@ -134,7 +134,14 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
     || '--';
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', bgcolor: isDark ? '#000000' : '#F2F2F7', height: '100vh', overflow: 'clip' }}>
+    <Box sx={{ 
+      display: 'flex', 
+      flexDirection: 'column', 
+      bgcolor: isDark ? '#000000' : '#F2F2F7',
+      height: '100vh', 
+      overflow: 'clip',
+      transition: 'background-color 0.2s ease' // Smooth transition when theme changes
+    }}>
       <Box component="main" sx={{ flexGrow: 1, p: 3, pt: { xs: 2, sm: 3 }, overflow: 'clip', maxHeight: '100%' }}>
         <div ref={headerRef} id="dashboard-header-card">
           <DashboardHeaderCard
