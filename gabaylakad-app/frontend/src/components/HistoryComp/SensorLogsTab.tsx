@@ -12,6 +12,42 @@ const fadeInUp = keyframes`
   to { opacity: 1; }
 `;
 
+const scrollbarStyles = {
+  scrollbarWidth: 'thin',
+  scrollbarColor: 'rgba(0,0,0,0.3) transparent',
+  '&::-webkit-scrollbar': {
+    width: '8px',
+  },
+  '&::-webkit-scrollbar-track': {
+    background: 'transparent',
+  },
+  '&::-webkit-scrollbar-thumb': {
+    background: 'rgba(0,0,0,0.3)',
+    borderRadius: '4px',
+    '&:hover': {
+      background: 'rgba(0,0,0,0.5)',
+    },
+  },
+};
+
+const scrollbarStylesDark = {
+  scrollbarWidth: 'thin',
+  scrollbarColor: 'rgba(255,255,255,0.3) transparent',
+  '&::-webkit-scrollbar': {
+    width: '8px',
+  },
+  '&::-webkit-scrollbar-track': {
+    background: 'transparent',
+  },
+  '&::-webkit-scrollbar-thumb': {
+    background: 'rgba(255,255,255,0.3)',
+    borderRadius: '4px',
+    '&:hover': {
+      background: 'rgba(255,255,255,0.5)',
+    },
+  },
+};
+
 // --- TYPES ---
 type SensorEvent = {
   id: string;
@@ -74,7 +110,7 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
       </Box>
 
       {/* Scrollable Content Area */}
-      <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', px: 0, minHeight: 0, py: 0 }}>
+      <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', px: 0, minHeight: 0, py: 0, ...(isDark ? scrollbarStylesDark : scrollbarStyles) }}>
         {error ? (
           <Box p={3}><Typography color="error" align="center">{error}</Typography></Box>
         ) : loading ? (

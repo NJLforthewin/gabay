@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import LocationInfoPanel, { LocationInfoPanelData } from '../components/LocationComp/LocationInfoPanel';
-import { Box, Fab, Stack, Tooltip } from '@mui/material'; // Added Tooltip
+import { Box, Fab, Stack, Tooltip, useTheme } from '@mui/material'; // Added Tooltip and useTheme
 import RefreshIcon from '@mui/icons-material/Refresh';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'; // Switched to Outlined for iOS look
 import Header from '../components/HeaderComp/Header';
@@ -14,24 +14,24 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 
 // --- iOS Design Constants ---
 const IOS_BLUE = '#007AFF';
-const IOS_FAB_STYLE = {
-  backgroundColor: 'rgba(255, 255, 255, 0.9)',
+const getIOS_FAB_STYLE = (isDark: boolean) => ({
+  backgroundColor: isDark ? 'rgba(60, 60, 67, 0.9)' : 'rgba(255, 255, 255, 0.9)',
   backdropFilter: 'blur(12px)',
   WebkitBackdropFilter: 'blur(12px)',
   color: IOS_BLUE,
-  boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+  boxShadow: isDark ? '0 8px 24px rgba(0,0,0,0.3)' : '0 8px 24px rgba(0,0,0,0.12)',
   borderRadius: '12px', // Squircle shape
   zIndex: 1100,
   transition: 'all 0.2s ease',
   '&:hover': {
-    backgroundColor: '#ffffff',
+    backgroundColor: isDark ? 'rgba(80, 80, 87, 0.95)' : '#ffffff',
     transform: 'scale(1.05)',
-    boxShadow: '0 12px 32px rgba(0, 122, 255, 0.25)',
+    boxShadow: isDark ? '0 12px 32px rgba(0, 122, 255, 0.35)' : '0 12px 32px rgba(0, 122, 255, 0.25)',
   },
   '&:active': {
     transform: 'scale(0.95)',
   }
-};
+});
 
 interface DeviceLocation {
   device_id: number | string;
@@ -57,6 +57,8 @@ const fetchAllLocations = async (): Promise<DeviceLocation[]> => {
 };
 
 const LocationPage: React.FC = () => {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
   const [devices, setDevices] = useState<DeviceLocationWithLastSeen[]>([]);
   const [panelInfo, setPanelInfo] = useState<LocationInfoPanelData | null>(null);
   const [isPanelLoading, setIsPanelLoading] = useState(false);
@@ -182,6 +184,13 @@ const LocationPage: React.FC = () => {
       if (pollingRef.current) clearInterval(pollingRef.current);
     };
   }, []);
+
+  // Handle theme changes - update map style
+  useEffect(() => {
+    if (!mapRef.current) return;
+    const newStyle = isDark ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/streets-v11';
+    mapRef.current.setStyle(newStyle);
+  }, [isDark]);
 
   // Mapbox map and markers management
   useEffect(() => {
@@ -545,6 +554,39 @@ const LocationPage: React.FC = () => {
         .mapboxgl-ctrl-logo {
           transition: bottom 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
         }
+        
+        /* Dark mode styles for Mapbox controls */
+        ${isDark ? `
+          .mapboxgl-ctrl-group button {
+            background-color: rgba(60, 60, 67, 0.9) !important;
+            border-color: rgba(255, 255, 255, 0.2) !important;
+            color: #ffffff !important;
+          }
+          .mapboxgl-ctrl-group button:hover {
+            background-color: rgba(80, 80, 87, 0.95) !important;
+          }
+          .mapboxgl-ctrl button.mapboxgl-ctrl-compass {
+            background-color: rgba(60, 60, 67, 0.9) !important;
+          }
+          .mapboxgl-ctrl button.mapboxgl-ctrl-compass:hover {
+            background-color: rgba(80, 80, 87, 0.95) !important;
+          }
+        ` : `
+          .mapboxgl-ctrl-group button {
+            background-color: rgba(255, 255, 255, 0.9) !important;
+            border-color: rgba(0, 0, 0, 0.1) !important;
+            color: #000000 !important;
+          }
+          .mapboxgl-ctrl-group button:hover {
+            background-color: #ffffff !important;
+          }
+          .mapboxgl-ctrl button.mapboxgl-ctrl-compass {
+            background-color: rgba(255, 255, 255, 0.9) !important;
+          }
+          .mapboxgl-ctrl button.mapboxgl-ctrl-compass:hover {
+            background-color: #ffffff !important;
+          }
+        `}
       `}</style>
       
       <Stack
@@ -572,7 +614,7 @@ const LocationPage: React.FC = () => {
             aria-label="device info" 
             onClick={handleFabInfoClick} 
             size="medium"
-            sx={IOS_FAB_STYLE} // Applied iOS Style
+            sx={getIOS_FAB_STYLE(isDark)}
           >
             <InfoOutlinedIcon sx={{ fontSize: 26 }} />
           </Fab>
@@ -583,7 +625,7 @@ const LocationPage: React.FC = () => {
             aria-label="reload" 
             onClick={handleRefresh} 
             size="medium"
-            sx={IOS_FAB_STYLE} // Applied iOS Style
+            sx={getIOS_FAB_STYLE(isDark)}
           >
             <RefreshIcon sx={{ fontSize: 26 }} />
           </Fab>

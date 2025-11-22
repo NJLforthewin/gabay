@@ -10,6 +10,42 @@ const fadeInUp = keyframes`
   to { opacity: 1; }
 `;
 
+const scrollbarStyles = {
+  scrollbarWidth: 'thin',
+  scrollbarColor: 'rgba(0,0,0,0.3) transparent',
+  '&::-webkit-scrollbar': {
+    width: '8px',
+  },
+  '&::-webkit-scrollbar-track': {
+    background: 'transparent',
+  },
+  '&::-webkit-scrollbar-thumb': {
+    background: 'rgba(0,0,0,0.3)',
+    borderRadius: '4px',
+    '&:hover': {
+      background: 'rgba(0,0,0,0.5)',
+    },
+  },
+};
+
+const scrollbarStylesDark = {
+  scrollbarWidth: 'thin',
+  scrollbarColor: 'rgba(255,255,255,0.3) transparent',
+  '&::-webkit-scrollbar': {
+    width: '8px',
+  },
+  '&::-webkit-scrollbar-track': {
+    background: 'transparent',
+  },
+  '&::-webkit-scrollbar-thumb': {
+    background: 'rgba(255,255,255,0.3)',
+    borderRadius: '4px',
+    '&:hover': {
+      background: 'rgba(255,255,255,0.5)',
+    },
+  },
+};
+
 type EmergencyStatus = 'Resolved' | 'Active' | 'Pending' | string;
 
 type EmergencyHistoryRow = {
@@ -87,7 +123,7 @@ const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading
       {error && <Typography color="error">{error}</Typography>}
       
       {/* Content Area - Only this loads/animates */}
-      <Stack spacing={1.5} sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0, minWidth: 0 }}>
+      <Stack spacing={1.5} sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0, minWidth: 0, ...(isDark ? scrollbarStylesDark : scrollbarStyles) }}>
         {loading ? (
            [1,2,3,4].map(i => <Box key={i} sx={{ height: 60, bgcolor: isDark ? '#2C2C2E' : '#F2F2F7', borderRadius: '16px' }} />)
         ) : data.length === 0 ? (

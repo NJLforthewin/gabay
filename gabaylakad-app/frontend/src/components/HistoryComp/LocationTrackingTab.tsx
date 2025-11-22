@@ -8,6 +8,42 @@ const fadeInLeft = keyframes`
   to { opacity: 1; }
 `;
 
+const scrollbarStyles = {
+  scrollbarWidth: 'thin',
+  scrollbarColor: 'rgba(0,0,0,0.3) transparent',
+  '&::-webkit-scrollbar': {
+    width: '8px',
+  },
+  '&::-webkit-scrollbar-track': {
+    background: 'transparent',
+  },
+  '&::-webkit-scrollbar-thumb': {
+    background: 'rgba(0,0,0,0.3)',
+    borderRadius: '4px',
+    '&:hover': {
+      background: 'rgba(0,0,0,0.5)',
+    },
+  },
+};
+
+const scrollbarStylesDark = {
+  scrollbarWidth: 'thin',
+  scrollbarColor: 'rgba(255,255,255,0.3) transparent',
+  '&::-webkit-scrollbar': {
+    width: '8px',
+  },
+  '&::-webkit-scrollbar-track': {
+    background: 'transparent',
+  },
+  '&::-webkit-scrollbar-thumb': {
+    background: 'rgba(255,255,255,0.3)',
+    borderRadius: '4px',
+    '&:hover': {
+      background: 'rgba(255,255,255,0.5)',
+    },
+  },
+};
+
 type LocationEvent = {
   id: string;
   street: string;
@@ -55,7 +91,7 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
        </Box>
 
        {/* Timeline List - Content Area */}
-       <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', p: 0, minHeight: 0, minWidth: 0 }}>
+       <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', p: 0, minHeight: 0, minWidth: 0, ...(isDark ? scrollbarStylesDark : scrollbarStyles) }}>
         {error && <Box p={2}><Typography color="error">{error}</Typography></Box>}
         
         {loading ? (

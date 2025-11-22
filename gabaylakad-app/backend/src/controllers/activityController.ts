@@ -2,9 +2,7 @@ import { Request, Response } from 'express';
 import pool from '../../db/db';
 import { ResultSetHeader } from 'mysql2';
 
-// Activity log filtering endpoint
 export const getActivityLogs = async (req: Request, res: Response) => {
-    // HIGH-END LOGGING: Log every request and error in detail
     console.log('==============================');
     console.log('[ACTIVITY ENDPOINT HIT]', {
       time: new Date().toISOString(),
@@ -55,7 +53,6 @@ export const getActivityLogs = async (req: Request, res: Response) => {
     console.log('==============================');
 };
 
-// Create activity log and emit real-time event
 export const createActivityLog = async (req: Request, res: Response) => {
     try {
         const { device_id, event_type, payload } = req.body;
@@ -64,11 +61,9 @@ export const createActivityLog = async (req: Request, res: Response) => {
             return res.status(400).json({ success: false, message: 'Missing required fields: device_id, event_type' });
         }
 
-        // Get device serial number
         const [deviceRows]: [any[], any] = await pool.query('SELECT serial_number FROM device WHERE device_id = ?', [device_id]);
         const serial_number = deviceRows && deviceRows.length > 0 ? deviceRows[0].serial_number : null;
 
-        // Insert activity log
         const activityData = {
             device_id,
             serial_number: serial_number || null,
@@ -82,7 +77,6 @@ export const createActivityLog = async (req: Request, res: Response) => {
 
         const activityId = insertResult.insertId;
 
-        // Parse payload for response
         let parsedPayload = {};
         try {
             parsedPayload = activityData.payload ? JSON.parse(activityData.payload) : {};
@@ -90,7 +84,6 @@ export const createActivityLog = async (req: Request, res: Response) => {
             parsedPayload = {};
         }
 
-        // Emit real-time sensor/activity event via socket
         const io = req.app.get('io');
         if (io) {
             io.emit('sensor_log', {
