@@ -85,11 +85,27 @@ export default function HistoryPage() {
     return { startDate, endDate };
   };
 
+  // Get minimum date (30 days before today)
+  const getMinDate = () => {
+    const today = new Date();
+    const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+    return thirtyDaysAgo.toISOString().split('T')[0];
+  };
+
+  // Get maximum date (today)
+  const getMaxDate = () => {
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  };
+
   const initialDates = getTodayDateRange();
   const [startDate, setStartDate] = useState(initialDates.startDate);
   const [endDate, setEndDate] = useState(initialDates.endDate);
   const [selectedEventType, setSelectedEventType] = useState("All events");
   const [selectedDevice, setSelectedDevice] = useState("All devices");
+
+  const minDate = getMinDate();
+  const maxDate = getMaxDate();
 
   // Data
   const [sensorLogs, setSensorLogs] = useState<any[]>([]);
@@ -112,17 +128,33 @@ export default function HistoryPage() {
     error: socketError
   } = useHistorySocket();
 
-  const handleExportCSV = async () => {
+  const handleExportPDF = async () => {
     try {
+      // Validate 30-day limit
+      const start = new Date(startDate);
+      const end = new Date(endDate);
+      const diffInDays = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+      
+      if (diffInDays > 30) {
+        alert('Export is limited to 30 days maximum.\n\nFor data older than 30 days, please contact the administrator at: gabaylakad.admin@example.com');
+        return;
+      }
+      
       const params = new URLSearchParams();
       if (startDate) params.append('startDate', startDate);
       if (endDate) params.append('endDate', endDate);
       
       const response = await fetchWithAuth(`/api/history/export?${params.toString()}`);
-      if (!response.ok) throw new Error('Export failed');
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        if (errorData.adminEmail) {
+          throw new Error(`${errorData.message}\n\nContact: ${errorData.adminEmail}`);
+        }
+        throw new Error(errorData.message || 'Export failed');
+      }
       
       const contentDisposition = response.headers.get('content-disposition');
-      let filename = 'history-export.csv';
+      let filename = 'history-export.pdf';
       if (contentDisposition) {
         const match = contentDisposition.match(/filename="([^"]+)"/);
         if (match) filename = match[1];
@@ -139,7 +171,8 @@ export default function HistoryPage() {
       window.URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Export error:', error);
-      alert('Failed to export CSV');
+      const message = error instanceof Error ? error.message : 'Failed to export PDF';
+      alert(message);
     }
   };
 
@@ -345,6 +378,7 @@ export default function HistoryPage() {
             size="small"
             value={startDate}
             onChange={e => setStartDate(e.target.value)}
+            inputProps={{ min: minDate, max: maxDate }}
             sx={inputSx(isDark)}
             InputProps={{ startAdornment: <InputAdornment position="start"><CalendarTodayIcon fontSize="small" sx={{ color: IOS_BLUE }} /></InputAdornment> }}
           />
@@ -354,12 +388,13 @@ export default function HistoryPage() {
             size="small"
             value={endDate}
             onChange={e => setEndDate(e.target.value)}
+            inputProps={{ min: minDate, max: maxDate }}
             sx={inputSx(isDark)}
           />
           <Button 
             variant="contained" 
             startIcon={<FileDownloadOutlinedIcon />} 
-            onClick={handleExportCSV}
+            onClick={handleExportPDF}
             sx={{ 
                 borderRadius: '12px', 
                 textTransform: 'none', 
@@ -370,7 +405,7 @@ export default function HistoryPage() {
                 minWidth: 'auto'
             }}
           >
-            Export
+            Export PDF
           </Button>
         </Stack>
       </Stack>

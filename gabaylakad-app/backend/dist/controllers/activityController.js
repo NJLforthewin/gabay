@@ -12,11 +12,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getActivityLogs = void 0;
+exports.createActivityLog = exports.getActivityLogs = void 0;
 const db_1 = __importDefault(require("../../db/db"));
-// Activity log filtering endpoint
 const getActivityLogs = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    // HIGH-END LOGGING: Log every request and error in detail
     console.log('==============================');
     console.log('[ACTIVITY ENDPOINT HIT]', {
         time: new Date().toISOString(),
@@ -69,3 +67,60 @@ const getActivityLogs = (req, res) => __awaiter(void 0, void 0, void 0, function
     console.log('==============================');
 });
 exports.getActivityLogs = getActivityLogs;
+const createActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        const { device_id, event_type, payload } = req.body;
+        if (!device_id || !event_type) {
+            return res.status(400).json({ success: false, message: 'Missing required fields: device_id, event_type' });
+        }
+        const [deviceRows] = yield db_1.default.query('SELECT serial_number FROM device WHERE device_id = ?', [device_id]);
+        const serial_number = deviceRows && deviceRows.length > 0 ? deviceRows[0].serial_number : null;
+        const activityData = {
+            device_id,
+            serial_number: serial_number || null,
+            event_type,
+            payload: typeof payload === 'string' ? payload : JSON.stringify(payload || {}),
+            timestamp: new Date()
+        };
+        const [result] = yield db_1.default.query('INSERT INTO activity_log SET ?', [activityData]);
+        const insertResult = result;
+        const activityId = insertResult.insertId;
+        let parsedPayload = {};
+        try {
+            parsedPayload = activityData.payload ? JSON.parse(activityData.payload) : {};
+        }
+        catch (e) {
+            parsedPayload = {};
+        }
+        const io = req.app.get('io');
+        if (io) {
+            io.emit('sensor_log', {
+                id: activityId,
+                device_id,
+                serial_number: serial_number || null,
+                event_type,
+                details: JSON.stringify(parsedPayload),
+                timestamp: activityData.timestamp.toISOString()
+            });
+            console.log(`📊 Emitting sensor_log for device ${device_id}, type: ${event_type}`);
+        }
+        res.status(201).json({
+            success: true,
+            id: activityId,
+            device_id,
+            serial_number: serial_number || null,
+            event_type,
+            payload: parsedPayload,
+            timestamp: activityData.timestamp.toISOString()
+        });
+    }
+    catch (error) {
+        console.error('[createActivityLog ERROR]', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to create activity log',
+            error: error instanceof Error ? error.message : String(error)
+        });
+    }
+});
+exports.createActivityLog = createActivityLog;

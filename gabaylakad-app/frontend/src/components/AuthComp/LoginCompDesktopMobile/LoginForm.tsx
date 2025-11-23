@@ -5,11 +5,9 @@ import {
     Alert, Link, CircularProgress, Divider, useTheme, Collapse, alpha
 } from '@mui/material';
 
-// Icons
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import GoogleIcon from '@mui/icons-material/Google';
-// iOS Style Rounded Icons
 import ErrorRoundedIcon from '@mui/icons-material/ErrorRounded';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 
@@ -41,8 +39,6 @@ const LoginForm: React.FC<LoginFormProps> = (props) => {
 
     const theme = useTheme();
     const isDark = theme.palette.mode === 'dark';
-
-    // Apple System Colors
     const IOS_RED = '#FF3B30';
     const IOS_GREEN = '#34C759';
     
@@ -63,13 +59,12 @@ const LoginForm: React.FC<LoginFormProps> = (props) => {
                     elevation={0} 
                     sx={{ 
                         p: { xs: 3, sm: 5 },
-                        borderRadius: '32px', // High curvature for iOS feel
+                        borderRadius: '32px',
                         bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
                         boxShadow: isDark ? 'none' : '0 20px 40px rgba(0,0,0,0.05)',
                         border: isDark ? '1px solid rgba(255,255,255,0.1)' : 'none'
                     }}
                 >
-                    {/* Brand */}
                     <Box sx={{ textAlign: 'center', mb: 4 }}>
                         <Box
                             component="img"

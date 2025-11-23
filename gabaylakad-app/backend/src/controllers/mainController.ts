@@ -60,6 +60,7 @@ export const updateProfile = async (req: Request, res: Response) => {
 };
 import { Request, Response } from 'express';
 import { query } from '../utils/db';
+import { generateHistoryPDF } from '../services/exportService';
 
 export const dashboard = async (req: Request, res: Response) => {
   console.log(`[MAIN] dashboard called by user: ${req.user?.userId}`);
@@ -197,89 +198,40 @@ export const exportHistory = async (req: Request, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    const { startDate, endDate } = req.query;
-    
-    // Get user's device_id
-    const userResult = await query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
-    const userRows = Array.isArray(userResult.rows) ? (userResult.rows as any[]) : [];
-    if (!userRows.length) {
-      return res.status(404).json({ message: 'User not found' });
+    const { startDate, endDate } = req.query as { startDate?: string; endDate?: string };
+
+    // Validate 30-day export limit
+    if (startDate && endDate) {
+      const start = new Date(startDate);
+      const end = new Date(endDate);
+      const diffInDays = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+      
+      if (diffInDays > 30) {
+        return res.status(400).json({ 
+          message: 'Export limited to 30 days maximum. For data older than 30 days, please contact the administrator.',
+          maxDays: 30,
+          requestedDays: diffInDays,
+          adminEmail: 'gabaylakad.admin@example.com'
+        });
+      }
     }
-    
-    const deviceId = userRows[0].device_id;
-    if (!deviceId) {
-      return res.status(400).json({ message: 'No device assigned to user' });
-    }
 
-    // Fetch all 4 data sources
-    const dateFilter = startDate && endDate ? ` AND timestamp BETWEEN '${startDate} 00:00:00' AND '${endDate} 23:59:59'` : '';
-    
-    const [sensorRes, emergencyRes, locationRes, activityRes] = await Promise.all([
-      query(`SELECT event_type, payload, timestamp FROM activity_log WHERE device_id = ? ${dateFilter}`, [deviceId]),
-      query(`SELECT event_type, triggered_by, status, timestamp FROM emergency_log WHERE device_id = ? ${dateFilter}`, [deviceId]),
-      query(`SELECT street_name, place_name, barangay, city_name, timestamp FROM location_log WHERE device_id = ? ${dateFilter}`, [deviceId]),
-      query(`SELECT event_type, timestamp FROM activity_log WHERE device_id = ? ${dateFilter}`, [deviceId]),
-    ]);
-
-    const sensorLogs = Array.isArray(sensorRes.rows) ? sensorRes.rows : [];
-    const emergencyLogs = Array.isArray(emergencyRes.rows) ? emergencyRes.rows : [];
-    const locationLogs = Array.isArray(locationRes.rows) ? locationRes.rows : [];
-    const activityLogs = Array.isArray(activityRes.rows) ? activityRes.rows : [];
-
-    // Create CSV content
-    let csvContent = '';
-
-    // Sensor Logs Section
-    csvContent += 'SENSOR LOGS\n';
-    csvContent += 'Event Type,Details,Timestamp\n';
-    sensorLogs.forEach((row: any) => {
-      const eventType = (row.event_type || '-').replace(/"/g, '""');
-      const details = (row.payload ? JSON.stringify(row.payload) : '-').replace(/"/g, '""');
-      const timestamp = row.timestamp || '-';
-      csvContent += `"${eventType}","${details}","${timestamp}"\n`;
-    });
-    csvContent += '\n';
-
-    // Emergency History Section
-    csvContent += 'EMERGENCY HISTORY\n';
-    csvContent += 'Type,Triggered By,Status,Timestamp\n';
-    emergencyLogs.forEach((row: any) => {
-      const type = (row.event_type || '-').replace(/"/g, '""');
-      const triggeredBy = (row.triggered_by || '-').replace(/"/g, '""');
-      const status = (row.status || '-').replace(/"/g, '""');
-      const timestamp = row.timestamp || '-';
-      csvContent += `"${type}","${triggeredBy}","${status}","${timestamp}"\n`;
-    });
-    csvContent += '\n';
-
-    // Location Tracking Section
-    csvContent += 'LOCATION TRACKING\n';
-    csvContent += 'Street,Place,Barangay,Timestamp\n';
-    locationLogs.forEach((row: any) => {
-      const street = (row.street_name || '-').replace(/"/g, '""');
-      const place = (row.place_name || '-').replace(/"/g, '""');
-      const barangay = (row.barangay || row.city_name || '-').replace(/"/g, '""');
-      const timestamp = row.timestamp || '-';
-      csvContent += `"${street}","${place}","${barangay}","${timestamp}"\n`;
-    });
-    csvContent += '\n';
-
-    // Activity Timeline Section
-    csvContent += 'ACTIVITY TIMELINE\n';
-    csvContent += 'Activity,DateTime\n';
-    activityLogs.forEach((row: any) => {
-      const activity = (row.event_type || '-').replace(/"/g, '""');
-      const dateTime = row.timestamp || '-';
-      csvContent += `"${activity}","${dateTime}"\n`;
+    // Generate PDF from service
+    const pdfBuffer = await generateHistoryPDF({
+      userId,
+      startDate,
+      endDate,
+      adminEmail: 'gabaylakad.admin@example.com'
     });
 
-    // Send as file download
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="history-${startDate || 'all'}-to-${endDate || 'now'}.csv"`);
-    res.send(csvContent);
+    // Send PDF as response
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="history-${startDate}-to-${endDate}.pdf"`);
+    res.send(pdfBuffer);
 
   } catch (error) {
     console.error('[EXPORT] Error exporting history:', error);
-    res.status(500).json({ message: 'Failed to export history', error });
+    const message = error instanceof Error ? error.message : 'Failed to export history';
+    res.status(500).json({ message, error });
   }
 };

@@ -5,7 +5,6 @@ import {
     useTheme, alpha, Collapse
 } from '@mui/material';
 
-// Icons
 import LockResetRoundedIcon from '@mui/icons-material/LockResetRounded';
 import EmailIcon from '@mui/icons-material/Email';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -30,7 +29,6 @@ const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({
     const theme = useTheme();
     const isDark = theme.palette.mode === 'dark';
 
-    // iOS System Colors
     const IOS_BLUE = '#007AFF';
     const IOS_RED = '#FF3B30';
     const IOS_GREEN = '#34C759';
@@ -97,7 +95,6 @@ const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({
                                 }}
                             />
 
-                            {/* iOS STYLE ALERT MESSAGE */}
                             <Collapse in={hasMessage}>
                                 <Alert 
                                     severity={isError ? "error" : "success"} 

@@ -58,15 +58,28 @@ const getDeviceStatus = (req, res) => __awaiter(void 0, void 0, void 0, function
 exports.getDeviceStatus = getDeviceStatus;
 // Fetch recent sensor events from activity_log for dashboard sensor card
 const getSensorLog = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _b;
     try {
-        // Fetch the latest 20 sensor events (can adjust as needed)
+        // Get current user's device_id
+        const userId = (_b = req.user) === null || _b === void 0 ? void 0 : _b.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows;
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        // Fetch the latest 20 sensor events for THIS user's device only
         const [rows] = yield db_2.default.query(`
             SELECT al.id, al.device_id, d.serial_number, al.event_type, al.payload, al.timestamp
             FROM activity_log al
             JOIN device d ON al.device_id = d.device_id
+            WHERE al.device_id = ?
             ORDER BY al.timestamp DESC
             LIMIT 20
-        `);
+        `, [deviceId]);
         // Parse payload JSON and flatten for frontend
         const data = rows.map(row => {
             let payload = {};
@@ -105,7 +118,20 @@ const getDashboardDeviceBySerial = (req, res) => __awaiter(void 0, void 0, void 
 });
 exports.getDashboardDeviceBySerial = getDashboardDeviceBySerial;
 const getEmergencyStatus = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _c;
     try {
+        // Get current user's device_id
+        const userId = (_c = req.user) === null || _c === void 0 ? void 0 : _c.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows;
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        // Get emergency status ONLY for THIS user's device
         const [rows] = yield db_2.default.query(`
             SELECT d.device_id AS device_id, d.serial_number, a.alert_id AS alert_id, a.alert_type, a.alert_description, a.created_at,
                    a.trigger_type
@@ -113,11 +139,11 @@ const getEmergencyStatus = (req, res) => __awaiter(void 0, void 0, void 0, funct
             LEFT JOIN (
                 SELECT alert.* FROM alert
                 INNER JOIN (
-                    SELECT device_id, MAX(created_at) AS max_created FROM alert WHERE alert_type = 'emergency' GROUP BY device_id
+                    SELECT device_id, MAX(created_at) AS max_created FROM alert WHERE device_id = ? AND alert_type = 'emergency' GROUP BY device_id
                 ) latest ON alert.device_id = latest.device_id AND alert.created_at = latest.max_created AND alert.alert_type = 'emergency'
             ) a ON d.device_id = a.device_id
-            ORDER BY d.device_id ASC
-        `);
+            WHERE d.device_id = ?
+        `, [deviceId, deviceId]);
         // Ensure trigger_type is always present in the response
         const mappedRows = rows.map(row => (Object.assign(Object.assign({}, row), { trigger_type: row.trigger_type !== undefined ? row.trigger_type : null })));
         res.status(200).json({ success: true, data: mappedRows });
@@ -128,16 +154,28 @@ const getEmergencyStatus = (req, res) => __awaiter(void 0, void 0, void 0, funct
 });
 exports.getEmergencyStatus = getEmergencyStatus;
 const getNightReflectorStatus = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _d;
     try {
+        // Get current user's device_id
+        const userId = (_d = req.user) === null || _d === void 0 ? void 0 : _d.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows;
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        // Get night reflector status ONLY for THIS user's device
         const [rows] = yield db_2.default.query(`
             SELECT n.device_id, d.serial_number, n.status, n.timestamp AS last_checked
             FROM night_reflector_status n
             JOIN device d ON n.device_id = d.device_id
-            WHERE n.timestamp = (
-                SELECT MAX(timestamp) FROM night_reflector_status WHERE device_id = n.device_id
+            WHERE n.device_id = ? AND n.timestamp = (
+                SELECT MAX(timestamp) FROM night_reflector_status WHERE device_id = ?
             )
-            ORDER BY n.device_id ASC
-        `);
+        `, [deviceId, deviceId]);
         // Ensure last_checked is always present in the response
         const mappedRows = rows.map(row => (Object.assign(Object.assign({}, row), { last_checked: row.last_checked !== undefined ? row.last_checked : null })));
         res.status(200).json({ success: true, data: mappedRows });
@@ -148,7 +186,20 @@ const getNightReflectorStatus = (req, res) => __awaiter(void 0, void 0, void 0, 
 });
 exports.getNightReflectorStatus = getNightReflectorStatus;
 const getActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _e;
     try {
+        // Get current user's device_id
+        const userId = (_e = req.user) === null || _e === void 0 ? void 0 : _e.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows;
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        // Get activity log ONLY for THIS user's device
         const [rows] = yield db_2.default.query(`
             SELECT d.device_id AS device_id, d.serial_number, al.id AS activity_id, al.event_type AS activity_type, al.timestamp
             FROM device d
@@ -156,13 +207,13 @@ const getActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, function*
                 SELECT al1.* FROM activity_log al1
                 INNER JOIN (
                     SELECT device_id, MAX(timestamp) AS max_ts FROM activity_log al1
-                    WHERE al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
+                    WHERE device_id = ? AND al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
                     GROUP BY device_id
                 ) latest ON al1.device_id = latest.device_id AND al1.timestamp = latest.max_ts
                 WHERE al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
             ) al ON d.device_id = al.device_id
-            ORDER BY d.device_id ASC
-        `);
+            WHERE d.device_id = ?
+        `, [deviceId, deviceId]);
         res.status(200).json({ success: true, data: rows });
     }
     catch (error) {
@@ -171,10 +222,10 @@ const getActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, function*
 });
 exports.getActivityLog = getActivityLog;
 const getLocationData = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _b;
+    var _f;
     try {
         // Get current user's device_id
-        const userId = (_b = req.user) === null || _b === void 0 ? void 0 : _b.userId;
+        const userId = (_f = req.user) === null || _f === void 0 ? void 0 : _f.userId;
         if (!userId) {
             return res.status(401).json({ success: false, message: 'Unauthorized' });
         }
@@ -207,7 +258,7 @@ const getLocationData = (req, res) => __awaiter(void 0, void 0, void 0, function
 exports.getLocationData = getLocationData;
 // Device Info Modal endpoint
 const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _c, _d, _e, _f;
+    var _g, _h, _j, _k;
     const deviceId = req.params.id;
     try {
         const [rows] = yield db_2.default.query(`SELECT * FROM dashboard_latest WHERE device_id = ? LIMIT 1`, [deviceId]);
@@ -217,7 +268,7 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
         }
         // Explicitly include contextual fields in response
         const device = result[0];
-        res.status(200).json(Object.assign(Object.assign({}, device), { street_name: (_c = device.street_name) !== null && _c !== void 0 ? _c : null, place_name: (_d = device.place_name) !== null && _d !== void 0 ? _d : null, context_tag: (_e = device.context_tag) !== null && _e !== void 0 ? _e : null, city_name: (_f = device.city_name) !== null && _f !== void 0 ? _f : null }));
+        res.status(200).json(Object.assign(Object.assign({}, device), { street_name: (_g = device.street_name) !== null && _g !== void 0 ? _g : null, place_name: (_h = device.place_name) !== null && _h !== void 0 ? _h : null, context_tag: (_j = device.context_tag) !== null && _j !== void 0 ? _j : null, city_name: (_k = device.city_name) !== null && _k !== void 0 ? _k : null }));
     }
     catch (error) {
         console.error('[Device Info Error]', error);
@@ -226,12 +277,12 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
 });
 exports.getDeviceInfo = getDeviceInfo;
 const getDashboardData = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _g;
+    var _l;
     try {
         // Get current user info and their assigned device's serial_number
         let user = null;
         let deviceId = null;
-        if ((_g = req.user) === null || _g === void 0 ? void 0 : _g.userId) {
+        if ((_l = req.user) === null || _l === void 0 ? void 0 : _l.userId) {
             // Get user row
             const [userRows] = yield db_2.default.query('SELECT * FROM user WHERE user_id = ?', [req.user.userId]);
             const userRowArr = userRows;
@@ -272,10 +323,10 @@ const getDashboardData = (req, res) => __awaiter(void 0, void 0, void 0, functio
 });
 exports.getDashboardData = getDashboardData;
 const getBatteryLevels = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _h;
+    var _m;
     try {
         // Get current user's device_id
-        const userId = (_h = req.user) === null || _h === void 0 ? void 0 : _h.userId;
+        const userId = (_m = req.user) === null || _m === void 0 ? void 0 : _m.userId;
         if (!userId) {
             return res.status(401).json({ success: false, message: 'Unauthorized' });
         }
@@ -315,7 +366,20 @@ const getReflectorStatus = (req, res) => __awaiter(void 0, void 0, void 0, funct
 });
 exports.getReflectorStatus = getReflectorStatus;
 const getActivitySummary = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _o;
     try {
+        // Get current user's device_id
+        const userId = (_o = req.user) === null || _o === void 0 ? void 0 : _o.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows;
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        // Get activity summary ONLY for THIS user's device
         const [rows] = yield db_2.default.query(`
             SELECT d.device_id AS device_id, d.serial_number, al.id AS activity_id, al.event_type AS activity_type, al.timestamp
             FROM device d
@@ -323,14 +387,14 @@ const getActivitySummary = (req, res) => __awaiter(void 0, void 0, void 0, funct
                 SELECT al1.* FROM activity_log al1
                 INNER JOIN (
                     SELECT device_id, MAX(timestamp) AS max_ts FROM activity_log al1
-                    WHERE al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
+                    WHERE device_id = ? AND al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
                     GROUP BY device_id
                 ) latest ON al1.device_id = latest.device_id AND al1.timestamp = latest.max_ts
                 WHERE al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
             ) al ON d.device_id = al.device_id
-            ORDER BY d.device_id ASC
-        `);
-        res.status(200).json({ data: rows });
+            WHERE d.device_id = ?
+        `, [deviceId, deviceId]);
+        res.status(200).json({ success: true, data: rows });
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Failed to fetch activity summary', error: error instanceof Error ? error.message : error });

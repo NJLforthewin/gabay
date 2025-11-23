@@ -62,36 +62,59 @@ const LocationPage: React.FC = () => {
   const [devices, setDevices] = useState<DeviceLocationWithLastSeen[]>([]);
   const [panelInfo, setPanelInfo] = useState<LocationInfoPanelData | null>(null);
   const [isPanelLoading, setIsPanelLoading] = useState(false);
+  const isRefreshingRef = useRef(false);
+  const refreshDebounceRef = useRef(false);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
   
-  // Make Mapbox logo responsive when panel opens/closes
+  // Make Mapbox logo responsive when panel opens/closes or viewport resizes
   useEffect(() => {
-    if (!mapContainerRef.current) return;
-    
-    const logoButton = mapContainerRef.current.querySelector('.mapboxgl-ctrl-logo') as HTMLElement;
-    if (logoButton) {
-      const isMobile = window.innerWidth < 1200;
+    const updateLogoPosition = () => {
+      if (!mapContainerRef.current) return;
       
-      if (panelInfo && isMobile) {
-        // Panel open - move logo up so it's not covered
-        logoButton.style.position = 'fixed';
-        logoButton.style.bottom = 'calc(100vh - 55vh )';
-        logoButton.style.left = '8px';
-        logoButton.style.zIndex = '1100';
-      } else {
-        // Panel closed or desktop - reset to normal (inside map)
-        logoButton.style.position = 'absolute';
-        logoButton.style.bottom = '8px';
-        logoButton.style.left = '8px';
-        logoButton.style.zIndex = 'auto';
+      const logoButton = mapContainerRef.current.querySelector('.mapboxgl-ctrl-logo') as HTMLElement;
+      if (logoButton) {
+        const isMobile = window.innerWidth < 1200;
+        
+        if (panelInfo && isMobile) {
+          // Panel open on mobile - move logo up so it's not covered
+          logoButton.style.position = 'fixed';
+          logoButton.style.bottom = 'calc(100vh - 50vh )';
+          logoButton.style.left = '8px';
+          logoButton.style.zIndex = '1100';
+        } else {
+          // Panel closed or desktop - reset to normal (inside map)
+          logoButton.style.position = 'absolute';
+          logoButton.style.bottom = '8px';
+          logoButton.style.left = '8px';
+          logoButton.style.zIndex = 'auto';
+        }
       }
-    }
+    };
+
+    updateLogoPosition();
+
+    // Add resize listener to handle viewport changes
+    window.addEventListener('resize', updateLogoPosition);
+    return () => window.removeEventListener('resize', updateLogoPosition);
   }, [panelInfo]);
   
-  // Handler for reload button - refresh location data with shimmer effect
+  // Handler for reload button - refresh location data with shimmer effect ONLY
   const handleRefresh = async () => {
+    // Always show shimmer effect even on rapid clicks
     setIsPanelLoading(true);
+    
+    // Debounce - ignore rapid API calls but still show shimmer
+    if (refreshDebounceRef.current) {
+      // Reset shimmer after a short time if already in debounce
+      setTimeout(() => {
+        setIsPanelLoading(false);
+      }, 800);
+      return;
+    }
+    
+    refreshDebounceRef.current = true;
+    isRefreshingRef.current = true;
     try {
       const locs = await fetchAllLocations();
       console.log('📍 Refreshed locations:', locs.length > 0 ? locs : 'EMPTY');
@@ -100,6 +123,14 @@ const LocationPage: React.FC = () => {
       console.error("Failed to refresh locations:", error);
     } finally {
       setIsPanelLoading(false);
+      // Keep flag active for 1 second to prevent follow-cam during refresh
+      setTimeout(() => {
+        isRefreshingRef.current = false;
+      }, 1000);
+      // Allow new refresh after 1.5 seconds
+      setTimeout(() => {
+        refreshDebounceRef.current = false;
+      }, 1500);
     }
   };
   
@@ -479,7 +510,8 @@ const LocationPage: React.FC = () => {
     }
 
     // Only do follow-cam effect if user has a panel open (intentional viewing)
-    if (!panelInfo) return;
+    // But skip if we're just refreshing data (refresh button pressed)
+    if (!panelInfo || isRefreshingRef.current) return;
 
     // Calculate bearing if previous position exists
     let bearing = prevBearingRef.current;
@@ -594,7 +626,7 @@ const LocationPage: React.FC = () => {
         sx={{
           position: 'fixed',
           bottom: {
-            xs: panelInfo ? 'calc(100vh - 50vh - 30px)' : '24px',
+            xs: panelInfo ? 'calc(100vh - 45vh - 30px)' : '24px',
             lg: '24px',
           },
           right: {

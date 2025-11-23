@@ -112,65 +112,75 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
         height: 28,
         bgcolor: isDark ? alpha('#007AFF', 0.1) : 'white',
         borderRadius: '8px',
-        boxShadow: isDark ? 'none' : '0 1px 3px rgba(0,0,0,0.05)'
+        boxShadow: isDark ? 'none' : '0 1px 3px rgba(0,0,0,0.05)',
+        flexShrink: 0
       }}
       >
         {icon}
       </Box>
       <Box sx={{ flex: 1 }}>
-        <Typography variant="caption" sx={{ color: '#8E8E93', fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', display: 'block', mb: 0.3 }}>
+        <Typography variant="caption" sx={{ color: '#8E8E93', fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', display: 'block', mb: 0.3, height: '0.7rem' }}>
           {label}
         </Typography>
-        {isLoading ? <Skeleton width="70%" height={20} /> : (
-           <Typography variant="body2" sx={{ color: valueColor, fontWeight: 500, fontFamily: IOS_FONT, fontSize: '0.95rem' }}>
-             {value}
-           </Typography>
-        )}
+        <Box sx={{ minHeight: 22 }}>
+          {isLoading ? <Skeleton width="70%" height={22} /> : (
+             <Typography variant="body2" sx={{ color: valueColor, fontWeight: 500, fontFamily: IOS_FONT, fontSize: '0.95rem' }}>
+               {value}
+             </Typography>
+          )}
+        </Box>
       </Box>
       {!isLast && <Divider sx={{ position: 'absolute', bottom: 0, right: 0, left: 56, borderColor: isDark ? 'rgba(255,255,255,0.1)' : '#E5E5EA' }} />}
     </Stack>
   );
 
   const PanelContent = () => (
-    <Box sx={{ fontFamily: IOS_FONT, height: '100%' }}>
+    <Box sx={{ fontFamily: IOS_FONT, display: 'flex', flexDirection: 'column' }}>
       
       {/* Mobile Handle */}
-      <Box sx={{ display: { xs: 'flex', lg: 'none' }, justifyContent: 'center', pt: 1, pb: 2.5 }}>
+      <Box sx={{ display: { xs: 'flex', lg: 'none' }, justifyContent: 'center', pt: 1, pb: 2.5, flexShrink: 0 }}>
         <Box sx={{ width: 36, height: 5, borderRadius: 4, bgcolor: '#C7C7CC' }} />
       </Box>
 
       {/* Header */}
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 3 }}>
-        <Box sx={{ flex: 1, pr: 1 }}>
-          <Typography variant="h4" sx={{ 
-            fontWeight: 700, 
-            color: isDark ? '#FFF' : '#000', 
-            fontSize: { xs: '1.5rem', lg: '1.75rem' }, 
-            letterSpacing: '-0.5px',
-            lineHeight: 1.1,
-            mb: 0.5,
-            fontFamily: IOS_FONT
-          }}>
-            {isLoading ? <Skeleton width={200} /> : locationTitle}
-          </Typography>
-          <Typography variant="body1" sx={{ color: '#8E8E93', fontFamily: IOS_FONT }}>
-            {isLoading ? <Skeleton width={150} /> : locationSubtitle}
-          </Typography>
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 3, minHeight: 60 }}>
+        <Box sx={{ flex: 1, pr: 1.5, overflow: 'hidden' }}>
+          <Box sx={{ minHeight: 32, mb: 0.5 }}>
+            <Typography variant="h4" sx={{ 
+              fontWeight: 700, 
+              color: isDark ? '#FFF' : '#000', 
+              fontSize: { xs: '1.5rem', lg: '1.75rem' }, 
+              letterSpacing: '-0.5px',
+              lineHeight: 1.1,
+              fontFamily: IOS_FONT,
+              wordBreak: 'break-word'
+            }}>
+              {isLoading ? <Skeleton variant="text" sx={{ width: '100%', height: 32 }} /> : locationTitle}
+            </Typography>
+          </Box>
+          <Box sx={{ minHeight: 20 }}>
+            <Typography variant="body1" sx={{ color: '#8E8E93', fontFamily: IOS_FONT, wordBreak: 'break-word' }}>
+              {isLoading ? <Skeleton variant="text" sx={{ width: '100%', height: 20 }} /> : locationSubtitle}
+            </Typography>
+          </Box>
         </Box>
 
         {onClose && (
-          <IconButton 
-            onClick={onClose}
-            sx={{ 
-              bgcolor: isDark ? alpha('#FFF', 0.1) : '#EEF0F4', 
-              color: isDark ? '#FFF' : '#8E8E93',
-              width: 30,
-              height: 30,
-              '&:hover': { bgcolor: isDark ? alpha('#FFF', 0.2) : '#E5E5EA', color: isDark ? '#FFF' : '#000' }
-            }}
-          >
-            <CloseIcon sx={{ fontSize: 18, fontWeight: 700 }} />
-          </IconButton>
+          <Box sx={{ flexShrink: 0, width: 30, height: 30, ml: 1 }}>
+            <IconButton 
+              onClick={onClose}
+              sx={{ 
+                bgcolor: isDark ? alpha('#FFF', 0.1) : '#EEF0F4', 
+                color: isDark ? '#FFF' : '#8E8E93',
+                width: 30,
+                height: 30,
+                padding: 0,
+                '&:hover': { bgcolor: isDark ? alpha('#FFF', 0.2) : '#E5E5EA', color: isDark ? '#FFF' : '#000' }
+              }}
+            >
+              <CloseIcon sx={{ fontSize: 18, fontWeight: 700 }} />
+            </IconButton>
+          </Box>
         )}
       </Stack>
 
@@ -220,11 +230,13 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
         bgcolor: isDark ? '#1C1C1E' : IOS_BG_GRAY, 
         borderRadius: '12px', 
         overflow: 'hidden',
-        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)'
+        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
+        display: 'flex',
+        flexDirection: 'column'
       }}>
         
         {/* 1. Landmark */}
-        <Box sx={{ position: 'relative' }}>
+        <Box sx={{ position: 'relative', minHeight: 64 }}>
            <InfoRow 
              icon={<FlagIcon fontSize="small" sx={{ color: IOS_BLUE }} />}
              label="Nearest Landmark"
@@ -233,7 +245,7 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
         </Box>
 
         {/* 2. Time */}
-        <Box sx={{ position: 'relative' }}>
+        <Box sx={{ position: 'relative', minHeight: 64 }}>
            <InfoRow 
              icon={<AccessTimeFilledIcon fontSize="small" sx={{ color: IOS_BLUE }} />}
              label="Last Updated"
@@ -242,7 +254,7 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
         </Box>
 
         {/* 3. Status */}
-        <Box sx={{ position: 'relative' }}>
+        <Box sx={{ position: 'relative', minHeight: 64 }}>
           <InfoRow 
              icon={data.isOnline ? <WifiIcon fontSize="small" sx={{ color: IOS_GREEN }} /> : <WifiOffIcon fontSize="small" sx={{ color: IOS_RED }} />}
              label="Connection Status"
@@ -273,6 +285,7 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
           borderRadius: '24px 24px 0 0',
           maxHeight: '90vh',
           overflow: 'auto',
+          scrollbarGutter: 'stable',
           padding: { xs: '16px 16px 24px', sm: '20px 20px 24px' },
           backgroundColor: isDark ? 'rgba(28, 28, 30, 0.95)' : 'rgba(255, 255, 255, 0.85)',
           backdropFilter: 'blur(20px)',
@@ -298,6 +311,7 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
           width: '380px',
           borderRadius: '16px 0 0 16px',
           overflow: 'auto',
+          scrollbarGutter: 'stable',
           padding: '28px',
           backgroundColor: isDark ? 'rgba(28, 28, 30, 0.95)' : 'rgba(255, 255, 255, 0.9)',
           backdropFilter: 'blur(20px)',
