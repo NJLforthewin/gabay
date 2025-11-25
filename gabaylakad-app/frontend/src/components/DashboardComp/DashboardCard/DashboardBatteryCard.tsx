@@ -114,7 +114,7 @@ const DashboardBatteryCard: React.FC = () => {
               animate={{ opacity: 1 }}
               transition={loading ? { duration: 0.5 } : { duration: 0 }}
             >
-              <Typography variant="h3" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', letterSpacing: '-1px' }}>
+              <Typography variant="h4" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', letterSpacing: '-1px' }}>
                 {validLevel !== null ? `${validLevel}%` : '--'}
               </Typography>
               <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 1, fontWeight: 500 }}>

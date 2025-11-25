@@ -132,10 +132,11 @@ const DashboardActivityCard: React.FC = () => {
               exit={{ opacity: 0, y: -5 }}
               transition={loading ? { duration: 0.3 } : { duration: 0 }}
             >
-              <Box>
+              
                   <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
                     STATUS
                   </Typography>
+                  <Box>
                   <Typography variant="h5" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', textTransform: 'capitalize' }}>
                     {activity}
                   </Typography>

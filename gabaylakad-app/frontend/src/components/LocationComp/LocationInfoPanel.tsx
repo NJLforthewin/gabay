@@ -100,7 +100,7 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
   };
 
   // --- Reusable Row ---
-  const InfoRow = ({ icon, label, value, valueColor = '#000', isLast = false }: any) => (
+  const InfoRow = ({ icon, label, value, valueColor = isDark ? '#FFF' : '#000', isLast = false }: any) => (
     <Stack direction="row" alignItems="center" sx={{ p: 1.5, minHeight: 48 }}>
       <Box sx={{ 
         color: IOS_BLUE, 
@@ -119,7 +119,7 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
         {icon}
       </Box>
       <Box sx={{ flex: 1 }}>
-        <Typography variant="caption" sx={{ color: '#8E8E93', fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', display: 'block', mb: 0.3, height: '0.7rem' }}>
+        <Typography variant="caption" sx={{ color: isDark ? 'rgba(255,255,255,0.6)' : '#8E8E93', fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', display: 'block', mb: 0.3, height: '0.7rem' }}>
           {label}
         </Typography>
         <Box sx={{ minHeight: 22 }}>
@@ -139,7 +139,7 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
       
       {/* Mobile Handle */}
       <Box sx={{ display: { xs: 'flex', lg: 'none' }, justifyContent: 'center', pt: 1, pb: 2.5, flexShrink: 0 }}>
-        <Box sx={{ width: 36, height: 5, borderRadius: 4, bgcolor: '#C7C7CC' }} />
+        <Box sx={{ width: 36, height: 5, borderRadius: 4, bgcolor: isDark ? 'rgba(255,255,255,0.3)' : '#C7C7CC' }} />
       </Box>
 
       {/* Header */}
@@ -159,7 +159,7 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
             </Typography>
           </Box>
           <Box sx={{ minHeight: 20 }}>
-            <Typography variant="body1" sx={{ color: '#8E8E93', fontFamily: IOS_FONT, wordBreak: 'break-word' }}>
+            <Typography variant="body1" sx={{ color: isDark ? 'rgba(255,255,255,0.6)' : '#8E8E93', fontFamily: IOS_FONT, wordBreak: 'break-word' }}>
               {isLoading ? <Skeleton variant="text" sx={{ width: '100%', height: 20 }} /> : locationSubtitle}
             </Typography>
           </Box>

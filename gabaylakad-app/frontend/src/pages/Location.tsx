@@ -235,9 +235,10 @@ const LocationPage: React.FC = () => {
 
     let map: Map | null = null;
     try {
+      const mapStyle = isDark ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/streets-v11';
       map = new mapboxgl.Map({
         container: mapContainerRef.current,
-        style: 'mapbox://styles/mapbox/streets-v11',
+        style: mapStyle,
         center: [INITIAL_POSITION.lng, INITIAL_POSITION.lat],
         zoom: 13,
         minZoom: 12,
