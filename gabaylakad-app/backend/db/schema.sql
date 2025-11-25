@@ -98,6 +98,8 @@ CREATE TABLE IF NOT EXISTS device_status (
   button_action VARCHAR(10),
   vibration_pattern INT,
   vibration_duration INT,
+  water_detected TINYINT(1) DEFAULT 0,
+  water_sensor_value INT,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_status_device FOREIGN KEY (device_id) REFERENCES device(device_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -291,6 +293,22 @@ CREATE TABLE IF NOT EXISTS night_reflector_status (
   CONSTRAINT fk_reflector_device FOREIGN KEY (device_id) REFERENCES device (device_id),
   CONSTRAINT night_reflector_status_ibfk_1 FOREIGN KEY (device_id) REFERENCES device (device_id)
 ) ENGINE=InnoDB AUTO_INCREMENT=1478 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ----------------------------------------------------
+-- Table: water_detector_status (IoT telemetry)
+-- ----------------------------------------------------
+CREATE TABLE IF NOT EXISTS water_detector_status (
+  water_id int NOT NULL AUTO_INCREMENT,
+  device_id int NOT NULL,
+  detected tinyint(1) NOT NULL DEFAULT 0,
+  sensor_value int,
+  sensitivity_level int DEFAULT 500,
+  timestamp datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (water_id),
+  KEY idx_water_device_time (device_id, timestamp),
+  CONSTRAINT fk_water_device FOREIGN KEY (device_id) REFERENCES device (device_id),
+  CONSTRAINT water_detector_status_ibfk_1 FOREIGN KEY (device_id) REFERENCES device (device_id)
+) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ----------------------------------------------------
 -- Table: activity_log

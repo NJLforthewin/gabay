@@ -9,7 +9,10 @@ cd gabaylakad-app/backend
 npm start
 
 cd gabaylakad-app/mobile
-npx react-native run-android
+npm start
+
+# In another terminal:
+react-native run-android
 
 cd gabaylakad-app/backend/db
 

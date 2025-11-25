@@ -8,7 +8,8 @@ import {
   getBatteryLevels,
   getRecentAlerts,
   getReflectorStatus,
-  getActivitySummary
+  getActivitySummary,
+  getWaterDetectorStatus
 } from '../controllers/dashboardController';
 
 const router = Router();
@@ -20,6 +21,7 @@ router.get('/battery', authenticateToken, getBatteryLevels);
 router.get('/alerts', authenticateToken, getRecentAlerts);
 router.get('/reflectors', authenticateToken, getReflectorStatus);
 router.get('/activity', authenticateToken, getActivitySummary);
+router.get('/water', authenticateToken, getWaterDetectorStatus);
 
 import {
   getEmergencyStatus,

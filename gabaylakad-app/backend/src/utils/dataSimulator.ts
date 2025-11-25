@@ -227,7 +227,7 @@ export async function insertActivityLog() {
     // Randomly pick an event type (sensor + non-sensor)
     const eventTypes = [
       'obstacle', 'button_press', 'vibration', 'gsm_status',
-      'walking', 'idle', 'error'
+      'water_detected', 'walking', 'idle', 'error'
     ];
     const eventType = eventTypes[randInt(0, eventTypes.length - 1)];
     let payload: any = { timestamp: new Date().toISOString() };
@@ -260,6 +260,15 @@ export async function insertActivityLog() {
           event: 'gsm_status',
           signal_strength: randInt(0, 31),
           connected: Math.random() > 0.2,
+          timestamp: new Date().toISOString()
+        };
+        break;
+      case 'water_detected':
+        payload = {
+          event: 'water_detected',
+          detected: Math.random() > 0.7 ? 1 : 0,
+          sensor_value: randInt(200, 1000),
+          sensitivity_level: 500,
           timestamp: new Date().toISOString()
         };
         break;
@@ -319,6 +328,12 @@ export async function insertActivityLog() {
           gsm_signal_strength: payload.signal_strength,
         };
         break;
+      case 'water_detected':
+        statusUpdate = {
+          water_detected: payload.detected,
+          water_sensor_value: payload.sensor_value,
+        };
+        break;
       default:
         statusUpdate = {};
     }
@@ -336,6 +351,22 @@ export async function insertActivityLog() {
   }
 }
 
+// Insert water detector status for simulation
+export async function insertWaterDetectorStatus() {
+  const [devices] = await pool.query('SELECT device_id FROM device');
+  for (const device of devices as any[]) {
+    const detected = Math.random() > 0.8 ? 1 : 0; // 20% chance of water detection
+    const sensor_value = detected ? randInt(600, 1000) : randInt(100, 400);
+    const sensitivity_level = 500;
+    
+    await pool.query(
+      'INSERT INTO water_detector_status (device_id, detected, sensor_value, sensitivity_level, timestamp) VALUES (?, ?, ?, ?, NOW())',
+      [device.device_id, detected, sensor_value, sensitivity_level]
+    );
+    console.log(`Inserted water detector status for device ${device.device_id}: detected=${detected}, value=${sensor_value}`);
+  }
+}
+
 // Main simulation runner
 export async function runSimulation() {
   try {
@@ -345,6 +376,7 @@ export async function runSimulation() {
     await insertNightReflectorStatus();
     await insertAlert();
     await insertActivityLog();
+    await insertWaterDetectorStatus();
     console.log('Initial IoT data simulation complete.');
 
     // Start continuous realistic movement simulation per device if requested

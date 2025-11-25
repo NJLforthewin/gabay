@@ -12,7 +12,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.runSimulation = exports.insertActivityLog = exports.insertAlert = exports.insertNightReflectorStatus = exports.insertLocationLog = exports.insertBatteryStatus = exports.insertDevice = void 0;
+exports.runSimulation = exports.insertWaterDetectorStatus = exports.insertActivityLog = exports.insertAlert = exports.insertNightReflectorStatus = exports.insertLocationLog = exports.insertBatteryStatus = exports.insertDevice = void 0;
 const db_1 = __importDefault(require("../../db/db"));
 const http_1 = __importDefault(require("http"));
 const reverseGeocode_1 = require("./reverseGeocode");
@@ -246,7 +246,7 @@ function insertActivityLog() {
             // Randomly pick an event type (sensor + non-sensor)
             const eventTypes = [
                 'obstacle', 'button_press', 'vibration', 'gsm_status',
-                'walking', 'idle', 'error'
+                'water_detected', 'walking', 'idle', 'error'
             ];
             const eventType = eventTypes[randInt(0, eventTypes.length - 1)];
             let payload = { timestamp: new Date().toISOString() };
@@ -279,6 +279,15 @@ function insertActivityLog() {
                         event: 'gsm_status',
                         signal_strength: randInt(0, 31),
                         connected: Math.random() > 0.2,
+                        timestamp: new Date().toISOString()
+                    };
+                    break;
+                case 'water_detected':
+                    payload = {
+                        event: 'water_detected',
+                        detected: Math.random() > 0.7 ? 1 : 0,
+                        sensor_value: randInt(200, 1000),
+                        sensitivity_level: 500,
                         timestamp: new Date().toISOString()
                     };
                     break;
@@ -335,6 +344,12 @@ function insertActivityLog() {
                         gsm_signal_strength: payload.signal_strength,
                     };
                     break;
+                case 'water_detected':
+                    statusUpdate = {
+                        water_detected: payload.detected,
+                        water_sensor_value: payload.sensor_value,
+                    };
+                    break;
                 default:
                     statusUpdate = {};
             }
@@ -350,6 +365,20 @@ function insertActivityLog() {
     });
 }
 exports.insertActivityLog = insertActivityLog;
+// Insert water detector status for simulation
+function insertWaterDetectorStatus() {
+    return __awaiter(this, void 0, void 0, function* () {
+        const [devices] = yield db_1.default.query('SELECT device_id FROM device');
+        for (const device of devices) {
+            const detected = Math.random() > 0.8 ? 1 : 0; // 20% chance of water detection
+            const sensor_value = detected ? randInt(600, 1000) : randInt(100, 400);
+            const sensitivity_level = 500;
+            yield db_1.default.query('INSERT INTO water_detector_status (device_id, detected, sensor_value, sensitivity_level, timestamp) VALUES (?, ?, ?, ?, NOW())', [device.device_id, detected, sensor_value, sensitivity_level]);
+            console.log(`Inserted water detector status for device ${device.device_id}: detected=${detected}, value=${sensor_value}`);
+        }
+    });
+}
+exports.insertWaterDetectorStatus = insertWaterDetectorStatus;
 // Main simulation runner
 function runSimulation() {
     return __awaiter(this, void 0, void 0, function* () {
@@ -360,6 +389,7 @@ function runSimulation() {
             yield insertNightReflectorStatus();
             yield insertAlert();
             yield insertActivityLog();
+            yield insertWaterDetectorStatus();
             console.log('Initial IoT data simulation complete.');
             // Start continuous realistic movement simulation per device if requested
             const continuous = process.argv.includes('--continuous') || process.env.SIMULATE_CONTINUOUS === '1';

@@ -198,11 +198,26 @@ const exportHistory = (req, res) => __awaiter(void 0, void 0, void 0, function* 
             return res.status(401).json({ message: 'Unauthorized' });
         }
         const { startDate, endDate } = req.query;
+        // Validate 30-day export limit
+        if (startDate && endDate) {
+            const start = new Date(startDate);
+            const end = new Date(endDate);
+            const diffInDays = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+            if (diffInDays > 30) {
+                return res.status(400).json({
+                    message: 'Export limited to 30 days maximum. For data older than 30 days, please contact the administrator.',
+                    maxDays: 30,
+                    requestedDays: diffInDays,
+                    adminEmail: 'gabaylakad.admin@example.com'
+                });
+            }
+        }
         // Generate PDF from service
         const pdfBuffer = yield (0, exportService_1.generateHistoryPDF)({
             userId,
             startDate,
-            endDate
+            endDate,
+            adminEmail: 'gabaylakad.admin@example.com'
         });
         // Send PDF as response
         res.setHeader('Content-Type', 'application/pdf');

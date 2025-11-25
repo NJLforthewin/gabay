@@ -450,3 +450,41 @@ export const getActivitySummary = async (req: Request, res: Response) => {
         res.status(500).json({ success: false, message: 'Failed to fetch activity summary', error: error instanceof Error ? error.message : error });
     }
 }
+
+export const getWaterDetectorStatus = async (req: Request, res: Response) => {
+    try {
+        // Get current user's device_id
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows as any[];
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        
+        // Get latest water detector status ONLY for THIS user's device
+        const [rows] = await pool.query(`
+            SELECT wd.water_id, wd.device_id, wd.detected, wd.sensor_value, wd.sensitivity_level, wd.timestamp, d.serial_number
+            FROM water_detector_status wd
+            JOIN device d ON wd.device_id = d.device_id
+            WHERE wd.device_id = ? AND wd.timestamp = (
+                SELECT MAX(timestamp) FROM water_detector_status WHERE device_id = ?
+            )
+            LIMIT 1
+        `, [deviceId, deviceId]);
+        
+        const mappedRows = (rows as any[]).map((row: any) => ({
+            ...row,
+            detected: row.detected ?? 0,
+            sensor_value: row.sensor_value ?? null,
+            sensitivity_level: row.sensitivity_level ?? 500,
+            timestamp: row.timestamp ?? null
+        }));
+        res.status(200).json({ success: true, data: mappedRows });
+    } catch (error) {
+        res.status(500).json({ success: false, message: 'Failed to fetch water detector status', error: error instanceof Error ? error.message : error });
+    }
+}

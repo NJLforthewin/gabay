@@ -1,0 +1,322 @@
+import { Request, Response } from 'express';
+import pool from '../../db/db';
+import { ResultSetHeader, RowDataPacket } from 'mysql2';
+
+/**
+ * Get latest water detector status for user's device
+ * Retrieves the most recent water detection reading
+ */
+export const getWaterDetectorStatus = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
+
+    // Get user's device_id
+    const [userRows] = await pool.query(
+      'SELECT device_id FROM user WHERE user_id = ?',
+      [userId]
+    );
+
+    if ((userRows as any[]).length === 0) {
+      return res.status(404).json({ success: false, message: 'User device not found' });
+    }
+
+    const deviceId = (userRows as any[])[0].device_id;
+
+    // Get latest water detector status
+    const [rows] = await pool.query(
+      `SELECT 
+        wd.water_id,
+        wd.device_id,
+        wd.detected,
+        wd.sensor_value,
+        wd.sensitivity_level,
+        wd.timestamp,
+        d.serial_number
+      FROM water_detector_status wd
+      JOIN device d ON wd.device_id = d.device_id
+      WHERE wd.device_id = ?
+      ORDER BY wd.timestamp DESC
+      LIMIT 1`,
+      [deviceId]
+    );
+
+    const data = (rows as RowDataPacket[]);
+    if (data.length === 0) {
+      return res.json({
+        success: true,
+        data: {
+          device_id: deviceId,
+          detected: 0,
+          sensor_value: null,
+          timestamp: null,
+          message: 'No water detection data yet'
+        }
+      });
+    }
+
+    res.json({ success: true, data: data[0] });
+  } catch (error) {
+    console.error('[getWaterDetectorStatus ERROR]', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch water detector status',
+      error: error instanceof Error ? error.message : String(error)
+    });
+  }
+};
+
+/**
+ * Get water detector history for a date range
+ * Used for generating reports and analyzing water detection patterns
+ */
+export const getWaterDetectorHistory = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    const { startDate, endDate, limit = 100 } = req.query;
+
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
+
+    // Get user's device_id
+    const [userRows] = await pool.query(
+      'SELECT device_id FROM user WHERE user_id = ?',
+      [userId]
+    );
+
+    if ((userRows as any[]).length === 0) {
+      return res.status(404).json({ success: false, message: 'User device not found' });
+    }
+
+    const deviceId = (userRows as any[])[0].device_id;
+
+    let query = `
+      SELECT 
+        wd.water_id,
+        wd.device_id,
+        wd.detected,
+        wd.sensor_value,
+        wd.sensitivity_level,
+        wd.timestamp,
+        d.serial_number
+      FROM water_detector_status wd
+      JOIN device d ON wd.device_id = d.device_id
+      WHERE wd.device_id = ?
+    `;
+    const params: any[] = [deviceId];
+
+    if (startDate && endDate) {
+      query += ' AND wd.timestamp BETWEEN ? AND ?';
+      params.push(startDate, endDate);
+    }
+
+    query += ' ORDER BY wd.timestamp DESC LIMIT ?';
+    params.push(parseInt(limit as string) || 100);
+
+    const [rows] = await pool.query(query, params);
+
+    res.json({
+      success: true,
+      count: (rows as RowDataPacket[]).length,
+      data: rows
+    });
+  } catch (error) {
+    console.error('[getWaterDetectorHistory ERROR]', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch water detector history',
+      error: error instanceof Error ? error.message : String(error)
+    });
+  }
+};
+
+/**
+ * Create/update water detection event
+ * Called by Arduino device when water is detected
+ * 
+ * Expected payload:
+ * {
+ *   "device_id": 63,
+ *   "detected": 1,
+ *   "sensor_value": 1023,
+ *   "sensitivity_level": 500
+ * }
+ */
+export const createWaterDetectionEvent = async (req: Request, res: Response) => {
+  try {
+    const { device_id, detected, sensor_value, sensitivity_level } = req.body;
+
+    // Validate required fields
+    if (!device_id || detected === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required fields: device_id, detected'
+      });
+    }
+
+    // Verify device exists
+    const [deviceRows] = await pool.query(
+      'SELECT serial_number FROM device WHERE device_id = ?',
+      [device_id]
+    );
+
+    if ((deviceRows as any[]).length === 0) {
+      return res.status(404).json({ success: false, message: 'Device not found' });
+    }
+
+    const serial_number = (deviceRows as any[])[0].serial_number;
+
+    // Insert water detection record
+    const [result] = await pool.query(
+      `INSERT INTO water_detector_status 
+       (device_id, detected, sensor_value, sensitivity_level, timestamp) 
+       VALUES (?, ?, ?, ?, NOW())`,
+      [device_id, detected ? 1 : 0, sensor_value || null, sensitivity_level || 500]
+    );
+
+    const insertResult = result as ResultSetHeader;
+    const water_id = insertResult.insertId;
+
+    // Update device_status table for real-time status
+    await pool.query(
+      `UPDATE device_status 
+       SET water_detected = ?, water_sensor_value = ?, updated_at = NOW()
+       WHERE device_id = ?`,
+      [detected ? 1 : 0, sensor_value || null, device_id]
+    );
+
+    // If device_status doesn't exist, create it
+    if (!insertResult) {
+      await pool.query(
+        `INSERT INTO device_status (device_id, water_detected, water_sensor_value) 
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE 
+         water_detected = VALUES(water_detected), 
+         water_sensor_value = VALUES(water_sensor_value)`,
+        [device_id, detected ? 1 : 0, sensor_value || null]
+      );
+    }
+
+    // Emit real-time event via Socket.io
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('water_detection', {
+        water_id,
+        device_id,
+        serial_number,
+        detected: detected ? 1 : 0,
+        sensor_value: sensor_value || null,
+        sensitivity_level: sensitivity_level || 500,
+        timestamp: new Date().toISOString()
+      });
+      console.log(`💧 Water detection event for device ${device_id}: detected=${detected}`);
+    }
+
+    // If water is detected, create an alert
+    if (detected) {
+      try {
+        const [userRows] = await pool.query(
+          'SELECT user_id FROM user WHERE device_id = ?',
+          [device_id]
+        );
+
+        if ((userRows as any[]).length > 0) {
+          const user_id = (userRows as any[])[0].user_id;
+          await pool.query(
+            `INSERT INTO alert (device_id, user_id, serial_number, alert_type, alert_description, trigger_type, timestamp)
+             VALUES (?, ?, ?, ?, ?, ?, NOW())`,
+            [device_id, user_id, serial_number, 'Water Detection', 'Water detected near device', 'water_detector']
+          );
+          console.log(`⚠️ Water detection alert created for device ${device_id}`);
+        }
+      } catch (alertError) {
+        console.error('[Water Detection Alert Error]', alertError);
+      }
+    }
+
+    res.status(201).json({
+      success: true,
+      message: 'Water detection event recorded',
+      data: {
+        water_id,
+        device_id,
+        serial_number,
+        detected: detected ? 1 : 0,
+        sensor_value: sensor_value || null,
+        sensitivity_level: sensitivity_level || 500,
+        timestamp: new Date().toISOString()
+      }
+    });
+  } catch (error) {
+    console.error('[createWaterDetectionEvent ERROR]', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to create water detection event',
+      error: error instanceof Error ? error.message : String(error)
+    });
+  }
+};
+
+/**
+ * Get water detection statistics for dashboard
+ * Returns count of detections and last detection time
+ */
+export const getWaterDetectorStats = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+    const { days = 7 } = req.query;
+
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
+
+    // Get user's device_id
+    const [userRows] = await pool.query(
+      'SELECT device_id FROM user WHERE user_id = ?',
+      [userId]
+    );
+
+    if ((userRows as any[]).length === 0) {
+      return res.status(404).json({ success: false, message: 'User device not found' });
+    }
+
+    const deviceId = (userRows as any[])[0].device_id;
+
+    // Get detection count and statistics
+    const [stats] = await pool.query(
+      `SELECT 
+        COUNT(*) as total_detections,
+        SUM(CASE WHEN detected = 1 THEN 1 ELSE 0 END) as water_detected_count,
+        AVG(sensor_value) as avg_sensor_value,
+        MAX(sensor_value) as max_sensor_value,
+        MIN(sensor_value) as min_sensor_value,
+        MAX(timestamp) as last_detection_time
+      FROM water_detector_status
+      WHERE device_id = ? AND timestamp >= DATE_SUB(NOW(), INTERVAL ? DAY)`,
+      [deviceId, days]
+    );
+
+    res.json({
+      success: true,
+      data: (stats as any[])[0] || {
+        total_detections: 0,
+        water_detected_count: 0,
+        avg_sensor_value: null,
+        max_sensor_value: null,
+        min_sensor_value: null,
+        last_detection_time: null
+      }
+    });
+  } catch (error) {
+    console.error('[getWaterDetectorStats ERROR]', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch water detector statistics',
+      error: error instanceof Error ? error.message : String(error)
+    });
+  }
+};

@@ -12,7 +12,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getActivitySummary = exports.getReflectorStatus = exports.getRecentAlerts = exports.getBatteryLevels = exports.getDashboardData = exports.getDeviceInfo = exports.getLocationData = exports.getActivityLog = exports.getNightReflectorStatus = exports.getEmergencyStatus = exports.getDashboardDeviceBySerial = exports.getSensorLog = exports.getDeviceStatus = exports.getAllDevices = void 0;
+exports.getWaterDetectorStatus = exports.getActivitySummary = exports.getReflectorStatus = exports.getRecentAlerts = exports.getBatteryLevels = exports.getDashboardData = exports.getDeviceInfo = exports.getLocationData = exports.getActivityLog = exports.getNightReflectorStatus = exports.getEmergencyStatus = exports.getDashboardDeviceBySerial = exports.getSensorLog = exports.getDeviceStatus = exports.getAllDevices = void 0;
 const db_1 = require("../utils/db");
 const db_2 = __importDefault(require("../../db/db"));
 // Return all devices for dashboard
@@ -401,3 +401,38 @@ const getActivitySummary = (req, res) => __awaiter(void 0, void 0, void 0, funct
     }
 });
 exports.getActivitySummary = getActivitySummary;
+const getWaterDetectorStatus = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _p;
+    try {
+        // Get current user's device_id
+        const userId = (_p = req.user) === null || _p === void 0 ? void 0 : _p.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows;
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device found for user.' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        // Get latest water detector status ONLY for THIS user's device
+        const [rows] = yield db_2.default.query(`
+            SELECT wd.water_id, wd.device_id, wd.detected, wd.sensor_value, wd.sensitivity_level, wd.timestamp, d.serial_number
+            FROM water_detector_status wd
+            JOIN device d ON wd.device_id = d.device_id
+            WHERE wd.device_id = ? AND wd.timestamp = (
+                SELECT MAX(timestamp) FROM water_detector_status WHERE device_id = ?
+            )
+            LIMIT 1
+        `, [deviceId, deviceId]);
+        const mappedRows = rows.map((row) => {
+            var _a, _b, _c, _d;
+            return (Object.assign(Object.assign({}, row), { detected: (_a = row.detected) !== null && _a !== void 0 ? _a : 0, sensor_value: (_b = row.sensor_value) !== null && _b !== void 0 ? _b : null, sensitivity_level: (_c = row.sensitivity_level) !== null && _c !== void 0 ? _c : 500, timestamp: (_d = row.timestamp) !== null && _d !== void 0 ? _d : null }));
+        });
+        res.status(200).json({ success: true, data: mappedRows });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Failed to fetch water detector status', error: error instanceof Error ? error.message : error });
+    }
+});
+exports.getWaterDetectorStatus = getWaterDetectorStatus;

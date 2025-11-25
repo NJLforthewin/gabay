@@ -12,6 +12,7 @@ router.get('/battery', authMiddleware_1.authenticateToken, dashboardController_2
 router.get('/alerts', authMiddleware_1.authenticateToken, dashboardController_2.getRecentAlerts);
 router.get('/reflectors', authMiddleware_1.authenticateToken, dashboardController_2.getReflectorStatus);
 router.get('/activity', authMiddleware_1.authenticateToken, dashboardController_2.getActivitySummary);
+router.get('/water', authMiddleware_1.authenticateToken, dashboardController_2.getWaterDetectorStatus);
 const dashboardController_3 = require("../controllers/dashboardController");
 router.get('/emergency', authMiddleware_1.authenticateToken, dashboardController_3.getEmergencyStatus);
 router.get('/nightreflector', authMiddleware_1.authenticateToken, dashboardController_3.getNightReflectorStatus);

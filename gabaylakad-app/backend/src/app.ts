@@ -15,6 +15,7 @@ import sensorRoutes from './routes/sensorRoutes';
 import legalRoutes from './routes/legalRoutes';
 import activityRoutes from './routes/activityRoutes';
 import historyRoutes from './routes/historyRoutes';
+import waterRoutes from './routes/waterRoutes';
 
 const app = express();
 const allowedOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
@@ -65,6 +66,7 @@ app.use('/api/sensor', sensorRoutes);
 app.use('/api/location', locationRoutes);
 app.use('/api/activity', activityRoutes);
 app.use('/api/locations', locationRoutes);
+app.use('/api/water', waterRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/dashboard/sensor', sensorRoutes);
 app.use('/api/history', historyRoutes);
