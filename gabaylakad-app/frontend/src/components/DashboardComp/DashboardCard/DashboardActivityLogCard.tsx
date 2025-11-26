@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { Maximize2, X } from 'lucide-react'; 
 import { Scrollbar } from 'react-scrollbars-custom';
+import { useLanguage } from '../../../context/LanguageContext';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import DirectionsWalkIcon from '@mui/icons-material/DirectionsWalk';
 import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
@@ -18,6 +19,7 @@ const fetchActivityLog = async () => {
 };
 
 const DashboardActivityLogCard: React.FC = () => {
+  const { t } = useLanguage();
   const [logs, setLogs] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -111,7 +113,7 @@ const DashboardActivityLogCard: React.FC = () => {
     <>
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
          <Typography variant="h6" fontWeight="700" sx={{ fontSize: '1rem', color: isDark ? '#FFF' : '#1C1C1E' }}>
-           Recent Activity
+           {t('dashboard.recentActivity')}
          </Typography>
          {!isMobile && (
             <IconButton size="small" onClick={() => setModalOpen(true)}>
@@ -135,7 +137,7 @@ const DashboardActivityLogCard: React.FC = () => {
            )
         ) : (
            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 4 }}>
-             No logs available
+             {t('dashboard.noLogsAvailable')}
            </Typography>
         )}
       </Box>
@@ -162,7 +164,7 @@ const DashboardActivityLogCard: React.FC = () => {
       {/* Desktop Modal */}
       <Dialog open={modalOpen} onClose={() => setModalOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          Activity Log
+          {t('dashboard.recentActivity')}
           <IconButton onClick={() => setModalOpen(false)}><X size={20} /></IconButton>
         </DialogTitle>
         <DialogContent dividers>

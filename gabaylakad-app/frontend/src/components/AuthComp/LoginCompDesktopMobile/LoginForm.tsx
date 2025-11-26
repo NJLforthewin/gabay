@@ -4,7 +4,7 @@ import {
     Checkbox, FormControlLabel, Stack, InputAdornment, IconButton, 
     Alert, Link, CircularProgress, Divider, useTheme, Collapse, alpha
 } from '@mui/material';
-
+import { useLanguage } from '../../../context/LanguageContext';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import GoogleIcon from '@mui/icons-material/Google';
@@ -37,6 +37,7 @@ const LoginForm: React.FC<LoginFormProps> = (props) => {
         handleClickShowPassword, handleMouseDownPassword, setEmail, setPassword, setRememberMe
     } = props;
 
+    const { t } = useLanguage();
     const theme = useTheme();
     const isDark = theme.palette.mode === 'dark';
     const IOS_RED = '#FF3B30';
@@ -73,10 +74,10 @@ const LoginForm: React.FC<LoginFormProps> = (props) => {
                             sx={{ height: 100, width: 'auto', mb: 2, display: 'block', mx: 'auto' }}
                         />
                         <Typography variant="h4" fontWeight={800} sx={{ letterSpacing: '-0.5px' }}>
-                            Welcome Back
+                            {t('auth.welcome', 'Welcome Back')}
                         </Typography>
                         <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
-                            Sign in to continue to GabayLakad
+                            {t('auth.signInPrompt', 'Sign in to continue to GabayLakad')}
                         </Typography>
                     </Box>
 
@@ -86,7 +87,7 @@ const LoginForm: React.FC<LoginFormProps> = (props) => {
                             
                             <TextField
                                 fullWidth
-                                label="Email Address"
+                                label={t('auth.email')}
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
@@ -97,7 +98,7 @@ const LoginForm: React.FC<LoginFormProps> = (props) => {
                             <Box>
                                 <TextField
                                     fullWidth
-                                    label="Password"
+                                    label={t('auth.password')}
                                     type={showPassword ? 'text' : 'password'}
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
@@ -116,10 +117,10 @@ const LoginForm: React.FC<LoginFormProps> = (props) => {
                                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1.5 }}>
                                     <FormControlLabel
                                         control={<Checkbox checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} size="small" sx={{ '&.Mui-checked': { color: '#007AFF' } }} />}
-                                        label={<Typography variant="body2" fontWeight={500}>Remember me</Typography>}
+                                        label={<Typography variant="body2" fontWeight={500}>{t('auth.rememberMe', 'Remember me')}</Typography>}
                                     />
                                     <Link component="button" type="button" onClick={(e) => { e.preventDefault(); handleGoToForgotPassword(); }} variant="body2" fontWeight={600} underline="hover" sx={{ color: '#007AFF' }}>
-                                        Forgot Password?
+                                        {t('auth.forgotPassword')}
                                     </Link>
                                 </Box>
                             </Box>
@@ -168,10 +169,10 @@ const LoginForm: React.FC<LoginFormProps> = (props) => {
                                 }}
                                 startIcon={loading && <CircularProgress size={20} color="inherit" />}
                             >
-                                {loading ? 'Signing In...' : 'Sign In'}
+                                {loading ? t('errors.loading') : t('auth.signIn')}
                             </Button>
 
-                            <Divider sx={{ color: 'text.secondary', fontSize: '0.85rem', fontWeight: 500 }}>OR</Divider>
+                            <Divider sx={{ color: 'text.secondary', fontSize: '0.85rem', fontWeight: 500 }}>{t('auth.or', 'OR')}</Divider>
 
                             <Button
                                 fullWidth
@@ -189,14 +190,14 @@ const LoginForm: React.FC<LoginFormProps> = (props) => {
                                     '&:hover': { borderColor: isDark ? '#FFF' : '#000', bgcolor: 'transparent' }
                                 }}
                             >
-                                Continue with Google
+                                {t('auth.continueWithGoogle', 'Continue with Google')}
                             </Button>
                         </Stack>
                     </Box>
 
                     <Box sx={{ mt: 4, textAlign: 'center' }}>
                         <Typography variant="body2" color="text.secondary">
-                            Don't have an account?{' '}
+                            {t('auth.noAccount', "Don't have an account?")} {' '}
                             <Link component="button" onClick={handleGoToRegister} variant="body2" fontWeight={700} underline="hover" sx={{ color: '#007AFF' }}>
                                 Sign Up
                             </Link>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSocketLocation } from '../../../hooks/useSocketLocation';
 import DashboardCardBoundary from './DashboardCardBoundary';
+import { useLanguage } from '../../../context/LanguageContext';
 import { Paper, Stack, Typography, Box, Skeleton, alpha, useTheme } from '@mui/material';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
@@ -12,6 +13,7 @@ const fetchLocation = async () => {
 };
 
 const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumber }) => {
+  const { t } = useLanguage();
   const { location: socketLocation } = useSocketLocation(serialNumber);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -102,7 +104,7 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
             <LocationOnIcon sx={{ color: 'white', fontSize: 20 }} />
           </Box>
           <Typography variant="caption" fontWeight={700} sx={{ color: isDark ? '#8E8E93' : '#C7C7CC', letterSpacing: 1 }}>
-            LOCATION
+            {t('dashboard.location')}
           </Typography>
         </Stack>
 
@@ -112,7 +114,7 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
         ) : (
           <Box sx={{ transition: 'all 0.2s ease-in-out' }}>
             <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
-              CURRENTLY AT
+              {t('dashboard.currentlyAt')}
             </Typography>
              <Typography variant="h6" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', lineHeight: 1.2 }}>
                {street}

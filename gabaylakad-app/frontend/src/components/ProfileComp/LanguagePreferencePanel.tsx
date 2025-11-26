@@ -11,12 +11,13 @@ import {
   SelectChangeEvent,
 } from '@mui/material';
 import LanguageIcon from '@mui/icons-material/Language';
+import { useLanguage } from '../../context/LanguageContext';
 
 const LanguagePreferencePanel: React.FC = () => {
-  const [language, setLanguage] = React.useState('en');
+  const { language, setLanguage } = useLanguage();
 
   const handleChange = (event: SelectChangeEvent) => {
-    setLanguage(event.target.value as string);
+    setLanguage(event.target.value as 'en' | 'fil');
   };
 
   return (
@@ -61,7 +62,6 @@ const LanguagePreferencePanel: React.FC = () => {
               >
                 <MenuItem value="en">English (US)</MenuItem>
                 <MenuItem value="fil">Filipino (Tagalog)</MenuItem>
-                <MenuItem value="ceb">Cebuano (Bisaya)</MenuItem>
               </Select>
             </FormControl>
           </Stack>

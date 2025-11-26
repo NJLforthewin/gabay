@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useLanguage } from '../../context/LanguageContext';
 import { 
   AppBar, Toolbar, Box, Typography, IconButton, Avatar, Menu, MenuItem, 
   Divider, ListItemIcon, ListItemText, Button, useTheme, alpha 
@@ -31,6 +32,7 @@ interface HeaderDesktopProps {
 }
 
 const HeaderDesktop: React.FC<HeaderDesktopProps> = ({ user, onNavigate, sx, onStartTour }) => {
+  const { t } = useLanguage();
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const navigate = useNavigate();
@@ -93,7 +95,7 @@ const HeaderDesktop: React.FC<HeaderDesktopProps> = ({ user, onNavigate, sx, onS
               onClick={onStartTour}
               sx={{ color: isDark ? '#0A84FF' : '#007AFF', fontWeight: 600, textTransform: 'none' }}
             >
-              Start Tour
+              {t('common.startTour')}
             </Button>
           )}
 
@@ -164,7 +166,7 @@ const HeaderDesktop: React.FC<HeaderDesktopProps> = ({ user, onNavigate, sx, onS
               <ListItemIcon sx={{ minWidth: 36, color: '#FF3B30' }}>
                 <LogoutIcon fontSize="small" />
               </ListItemIcon>
-              <ListItemText primary="Log Out" />
+              <ListItemText primary={t('common.logOut')} />
             </MenuItem>
           </Menu>
         </Box>

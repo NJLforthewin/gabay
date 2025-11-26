@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
     Select,
     MenuItem,
@@ -8,37 +8,18 @@ import {
     Box
 } from '@mui/material';
 import LanguageIcon from '@mui/icons-material/Language';
+import { useLanguage } from '../../context/LanguageContext';
 
 const languages = [
-  { code: 'ceb', name: 'Cebuano' },
   { code: 'en', name: 'English' },
-  { code: 'tl', name: 'Tagalog' },
-  { code: 'es', name: 'Spanish' },
-  { code: 'zh', name: 'Chinese' },
-  { code: 'hi', name: 'Hindi' },
-  { code: 'ar', name: 'Arabic' },
-  { code: 'fr', name: 'French' },
-  { code: 'ru', name: 'Russian' },
-  { code: 'ja', name: 'Japanese' },
-  { code: 'de', name: 'German' },
-  { code: 'ko', name: 'Korean' },
-  { code: 'it', name: 'Italian' },
-  { code: 'pt', name: 'Portuguese' },
-  { code: 'id', name: 'Indonesian' },
-  { code: 'ms', name: 'Malay' },
-  { code: 'vi', name: 'Vietnamese' },
-  { code: 'th', name: 'Thai' },
-  { code: 'tr', name: 'Turkish' },
-  { code: 'fa', name: 'Persian' },
+  { code: 'fil', name: 'Filipino (Tagalog)' },
 ];
 
 const LanguageSelector: React.FC = () => {
-  const [selected, setSelected] = useState('ceb');
+  const { language, setLanguage } = useLanguage();
 
   const handleChange = (event: SelectChangeEvent<string>) => {
-    setSelected(event.target.value);
-    // Add logic here to actually change the application language if needed
-    console.log('Language changed to:', event.target.value);
+    setLanguage(event.target.value as 'en' | 'fil');
   };
 
   return (
@@ -53,7 +34,7 @@ const LanguageSelector: React.FC = () => {
       <Select
         labelId="language-select-label"
         id="language-select"
-        value={selected}
+        value={language}
         onChange={handleChange}
         // Add label prop matching InputLabel for correct layout
         label={

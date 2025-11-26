@@ -13,15 +13,9 @@ import LogoutIcon from '@mui/icons-material/Logout';
 import LogoTitle from '../utils/LogoTitle';
 import { UserContext } from '../../pages/Profile'; 
 import { fetchWithAuth } from '../../utils/fetchWithAuth';
+import { useLanguage } from '../../context/LanguageContext';
 import ProfileDialog from '../ProfileDialog/ProfileDialog';
 import NotificationBell, { EmergencyAlert } from '../DashboardComp/NotificationBell';
-
-const NAV_TABS = [
-  { key: 'dashboard', label: 'Dashboard', icon: <HomeIcon fontSize="small" /> },
-  { key: 'history', label: 'History', icon: <HistoryIcon fontSize="small" /> },
-  { key: 'location', label: 'Location', icon: <LocationOnIcon fontSize="small" /> },
-  { key: 'profile', label: 'Account', icon: <AccountCircleIcon fontSize="small" /> },
-];
 
 function useIsMobile() {
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth <= 600 : false);
@@ -34,6 +28,14 @@ function useIsMobile() {
 }
 
 const Header: React.FC<any> = ({ sx, onStartTour, ...otherProps }) => {
+  const { t } = useLanguage();
+
+  const NAV_TABS = [
+    { key: 'dashboard', label: t('header.dashboard'), icon: <HomeIcon fontSize="small" /> },
+    { key: 'history', label: t('header.history'), icon: <HistoryIcon fontSize="small" /> },
+    { key: 'location', label: t('header.location'), icon: <LocationOnIcon fontSize="small" /> },
+    { key: 'profile', label: t('header.profile'), icon: <AccountCircleIcon fontSize="small" /> },
+  ];
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const isMobile = useIsMobile();

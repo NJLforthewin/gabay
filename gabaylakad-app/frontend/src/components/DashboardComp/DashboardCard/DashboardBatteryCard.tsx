@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import DashboardCardBoundary from './DashboardCardBoundary';
 import { Paper, Stack, Typography, Box, Skeleton, alpha, useTheme } from '@mui/material';
+import { useLanguage } from '../../../context/LanguageContext';
 import BatteryStdIcon from '@mui/icons-material/BatteryStd';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -11,6 +12,7 @@ const fetchBattery = async () => {
 };
 
 const DashboardBatteryCard: React.FC = () => {
+  const { t } = useLanguage();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -99,7 +101,7 @@ const DashboardBatteryCard: React.FC = () => {
             <BatteryStdIcon sx={{ color: 'white', fontSize: 20 }} />
           </Box>
           <Typography variant="caption" fontWeight={700} sx={{ color: isDark ? '#8E8E93' : '#C7C7CC', letterSpacing: 1 }}>
-            BATTERY
+            {t('dashboard.battery')}
           </Typography>
         </Stack>
 
@@ -118,7 +120,7 @@ const DashboardBatteryCard: React.FC = () => {
                 {validLevel !== null ? `${validLevel}%` : '--'}
               </Typography>
               <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 1, fontWeight: 500 }}>
-                Last updated just now
+                {t('dashboard.lastUpdatedJustNow')}
               </Typography>
             </motion.div>
           </AnimatePresence>

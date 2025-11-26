@@ -9,6 +9,7 @@ import {
   Box,
   ListItemIcon,
 } from '@mui/material';
+import { useLanguage } from '../../context/LanguageContext';
 import NotesIcon from '@mui/icons-material/Notes';
 
 interface EventLogProps {
@@ -17,6 +18,8 @@ interface EventLogProps {
 }
 
 const EventLog: React.FC<EventLogProps> = ({ events, loading }) => {
+  const { t } = useLanguage();
+  
   const renderLogItem = (event: any, idx: number) => {
     return (
       <ListItem
@@ -49,7 +52,7 @@ const EventLog: React.FC<EventLogProps> = ({ events, loading }) => {
   return (
     <Paper elevation={3} sx={{ p: 3, borderRadius: 3, height: '100%', backgroundColor: theme.palette.background.default }}>
       <Typography variant="h6" component="h2" sx={{ mb: 2, fontWeight: 'bold' }}>
-        Event Log
+        {t('common.eventLog')}
       </Typography>
       <Box sx={{ height: 'calc(100% - 48px)', overflowY: 'auto' }}>
         {loading ? (
@@ -62,7 +65,7 @@ const EventLog: React.FC<EventLogProps> = ({ events, loading }) => {
           </List>
         ) : (
           <Typography variant="body2" color="text.secondary" fontStyle="italic" textAlign="center" sx={{ p: 2 }}>
-            No events available for the selected range.
+            {t('common.noEventsAvailable')}
           </Typography>
         )}
       </Box>

@@ -9,6 +9,7 @@ import {
   Box,
   ListItemIcon,
 } from '@mui/material';
+import { useLanguage } from '../../context/LanguageContext';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import { Scrollbar } from 'react-scrollbars-custom';
 
@@ -18,6 +19,8 @@ interface SensorLogProps {
 }
 
 const SensorLog: React.FC<SensorLogProps> = ({ logs, loading }) => {
+  const { t } = useLanguage();
+  
   // Render log item for new smart cane sensor events
   const renderLogItem = (log: any, idx: number) => {
     const timestamp = log.timestamp ?? '';
@@ -81,7 +84,7 @@ const SensorLog: React.FC<SensorLogProps> = ({ logs, loading }) => {
   return (
     <Paper elevation={3} sx={{ p: 3, borderRadius: 3, width: '100%', mt: 2, height: '100%', display: 'flex', flexDirection: 'column' }}>
       <Typography variant="h6" component="h2" sx={{ mb: 2, fontWeight: 'bold' }}>
-        Sensor Log
+        {t('common.sensorLog')}
       </Typography>
       <Scrollbar style={{ width: '100%', flex: 1, height: '100%', position: 'relative' }}>
         {loading ? (
@@ -94,7 +97,7 @@ const SensorLog: React.FC<SensorLogProps> = ({ logs, loading }) => {
           </List>
         ) : (
           <Typography variant="body2" color="text.secondary" fontStyle="italic" textAlign="center" sx={{ p: 2 }}>
-            No sensor data available
+            {t('common.noSensorDataAvailable')}
           </Typography>
         )}
       </Scrollbar>

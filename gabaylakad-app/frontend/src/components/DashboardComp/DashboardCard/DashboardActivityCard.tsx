@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import DashboardCardBoundary from './DashboardCardBoundary';
+import { useLanguage } from '../../../context/LanguageContext';
 import { useTheme } from '@mui/material/styles';
 import { Paper, Stack, Typography, Box, Skeleton, alpha } from '@mui/material';
 import TimelineIcon from '@mui/icons-material/Timeline'; 
@@ -12,6 +13,7 @@ const fetchActivity = async () => {
 };
 
 const DashboardActivityCard: React.FC = () => {
+  const { t } = useLanguage();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true); // Initial load
   const [refreshing, setRefreshing] = useState(false); // Background refresh
@@ -38,7 +40,7 @@ const DashboardActivityCard: React.FC = () => {
         if (mounted) {
           console.error('[DashboardActivityCard] Fetch error:', err);
           // Don't clear data on background error, just show indicator if needed
-          if (!isBackground) setError('Unavailable');
+          if (!isBackground) setError(t('dashboard.unavailable'));
         }
       } finally {
         if (mounted) {
@@ -51,11 +53,11 @@ const DashboardActivityCard: React.FC = () => {
     fetchData();
     const interval = setInterval(() => fetchData(true), 5000);
     return () => { mounted = false; clearInterval(interval); };
-  }, []);
+  }, [t]);
 
   const act = Array.isArray(data?.data) ? data.data[0] : Array.isArray(data) ? data[0] : data;
   const activity = act && (act.activity_type || act.event_type || act.last_activity || act.activity) 
-    ? act.activity_type ?? act.event_type ?? act.last_activity ?? act.activity : 'None';
+    ? act.activity_type ?? act.event_type ?? act.last_activity ?? act.activity : t('dashboard.none');
   const steps = act?.payload?.steps ? act.payload.steps : 0;
 
   // Skeleton Component - Only for content (not labels)
@@ -114,7 +116,7 @@ const DashboardActivityCard: React.FC = () => {
             <TimelineIcon sx={{ color: 'white', fontSize: 20 }} />
           </Box>
           <Typography variant="caption" fontWeight={700} sx={{ color: isDark ? '#8E8E93' : '#C7C7CC', letterSpacing: 1 }}>
-            ACTIVITY
+            {t('dashboard.activity')}
           </Typography>
         </Stack>
 
@@ -134,7 +136,7 @@ const DashboardActivityCard: React.FC = () => {
             >
               
                   <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
-                    STATUS
+                    {t('dashboard.status')}
                   </Typography>
                   <Box>
                   <Typography variant="h5" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', textTransform: 'capitalize' }}>
@@ -146,7 +148,7 @@ const DashboardActivityCard: React.FC = () => {
                        {steps}
                      </Typography>
                      <Typography variant="caption" fontWeight={600} color={isDark ? '#AEAEB2' : '#8E8E93'}>
-                       STEPS TODAY
+                       {t('dashboard.stepsToday')}
                      </Typography>
                   </Stack>
                </Box>

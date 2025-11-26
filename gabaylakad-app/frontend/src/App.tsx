@@ -13,6 +13,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import EditProfile from './pages/EditProfile';
 import { ThemeProvider } from './context/ThemeContext';
+import { LanguageProvider } from './context/LanguageContext';
 import { HeaderTourProvider } from './components/HeaderComp/HeaderTourContext';
 import { IdleTimerProvider } from './context/IdleTimerProvider';
 import { CssBaseline, Box } from '@mui/material';
@@ -42,32 +43,34 @@ const App: React.FC = () => {
 
     return (
         <ErrorBoundary>
-            <ThemeProvider>
-                <Router>
-                    <IdleTimerProvider>
-                        <HeaderTourProvider>
-                            <CssBaseline />
-                            <Routes>
-                                <Route path="/" element={<Login />} />
-                                <Route path="/login" element={<Login />} />
-                                <Route path="/register" element={<Register />} />
-                                <Route path="/reset-password" element={<ResetPassword />} />
-                                <Route path="/forgot-password" element={<ForgotPassword />} />
-                                <Route path="/verify" element={<Verify />} />
-                                <Route path="/edit-profile" element={<EditProfile />} />
-                                <Route element={<MainLayout />}>
-                                    <Route path="/dashboard" element={<Dashboard sidebarExpanded={sidebarExpanded} setSidebarExpanded={setSidebarExpanded} />} />
-                                    <Route path="/history" element={<HistoryPage />} />
-                                    <Route path="/location" element={<LocationPage />} />
-                                    <Route path="/profile-mobile" element={<ProfileMobilePage />} />
-                                    <Route path="/profile" element={<ProfileDesktop />} />
-                                </Route>
-                                <Route path="*" element={<div>404 - Page Not Found</div>} />
-                            </Routes>
-                        </HeaderTourProvider>
-                    </IdleTimerProvider>
-                </Router>
-            </ThemeProvider>
+            <LanguageProvider>
+                <ThemeProvider>
+                    <Router>
+                        <IdleTimerProvider>
+                            <HeaderTourProvider>
+                                <CssBaseline />
+                                <Routes>
+                                    <Route path="/" element={<Login />} />
+                                    <Route path="/login" element={<Login />} />
+                                    <Route path="/register" element={<Register />} />
+                                    <Route path="/reset-password" element={<ResetPassword />} />
+                                    <Route path="/forgot-password" element={<ForgotPassword />} />
+                                    <Route path="/verify" element={<Verify />} />
+                                    <Route path="/edit-profile" element={<EditProfile />} />
+                                    <Route element={<MainLayout />}>
+                                        <Route path="/dashboard" element={<Dashboard sidebarExpanded={sidebarExpanded} setSidebarExpanded={setSidebarExpanded} />} />
+                                        <Route path="/history" element={<HistoryPage />} />
+                                        <Route path="/location" element={<LocationPage />} />
+                                        <Route path="/profile-mobile" element={<ProfileMobilePage />} />
+                                        <Route path="/profile" element={<ProfileDesktop />} />
+                                    </Route>
+                                    <Route path="*" element={<div>404 - Page Not Found</div>} />
+                                </Routes>
+                            </HeaderTourProvider>
+                        </IdleTimerProvider>
+                    </Router>
+                </ThemeProvider>
+            </LanguageProvider>
         </ErrorBoundary>
     );
 };

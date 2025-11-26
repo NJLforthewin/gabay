@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { useHeaderTour } from '../../HeaderComp/HeaderTourContext';
+import { useLanguage } from '../../../context/LanguageContext';
 import { Paper, Avatar, Stack, Typography, Box, Skeleton, useTheme, alpha } from '@mui/material';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import SensorsIcon from '@mui/icons-material/Sensors';
@@ -27,6 +28,7 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
   loading = false,
   onStartTour
 }) => {
+  const { t } = useLanguage();
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const headerRef = useRef<HTMLDivElement>(null);
@@ -194,12 +196,12 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
               }}>
                 <FiberManualRecordIcon sx={{ fontSize: 12 }} />
                 <Typography variant="body2" fontWeight={700}>
-                  {isOnline ? 'Online' : 'Offline'}
+                  {isOnline ? t('dashboard.online') : t('dashboard.offline')}
                 </Typography>
               </Box>
               
               <Typography variant="caption" sx={{ color: isDark ? '#8E8E93' : '#86868B', fontWeight: 500 }}>
-                Last sync: {lastSync}
+                {t('dashboard.lastSync')}: {lastSync}
               </Typography>
             </Stack>
           </motion.div>

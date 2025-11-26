@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import DashboardCardBoundary from './DashboardCardBoundary';
+import { useLanguage } from '../../../context/LanguageContext';
 import { Paper, Stack, Typography, Box, Skeleton, alpha, useTheme } from '@mui/material';
 import HighlightIcon from '@mui/icons-material/Highlight';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
@@ -11,6 +12,7 @@ const fetchNightReflector = async () => {
 };
 
 const DashboardNightReflectorCard: React.FC = () => {
+  const { t } = useLanguage();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -103,7 +105,7 @@ const DashboardNightReflectorCard: React.FC = () => {
             <HighlightIcon sx={{ color: 'white', fontSize: 20 }} />
           </Box>
           <Typography variant="caption" fontWeight={700} sx={{ color: isDark ? '#8E8E93' : '#C7C7CC', letterSpacing: 1 }}>
-            LIGHTS
+            {t('dashboard.lights')}
           </Typography>
         </Stack>
 
@@ -113,13 +115,13 @@ const DashboardNightReflectorCard: React.FC = () => {
         ) : (
           <Box sx={{ transition: 'all 0.2s ease-in-out' }}>
             <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
-              MODE
+              {t('dashboard.mode')}
             </Typography>
              <Typography variant="h5" fontWeight={800} sx={{ color: isOn ? COLOR : (isDark ? '#FFF' : '#1C1C1E') }}>
                {statusLabel}
              </Typography>
              <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 0.5, fontWeight: 500 }}>
-               Checked: {lastChecked}
+               {t('dashboard.checked')}: {lastChecked}
              </Typography>
            </Box>
         )}

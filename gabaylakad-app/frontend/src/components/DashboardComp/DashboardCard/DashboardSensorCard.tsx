@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Paper, Stack, Typography, List, ListItem, ListItemText, ListItemIcon, Box, Skeleton, useTheme, alpha } from '@mui/material';
+import { useLanguage } from '../../../context/LanguageContext';
 import SensorsIcon from '@mui/icons-material/Sensors';
 import SettingsInputComponentIcon from '@mui/icons-material/SettingsInputComponent';
 import PhonelinkRingIcon from '@mui/icons-material/PhonelinkRing';
@@ -12,6 +13,7 @@ const fetchSensorData = async () => {
 };
 
 const DashboardSensorCard: React.FC = () => {
+  const { t } = useLanguage();
   const [logs, setLogs] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -55,7 +57,7 @@ const DashboardSensorCard: React.FC = () => {
     } else if (log.event_type === 'vibration') {
        icon = <PhonelinkRingIcon sx={{ color: '#AF52DE' }} />;
        borderColor = '#AF52DE';
-       text = 'Vibration Detected';
+       text = t('dashboard.vibrationDetected');
     }
 
     return (
@@ -107,7 +109,7 @@ const DashboardSensorCard: React.FC = () => {
            <SensorsIcon color="secondary" sx={{ fontSize: '1.2rem' }} />
         </Box>
         <Typography variant="h6" fontWeight="600" color={isDark ? '#FFF' : 'text.secondary'}>
-          Sensor Log
+          {t('dashboard.sensorLog')}
         </Typography>
       </Stack>
 
@@ -126,7 +128,7 @@ const DashboardSensorCard: React.FC = () => {
             )
          ) : (
             <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2 }}>
-               No events recorded
+               {t('dashboard.noEventsRecorded')}
             </Typography>
          )}
       </Box>

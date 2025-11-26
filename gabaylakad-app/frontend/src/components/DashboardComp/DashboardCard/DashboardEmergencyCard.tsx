@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import DashboardCardBoundary from './DashboardCardBoundary';
+import { useLanguage } from '../../../context/LanguageContext';
 import { Paper, Stack, Typography, Box, Skeleton, alpha, useTheme } from '@mui/material';
 import WarningIcon from '@mui/icons-material/Warning';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
@@ -11,6 +12,7 @@ const fetchEmergency = async () => {
 };
 
 const DashboardEmergencyCard: React.FC = () => {
+  const { t } = useLanguage();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -97,7 +99,7 @@ const DashboardEmergencyCard: React.FC = () => {
             <WarningIcon sx={{ color: 'white', fontSize: 20 }} />
           </Box>
           <Typography variant="caption" fontWeight={700} sx={{ color: isAlert ? COLOR : (isDark ? '#8E8E93' : '#C7C7CC'), letterSpacing: 1 }}>
-            EMERGENCY
+            {t('dashboard.emergency')}
           </Typography>
         </Stack>
 
@@ -107,13 +109,13 @@ const DashboardEmergencyCard: React.FC = () => {
         ) : (
           <Box sx={{ transition: 'all 0.2s ease-in-out' }}>
             <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
-              STATUS
+              {t('dashboard.status')}
             </Typography>
              <Typography variant="h5" fontWeight={800} sx={{ color: isAlert ? COLOR : (isDark ? '#FFF' : '#1C1C1E'), textTransform: 'uppercase' }}>
                 {status}
              </Typography>
              <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 0.5, fontWeight: 500 }}>
-                Trigger: {trigger}
+                {t('dashboard.checked')}: {trigger}
              </Typography>
            </Box>
         )}

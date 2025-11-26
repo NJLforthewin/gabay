@@ -1,5 +1,6 @@
 import React from 'react';
 import { Paper, Stack, TextField, Typography, Button } from '@mui/material';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface DateRangePickerProps {
   startDate: string;
@@ -10,14 +11,16 @@ interface DateRangePickerProps {
 }
 
 const DateRangePicker: React.FC<DateRangePickerProps> = ({ startDate, endDate, onStartDateChange, onEndDateChange, onExportClick }) => {
+  const { t } = useLanguage();
+  
   return (
     <Paper elevation={3} sx={{ p: 2, borderRadius: 3 }}>
       <Stack direction="row" spacing={2} alignItems="center">
         <Typography variant="h6" component="h2" sx={{ fontWeight: 'bold' }}>
-          Date Range:
+          {t('common.dateRange')}:
         </Typography>
         <TextField
-          label="Start Date"
+          label={t('common.startDate')}
           type="date"
           value={startDate}
           onChange={(e) => onStartDateChange(e.target.value)}
@@ -26,7 +29,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({ startDate, endDate, o
           }}
         />
         <TextField
-          label="End Date"
+          label={t('common.endDate')}
           type="date"
           value={endDate}
           onChange={(e) => onEndDateChange(e.target.value)}
@@ -35,7 +38,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({ startDate, endDate, o
           }}
         />
         <Button variant="outlined" color="primary" sx={{ ml: 1 }} onClick={onExportClick}>
-          Export
+          {t('common.export')}
         </Button>
       </Stack>
     </Paper>

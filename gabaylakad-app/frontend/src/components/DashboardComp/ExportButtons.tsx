@@ -2,6 +2,7 @@ import React from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Button, Stack } from '@mui/material'; // Import MUI components
+import { useLanguage } from '../../context/LanguageContext';
 import FileDownloadIcon from '@mui/icons-material/FileDownload'; // Standard icon for export/download
 import { useTheme } from '@mui/material/styles';
 
@@ -71,6 +72,7 @@ export const exportPDF = (activityLog: ActivityLogItem[]) => {
 };
 
 const ExportButtons: React.FC<ExportProps> = ({ activityLog }) => {
+  const { t } = useLanguage();
   const theme = useTheme();
   // Removed unused navigate variable
 
@@ -100,7 +102,7 @@ const ExportButtons: React.FC<ExportProps> = ({ activityLog }) => {
           },
         }}
       >
-        Export CSV
+        {t('common.exportCSV')}
       </Button>
       <Button
         variant="contained"
@@ -114,7 +116,7 @@ const ExportButtons: React.FC<ExportProps> = ({ activityLog }) => {
            },
          }}
       >
-        Export PDF
+        {t('common.exportPDF')}
       </Button>
     </Stack>
   );

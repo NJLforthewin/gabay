@@ -204,7 +204,7 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
             '&:hover': { bgcolor: '#0062CC' }
           }}
         >
-          Open in Maps
+          Open in Google Maps
         </Button>
 
         {/* Secondary Action: Share */}
