@@ -7,7 +7,10 @@ import { lightTheme } from '../theme';
 
 const Register: React.FC = () => {
     const navigate = useNavigate();
-    const apiUrl = process.env.REACT_APP_API_URL;
+    const apiUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+    if (!process.env.REACT_APP_BACKEND_URL) {
+        console.warn('[Register] Warning: REACT_APP_BACKEND_URL is not set in .env file. Using fallback: http://localhost:5000');
+    }
 
     // --- STATE MANAGEMENT ---
     const [firstName, setFirstName] = useState('');

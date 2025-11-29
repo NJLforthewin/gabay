@@ -28,7 +28,7 @@ const EditProfile: React.FC = () => {
           phone: data.phone_number || '',
           password: ''
         });
-        setAvatarUrl(`https://ui-avatars.com/api/?name=${encodeURIComponent(data.first_name || '')}&background=ff867c&color=fff`);
+        setAvatarUrl(`${process.env.REACT_APP_AVATAR_API_URL || 'https://ui-avatars.com/api'}?name=${encodeURIComponent(data.first_name || '')}&background=ff867c&color=fff`);
       } catch (err) {
         setErrorMsg('Failed to load profile');
       }

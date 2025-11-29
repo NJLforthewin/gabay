@@ -36,8 +36,8 @@ const LocationHistoryMap: React.FC<LocationHistoryMapProps> = ({ locations }) =>
       <Box sx={{ height: 'calc(100% - 48px)', borderRadius: 2, overflow: 'hidden' }}>
         <MapContainer center={position} zoom={13} style={{ height: '100%', width: '100%' }}>
           <TileLayer
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url={process.env.REACT_APP_OSM_TILE_URL || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'}
+            attribution={`&copy; <a href="${process.env.REACT_APP_OSM_BASE_URL || 'https://www.openstreetmap.org'}/copyright">OpenStreetMap</a> contributors`}
           />
           <Polyline positions={polylinePositions} color="blue" />
           {locations.map((loc, index) => (

@@ -2,12 +2,14 @@ import React from 'react';
 import { Paper, Stack, Typography, Box, alpha, useTheme } from '@mui/material';
 import WarningIcon from '@mui/icons-material/Warning';
 import LoadingValue from '../../utils/LoadingValue';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const MobileEmergency: React.FC<{ status: string; triggerType: string; loading?: boolean }> = ({ 
   status = 'READY',
   triggerType = 'Unknown',
   loading = false
 }) => {
+  const { t } = useLanguage();
   const state = status && String(status).trim() ? status : '';
   const trigger = triggerType && String(triggerType).trim() ? triggerType : '';
   const theme = useTheme();
@@ -47,8 +49,8 @@ const MobileEmergency: React.FC<{ status: string; triggerType: string; loading?:
       </Stack>
 
       <Box>
-        <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
-          STATUS
+        <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5} sx={{ textTransform: 'uppercase' }}>
+          {t('dashboard.status')}
         </Typography>
         <Typography variant="h5" fontWeight={800} sx={{ color: isAlert ? COLOR : (isDark ? '#FFF' : '#1C1C1E'), textTransform: 'uppercase' }}>
           <LoadingValue loading={loading} value={state} />

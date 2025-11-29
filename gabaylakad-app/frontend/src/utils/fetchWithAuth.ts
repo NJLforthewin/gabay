@@ -38,7 +38,8 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
     console.log('[fetchWithAuth] Got 401/403, attempting to refresh token...');
     
     try {
-      const refreshRes = await fetch(`${process.env.REACT_APP_API_URL}/api/auth/refresh-token`, {
+      const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+      const refreshRes = await fetch(`${backendUrl}/api/auth/refresh-token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken })

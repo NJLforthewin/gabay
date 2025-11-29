@@ -343,7 +343,7 @@ const generateSpeedAnalysisChart = (journeys: Journey[]): string => {
 // ==========================================
 
 export const generateHistoryPDF = async (options: ExportOptions): Promise<Buffer> => {
-  const { userId, startDate, endDate, adminEmail = 'gabaylakad.admin@example.com' } = options;
+  const { userId, startDate, endDate, adminEmail = process.env.ADMIN_EMAIL || 'gabaylakad.admin@example.com' } = options;
 
   // 1. Fetch Data
   const userResult = await query('SELECT device_id, first_name, last_name, blind_full_name FROM user WHERE user_id = ?', [userId]);

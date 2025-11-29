@@ -63,7 +63,7 @@ const HeaderDesktop: React.FC<HeaderDesktopProps> = ({ user, onNavigate, sx, onS
   const getAvatarSrc = () => {
     if (user?.avatar) return user.avatar;
     const name = encodeURIComponent((user?.first_name || '') + ' ' + (user?.last_name || 'User'));
-    return `https://ui-avatars.com/api/?name=${name}&background=007AFF&color=fff`; 
+    return `${process.env.REACT_APP_AVATAR_API_URL || 'https://ui-avatars.com/api'}?name=${name}&background=007AFF&color=fff`; 
   };
 
   return (

@@ -114,7 +114,7 @@ const DashboardNightReflectorCard: React.FC = () => {
           <LoadingSkeleton />
         ) : (
           <Box sx={{ transition: 'all 0.2s ease-in-out' }}>
-            <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
+            <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5} sx={{ textTransform: 'uppercase' }}>
               {t('dashboard.mode')}
             </Typography>
              <Typography variant="h5" fontWeight={800} sx={{ color: isOn ? COLOR : (isDark ? '#FFF' : '#1C1C1E') }}>

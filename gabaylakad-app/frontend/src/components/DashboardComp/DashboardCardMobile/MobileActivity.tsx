@@ -44,7 +44,7 @@ const MobileActivity: React.FC<{ activity: string; steps: string | number; loadi
       </Stack>
 
       <Box>
-        <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
+        <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5} sx={{ textTransform: 'uppercase' }}>
           {t('dashboard.status')}
         </Typography>
         <Typography variant="h5" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', textTransform: 'capitalize' }}>

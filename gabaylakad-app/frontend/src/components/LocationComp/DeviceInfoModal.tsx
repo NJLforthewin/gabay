@@ -192,7 +192,7 @@ const DeviceInfoModal: React.FC<DeviceInfoModalProps> = ({ open, onClose, info }
                     )}
                     {info.poi_lat && info.poi_lon && (
                       <Link
-                        href={`https://www.openstreetmap.org/?mlat=${info.poi_lat}&mlon=${info.poi_lon}#map=19/${info.poi_lat}/${info.poi_lon}`}
+                        href={`${process.env.REACT_APP_OSM_BASE_URL || 'https://www.openstreetmap.org'}/?mlat=${info.poi_lat}&mlon=${info.poi_lon}#map=19/${info.poi_lat}/${info.poi_lon}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         variant="caption"

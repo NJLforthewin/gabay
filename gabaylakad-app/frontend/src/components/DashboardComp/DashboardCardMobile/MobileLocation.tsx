@@ -2,8 +2,10 @@ import React from 'react';
 import { Paper, Stack, Typography, Box, alpha, useTheme } from '@mui/material';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import LoadingValue from '../../utils/LoadingValue';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const MobileLocation: React.FC<{ locationLabel?: string | null; lastSeen?: string | null; loading?: boolean }> = ({ locationLabel, lastSeen, loading = false }) => {
+     const { t } = useLanguage();
      const street = locationLabel && locationLabel.trim() ? locationLabel : '';
      const place = lastSeen && lastSeen.trim() ? lastSeen : '';
      const theme = useTheme();
@@ -42,8 +44,8 @@ const MobileLocation: React.FC<{ locationLabel?: string | null; lastSeen?: strin
       </Stack>
 
       <Box>
-        <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
-          CURRENTLY AT
+        <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5} sx={{ textTransform: 'uppercase' }}>
+          {t('dashboard.currentlyAt')}
         </Typography>
         <Typography variant="h6" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', lineHeight: 1.2 }}>
           <LoadingValue loading={loading} value={street} />

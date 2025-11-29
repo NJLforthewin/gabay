@@ -211,7 +211,7 @@ export const exportHistory = async (req: Request, res: Response) => {
           message: 'Export limited to 30 days maximum. For data older than 30 days, please contact the administrator.',
           maxDays: 30,
           requestedDays: diffInDays,
-          adminEmail: 'gabaylakad.admin@example.com'
+          adminEmail: process.env.ADMIN_EMAIL || 'gabaylakad.admin@example.com'
         });
       }
     }
@@ -221,7 +221,7 @@ export const exportHistory = async (req: Request, res: Response) => {
       userId,
       startDate,
       endDate,
-      adminEmail: 'gabaylakad.admin@example.com'
+      adminEmail: process.env.ADMIN_EMAIL || 'gabaylakad.admin@example.com'
     });
 
     // Send PDF as response

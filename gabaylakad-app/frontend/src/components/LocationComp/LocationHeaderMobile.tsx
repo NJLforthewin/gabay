@@ -43,7 +43,7 @@ const LocationHeaderMobile: React.FC<LocationHeaderMobileProps> = ({ user }) => 
               onClick={() => setUserMenuOpen((open) => !open)}
               style={{ padding: 0, background: 'none', border: 'none' }}
             >
-              <img src={user?.avatar ? user.avatar : `https://ui-avatars.com/api/?name=${encodeURIComponent((user?.first_name || '') + ' ' + (user?.last_name || ''))}&background=8e44ad&color=fff`} alt="Avatar" className="mobile-profile-avatar w-10 h-10 rounded-full object-cover shadow-md" style={{ border: `2px solid ${theme.palette.divider}` }} />
+              <img src={user?.avatar ? user.avatar : `${process.env.REACT_APP_AVATAR_API_URL || 'https://ui-avatars.com/api'}?name=${encodeURIComponent((user?.first_name || '') + ' ' + (user?.last_name || ''))}&background=8e44ad&color=fff`} alt="Avatar" className="mobile-profile-avatar w-10 h-10 rounded-full object-cover shadow-md" style={{ border: `2px solid ${theme.palette.divider}` }} />
             </button>
             {/* Dropdown menu */}
             {userMenuOpen && (
@@ -56,7 +56,7 @@ const LocationHeaderMobile: React.FC<LocationHeaderMobileProps> = ({ user }) => 
               >
                 {/* User info */}
                 <div className="flex items-center gap-3 px-4 py-3">
-                  <img src={user?.avatar ? user.avatar : `https://ui-avatars.com/api/?name=${encodeURIComponent((user?.first_name || '') + ' ' + (user?.last_name || ''))}&background=8e44ad&color=fff`} alt="Avatar" className="w-9 h-9 rounded-full object-cover mr-2" />
+                  <img src={user?.avatar ? user.avatar : `${process.env.REACT_APP_AVATAR_API_URL || 'https://ui-avatars.com/api'}?name=${encodeURIComponent((user?.first_name || '') + ' ' + (user?.last_name || ''))}&background=8e44ad&color=fff`} alt="Avatar" className="w-9 h-9 rounded-full object-cover mr-2" />
                   <div className="flex-1">
                     <div className="font-semibold text-base mb-0.5">{(user?.first_name || '') + ' ' + (user?.last_name || '')}</div>
                     <div className="text-sm text-gray-500">{user?.email || 'user@email.com'}</div>

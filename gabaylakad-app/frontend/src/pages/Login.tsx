@@ -40,7 +40,8 @@ const Login: React.FC = () => {
 
     setLoading(true);
     try {
-      const res = await fetch(`${process.env.REACT_APP_API_URL}/api/auth/login`, {
+      const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+      const res = await fetch(`${backendUrl}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
@@ -57,7 +58,8 @@ const Login: React.FC = () => {
         // Store tokens securely - ALWAYS FETCH COMPLETE PROFILE FIRST
         try {
           const { fetchWithAuth } = await import('../utils/fetchWithAuth');
-          const profileRes = await fetchWithAuth(`${process.env.REACT_APP_API_URL}/api/profile`);
+          const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+          const profileRes = await fetchWithAuth(`${backendUrl}/api/profile`);
           if (profileRes.ok) {
             const profileData = await profileRes.json();
             // Store serial_number for immediate use
@@ -96,7 +98,8 @@ const Login: React.FC = () => {
         // Fetch user profile (optional)
         try {
           const { fetchWithAuth } = await import('../utils/fetchWithAuth');
-          const profileRes = await fetchWithAuth(`${process.env.REACT_APP_API_URL}/api/profile`);
+          const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+          const profileRes = await fetchWithAuth(`${backendUrl}/api/profile`);
           if (profileRes.ok) {
             const profileData = await profileRes.json();
             setUser(profileData);

@@ -59,7 +59,8 @@ export const ChangePasswordForm: React.FC<{ onClose: () => void }> = ({ onClose 
 
     setLoading(true);
     try {
-      const res = await fetchWithAuth(`${process.env.REACT_APP_API_URL}/api/auth/change-password`, {
+      const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+      const res = await fetchWithAuth(`${backendUrl}/api/auth/change-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ currentPassword, newPassword }),

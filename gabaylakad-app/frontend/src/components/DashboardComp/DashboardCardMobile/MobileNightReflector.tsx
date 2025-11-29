@@ -2,8 +2,10 @@ import React from 'react';
 import { Paper, Stack, Typography, Box, alpha, useTheme } from '@mui/material';
 import HighlightIcon from '@mui/icons-material/Highlight';
 import LoadingValue from '../../utils/LoadingValue';
+import { useLanguage } from '../../../context/LanguageContext';
 
 const MobileNightReflector: React.FC<{ status?: string; lastChecked?: string; loading?: boolean }> = ({ status, lastChecked, loading = false }) => {
+  const { t } = useLanguage();
   const statusText = status && String(status).trim() ? status : '';
   const checkedText = lastChecked && String(lastChecked).trim() ? lastChecked : '';
   const theme = useTheme();
@@ -54,8 +56,8 @@ const MobileNightReflector: React.FC<{ status?: string; lastChecked?: string; lo
       </Stack>
 
       <Box>
-        <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
-          MODE
+        <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5} sx={{ textTransform: 'uppercase' }}>
+          {t('dashboard.mode')}
         </Typography>
         <Typography variant="h5" fontWeight={800} sx={{ color: isOn ? COLOR : (isDark ? '#FFF' : '#1C1C1E') }}>
           <LoadingValue loading={loading} value={statusLabel} />

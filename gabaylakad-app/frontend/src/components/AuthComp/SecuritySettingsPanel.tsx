@@ -39,7 +39,8 @@ const SecuritySettingsPanel: React.FC = () => {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const res = await fetchWithAuth(`${process.env.REACT_APP_API_URL || ''}/api/profile`);
+        const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+        const res = await fetchWithAuth(`${backendUrl}/api/profile`);
         if (res.ok) {
           const data = await res.json();
           setPasswordChangedAt(data.password_changed_at);
@@ -185,7 +186,8 @@ const SecuritySettingsPanel: React.FC = () => {
                 }
                 setPwLoading(true);
                 try {
-                  const res = await fetchWithAuth(`${process.env.REACT_APP_API_URL}/api/auth/change-password`, {
+                  const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+                  const res = await fetchWithAuth(`${backendUrl}/api/auth/change-password`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ currentPassword, newPassword }),

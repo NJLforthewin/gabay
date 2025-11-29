@@ -20,6 +20,15 @@ USE gabalakad_database;
 
 gabay_database
 
+cd gabaylakad-app/frontend
+# For local development only:
+ngrok http 3000
+
+# ⚠️ IMPORTANT FOR TEAM SHARING: Expose BACKEND (port 5000), not frontend (port 3000)!
+# Run this instead to share with teammates:
+cd gabaylakad-app/backend
+ngrok http 5000
+
 \connect root@localhost
 
 
@@ -50,3 +59,5 @@ DELETE FROM sensor_log WHERE device_id = 62;
 DELETE FROM battery_status WHERE device_id = 62;
 DELETE FROM night_reflector_status WHERE device_id = 62;
 DELETE FROM activity_log WHERE device_id = 62;
+
+

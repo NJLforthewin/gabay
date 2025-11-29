@@ -77,16 +77,18 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
   // New "Something Else" Action: Open in Google Maps
   const handleOpenMaps = () => {
     if (data.latitude && data.longitude) {
-      window.open(`https://www.google.com/maps/search/?api=1&query=${data.latitude},${data.longitude}`, '_blank');
+      const mapsBaseUrl = process.env.REACT_APP_GOOGLE_MAPS_BASE_URL || 'https://www.google.com/maps';
+      window.open(`${mapsBaseUrl}/search/?api=1&query=${data.latitude},${data.longitude}`, '_blank');
     }
   };
 
   // Share Handler
   const handleShare = async () => {
+    const mapsBaseUrl = process.env.REACT_APP_GOOGLE_MAPS_BASE_URL || 'https://www.google.com/maps';
     const shareData = {
       title: data.device_name || 'Device Location',
       text: `Current location: ${locationTitle}`,
-      url: `https://www.google.com/maps/search/?api=1&query=${data.latitude},${data.longitude}`
+      url: `${mapsBaseUrl}/search/?api=1&query=${data.latitude},${data.longitude}`
     };
     try {
       if (navigator.share) {

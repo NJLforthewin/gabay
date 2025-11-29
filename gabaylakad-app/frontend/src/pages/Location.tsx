@@ -10,7 +10,11 @@ import { fetchWithAuth } from '../utils/fetchWithAuth';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 // Disable Mapbox analytics to prevent blocked requests
-(mapboxgl as any).accessToken = process.env.REACT_APP_MAPBOX_TOKEN as string;
+const mapboxToken = process.env.REACT_APP_MAPBOX_TOKEN || '';
+if (!mapboxToken) {
+  console.warn('[Location] Warning: REACT_APP_MAPBOX_TOKEN is not set in .env file. Mapbox features will not work.');
+}
+(mapboxgl as any).accessToken = mapboxToken;
 
 // --- iOS Design Constants ---
 const IOS_BLUE = '#007AFF';
