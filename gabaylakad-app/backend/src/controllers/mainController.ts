@@ -1,3 +1,8 @@
+import { Request, Response } from 'express';
+import { query } from '../utils/db';
+import { generateHistoryPDF } from '../services/exportService';
+import '../middleware/authMiddleware'; // Import for type augmentation
+
 export const updateProfile = async (req: Request, res: Response) => {
   console.log(`[MAIN] updateProfile called by user: ${req.user?.userId}`);
   try {
@@ -58,9 +63,6 @@ export const updateProfile = async (req: Request, res: Response) => {
     res.status(500).json({ message: 'Database error', error });
   }
 };
-import { Request, Response } from 'express';
-import { query } from '../utils/db';
-import { generateHistoryPDF } from '../services/exportService';
 
 export const dashboard = async (req: Request, res: Response) => {
   console.log(`[MAIN] dashboard called by user: ${req.user?.userId}`);

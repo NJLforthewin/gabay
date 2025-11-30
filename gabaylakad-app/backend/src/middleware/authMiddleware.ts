@@ -1,11 +1,11 @@
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+
 declare module 'express-serve-static-core' {
     interface Request {
         user?: any;
     }
 }
-
-import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
 import redisClient from '../utils/redisClient';
 
 const secretKey = process.env.JWT_SECRET || 'your_secret_key';
