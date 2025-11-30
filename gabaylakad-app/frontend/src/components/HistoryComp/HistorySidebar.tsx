@@ -1,13 +1,12 @@
 import React from "react";
 import { 
-  Paper, Typography, Divider, Stack, Select, MenuItem, 
+  Paper, Typography, Divider, Stack, 
   Box, Skeleton, Alert, alpha, useTheme, useMediaQuery 
 } from "@mui/material";
 import AccessTimeFilledIcon from '@mui/icons-material/AccessTimeFilled';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import PlaceIcon from '@mui/icons-material/Place';
 import StraightenIcon from '@mui/icons-material/Straighten';
-import TuneIcon from '@mui/icons-material/Tune';
 import { HistoryStatsResponse } from "../../utils/historyStatsFormatters";
 
 type HistorySidebarProps = {
@@ -16,42 +15,12 @@ type HistorySidebarProps = {
   error: string;
 };
 
-// iOS Color Palette
-const IOS_BLUE = '#007AFF';
-const IOS_BG = '#F2F2F7';
-
 const HistorySidebar: React.FC<HistorySidebarProps> = ({
   summary, loading, error,
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const isDark = theme.palette.mode === 'dark';
-
-  // Custom widget row for desktop
-  const SummaryRow = ({ icon, label, value, color }: any) => (
-    <Stack direction="row" alignItems="center" spacing={2} sx={{ py: 1.5 }}>
-      <Box 
-        sx={{ 
-          width: 50, height: 26, 
-          borderRadius: '10px', 
-          background: `linear-gradient(135deg, ${color} 0%, ${alpha(color, 0.6)} 100%)`,
-          color: 'white',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          boxShadow: `0 4px 10px ${alpha(color, 0.3)}`
-        }}
-      >
-        {icon}
-      </Box>
-      <Box sx={{ flex: 1 }}>
-        <Typography variant="caption" color="#8E8E93" fontWeight={600} textTransform="uppercase" letterSpacing={0.5}>
-          {label}
-        </Typography>
-        <Typography variant="body1" fontWeight={700} color={isDark ? '#FFF' : '#1C1C1E'}>
-          {value || '-'}
-        </Typography>
-      </Box>
-    </Stack>
-  );
 
   // Custom widget card for mobile
   const SummaryCard = ({ icon, label, value, color }: any) => (

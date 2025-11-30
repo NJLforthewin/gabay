@@ -1,7 +1,7 @@
 import React from 'react';
 import { 
   IconButton, Menu, Box, Typography, Badge, Button, 
-  useTheme, useMediaQuery, Avatar, Stack, alpha 
+  useTheme, Avatar, alpha 
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 
@@ -47,7 +47,6 @@ const NotificationBell: React.FC<NotificationBellProps> = ({
 }) => {
   const navigate = useNavigate();
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const isDark = theme.palette.mode === 'dark';
 
   // iOS Colors

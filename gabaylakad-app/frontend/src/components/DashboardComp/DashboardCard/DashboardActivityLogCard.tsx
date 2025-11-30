@@ -52,7 +52,7 @@ const DashboardActivityLogCard: React.FC = () => {
     fetchData();
     const interval = setInterval(() => fetchData(true), 5000);
     return () => { mounted = false; clearInterval(interval); };
-  }, []);
+  }, [logs]);
 
   // Skeleton List
   const LogSkeleton = () => (

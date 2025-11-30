@@ -5,7 +5,6 @@ import { useLanguage } from '../../../context/LanguageContext';
 import { Paper, Stack, Typography, Box, Skeleton, alpha, useTheme } from '@mui/material';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
-import { motion } from 'framer-motion';
 
 const fetchLocation = async () => {
   const res = await fetchWithAuth('/api/dashboard/location');

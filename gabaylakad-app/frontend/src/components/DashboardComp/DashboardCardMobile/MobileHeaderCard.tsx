@@ -1,6 +1,5 @@
 import React from 'react';
-import { Paper, Avatar, Chip, Stack, Typography, Box, useTheme } from '@mui/material';
-import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
+import { Paper, Avatar, Stack, Typography, Box, useTheme } from '@mui/material';
 import SensorsIcon from '@mui/icons-material/Sensors';
 
 interface MobileHeaderCardProps {

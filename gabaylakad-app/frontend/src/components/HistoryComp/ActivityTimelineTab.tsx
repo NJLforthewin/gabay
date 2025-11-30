@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Box, Typography, useTheme, useMediaQuery, IconButton, keyframes } from "@mui/material";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz'; // Optional: for the "menu" dots often seen in iOS
 
 // Animation keyframes

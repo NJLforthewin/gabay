@@ -1,6 +1,6 @@
 import Dashboard from './pages/Dashboard';
-import React, { useState } from 'react';
-import { BrowserRouter as Router, Route, Routes, useNavigate, useLocation } from 'react-router-dom';
+import React from 'react';
+import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 import MainLayout from './layouts/MainLayout';
 import Login from './pages/Login';
 import HistoryPage from './pages/History';
@@ -16,7 +16,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { HeaderTourProvider } from './components/HeaderComp/HeaderTourContext';
 import { IdleTimerProvider } from './context/IdleTimerProvider';
-import { CssBaseline, Box } from '@mui/material';
+import { CssBaseline } from '@mui/material';
 
 class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasError: boolean, error: any}> {
     constructor(props: any) {

@@ -4,7 +4,6 @@ import { useLanguage } from '../../../context/LanguageContext';
 import { Paper, Stack, Typography, Box, Skeleton, alpha, useTheme } from '@mui/material';
 import HighlightIcon from '@mui/icons-material/Highlight';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
-import { motion } from 'framer-motion';
 
 const fetchNightReflector = async () => {
   const res = await fetchWithAuth('/api/dashboard/nightreflector');

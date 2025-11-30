@@ -43,7 +43,6 @@ const Register: React.FC = () => {
     // --- HELPERS ---
     const isEmailValid = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     const isPhoneValid = (num: string) => /^\d{11}$/.test(num);
-    const isNameValid = (name: string) => /^[a-zA-Z\s]*$/.test(name) && name.trim().length > 0;
     
     // Strict Serial Validation: GL001 to GL100
     const isSerialValid = (serial: string) => {

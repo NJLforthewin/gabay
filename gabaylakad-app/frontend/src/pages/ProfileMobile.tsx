@@ -13,8 +13,7 @@ import {
   Typography,
   Divider,
   IconButton,
-  useTheme,
-  alpha
+  useTheme
 } from '@mui/material';
 
 // Icons

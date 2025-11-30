@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Typography, Paper, Stack, useTheme, useMediaQuery, Avatar, keyframes } from '@mui/material';
+import { Box, Typography, Paper, Stack, useTheme, keyframes } from '@mui/material';
 import SettingsInputComponentIcon from '@mui/icons-material/SettingsInputComponent';
 import TouchAppIcon from '@mui/icons-material/TouchApp';
 import PhonelinkRingIcon from '@mui/icons-material/PhonelinkRing';
@@ -80,7 +80,6 @@ const getEventStyle = (eventType: string) => {
 
 const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) => {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const isDark = theme.palette.mode === 'dark';
 
   return (

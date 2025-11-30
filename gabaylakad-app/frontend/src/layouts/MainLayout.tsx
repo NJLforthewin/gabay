@@ -7,16 +7,13 @@ import { fetchWithAuth } from '../utils/fetchWithAuth';
 
 const MainLayout: React.FC = () => {
   const [user, setUser] = useState<UserType | null>(null);
-  const [isAuthChecking, setIsAuthChecking] = useState(true);
 
   useEffect(() => {
     async function fetchUser() {
-      setIsAuthChecking(true);
       // Check both sessionStorage and localStorage for token
       const token = sessionStorage.getItem('accessToken') || localStorage.getItem('accessToken');
       if (!token) {
         setUser(null);
-        setIsAuthChecking(false);
         return;
       }
       try {
@@ -31,11 +28,9 @@ const MainLayout: React.FC = () => {
         } else {
           setUser(null);
         }
-      } catch (err) {
-        console.error('[MainLayout] Error fetching user:', err);
+      } catch (error) {
+        console.error('Failed to fetch user:', error);
         setUser(null);
-      } finally {
-        setIsAuthChecking(false);
       }
     }
     fetchUser();

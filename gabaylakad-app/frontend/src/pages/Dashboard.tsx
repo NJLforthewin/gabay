@@ -12,12 +12,9 @@ import DashboardSensorCard from '../components/DashboardComp/DashboardCard/Dashb
 import DashboardHeaderCard from '../components/DashboardComp/DashboardCard/DashboardHeaderCard';
 import { fetchDashboardData } from '../utils/fetchDashboardData';
 import { usePolling } from '../hooks/usePolling';
-import { useLanguage } from '../context/LanguageContext';
 import { UserContext } from './Profile';
 import {
   Box,
-  CircularProgress,
-  Typography,
   Stack,
   Divider,
   useTheme,

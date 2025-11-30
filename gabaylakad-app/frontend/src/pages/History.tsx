@@ -123,9 +123,7 @@ export default function HistoryPage() {
     sensorLogs: newSensorLogs, 
     emergencyAlerts: newEmergencyAlerts,
     locations: newLocations,
-    activities: newActivities,
-    connected: socketConnected,
-    error: socketError
+    activities: newActivities
   } = useHistorySocket();
 
   const handleExportPDF = async () => {

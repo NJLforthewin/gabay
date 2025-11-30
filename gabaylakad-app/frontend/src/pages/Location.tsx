@@ -314,7 +314,7 @@ const LocationPage: React.FC = () => {
         }
       }
     };
-  }, []);
+  }, [isDark]);
 
   useEffect(() => {
     if (!mapRef.current) {

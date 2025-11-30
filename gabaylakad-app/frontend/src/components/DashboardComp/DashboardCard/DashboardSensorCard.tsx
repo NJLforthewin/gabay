@@ -42,7 +42,7 @@ const DashboardSensorCard: React.FC = () => {
     fetchData();
     const interval = setInterval(() => fetchData(true), 5000);
     return () => { mounted = false; clearInterval(interval); };
-  }, []);
+  }, [logs]);
 
   const renderLogItem = (log: any, idx: number) => {
     // Simplified logic for brevity, matching your structure

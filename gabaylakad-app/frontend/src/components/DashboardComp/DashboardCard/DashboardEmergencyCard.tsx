@@ -4,7 +4,6 @@ import { useLanguage } from '../../../context/LanguageContext';
 import { Paper, Stack, Typography, Box, Skeleton, alpha, useTheme } from '@mui/material';
 import WarningIcon from '@mui/icons-material/Warning';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
-import { motion } from 'framer-motion';
 
 const fetchEmergency = async () => {
   const res = await fetchWithAuth('/api/dashboard/emergency');

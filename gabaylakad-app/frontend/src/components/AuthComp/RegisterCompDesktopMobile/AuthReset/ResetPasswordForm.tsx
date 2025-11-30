@@ -40,7 +40,6 @@ const ResetPasswordForm: React.FC<ResetPasswordFormProps> = (props) => {
     const theme = useTheme();
     const isDark = theme.palette.mode === 'dark';
 
-    const IOS_BLUE = '#007AFF';
     const IOS_RED = '#FF3B30';
     const IOS_GREEN = '#34C759';
 
