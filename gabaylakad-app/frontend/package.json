@@ -39,7 +39,7 @@
     "react-router-dom": "^7.9.1",
     "react-scripts": "^5.0.1",
     "react-scrollbars-custom": "^4.1.1",
-    "react-shepherd": "^7.3.0",
+    "react-shepherd": "^4.2.0",
     "react-transition-group": "^4.4.5",
     "recharts": "^3.3.0",
     "shepherd.js": "^14.5.1",
