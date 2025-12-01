@@ -4,7 +4,6 @@ import { query } from '../utils/db';
 import { generateHistoryPDF } from '../services/exportService';
 
 export const updateProfile = async (req: AuthRequest, res: Response) => {
-  console.log(`[MAIN] updateProfile called by user: ${req.user?.userId}`);
   try {
     const userId = req.user?.userId;
     if (!userId) {
@@ -65,12 +64,9 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
 };
 
 export const dashboard = async (req: AuthRequest, res: Response) => {
-  console.log(`[MAIN] dashboard called by user: ${req.user?.userId}`);
   try {
     const userId = req.user?.userId;
-    console.log('[DASHBOARD] Incoming request. Decoded userId:', userId);
     if (!userId) {
-      console.error('[DASHBOARD] Unauthorized: No userId in token. Raw req.user:', req.user);
       res.setHeader('X-Login-Error', '[DASHBOARD] Unauthorized: No userId in token');
       return res.status(401).json({ message: 'Unauthorized', details: 'No userId in token', rawUser: req.user });
     }
@@ -193,7 +189,6 @@ export const history = async (req: Request, res: Response) => {
 };
 
 export const exportHistory = async (req: AuthRequest, res: Response) => {
-  console.log(`[MAIN] exportHistory called by user: ${req.user?.userId}`);
   try {
     const userId = req.user?.userId;
     if (!userId) {

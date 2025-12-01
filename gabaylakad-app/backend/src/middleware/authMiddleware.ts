@@ -29,13 +29,11 @@ export const authenticateToken = async (
     try {
         const isBlacklisted = await redisClient.get(`bl:${token}`);
         if (isBlacklisted) {
-            console.warn("[AUTH MIDDLEWARE] Token is blacklisted");
             return res
                 .status(403)
                 .json({ message: "Unauthorized: Token is blacklisted" });
         }
     } catch (redisErr) {
-        console.error("[AUTH MIDDLEWARE] Redis error:", redisErr);
         return res.status(500).json({
             message: "Internal server error: Redis",
             error: redisErr,

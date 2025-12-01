@@ -6,7 +6,7 @@ import { ResultSetHeader } from 'mysql2';
 
 // Get device by serial number
 export const getDeviceBySerial = async (req: AuthRequest, res: Response) => {
-    console.log(`[DEVICE] getDeviceBySerial called by user: ${req.user?.userId}, serial: ${req.params.serial_number}`);
+    try {
     try {
         const { serial_number } = req.params;
         const [rows] = await pool.query('SELECT * FROM device WHERE serial_number = ?', [serial_number]);
