@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 /**
  * Blacklist a token in Redis
  * Tokens are stored with an expiry equal to their JWT expiration time
+ * If Redis is unavailable, silently continues (token still expires naturally)
  */
 export async function blacklistToken(token: string, secretKey: string) {
   try {
@@ -14,97 +15,109 @@ export async function blacklistToken(token: string, secretKey: string) {
     if (expirySeconds > 0) {
       await redisClient.set(`bl:${token}`, '1', { EX: expirySeconds });
     }
-  } catch (err) {
+  } catch (err: any) {
+    // Silently fail if Redis is unavailable - token will expire naturally
+    if (err.message?.includes('Redis') || err.message?.includes('ECONNREFUSED')) {
+      return;
+    }
     throw err;
   }
 }
 
 /**
  * Store a session in Redis with TTL
- * @param key Session key
- * @param value Session value (should be JSON string)
- * @param ttlSeconds Time to live in seconds
+ * If Redis is unavailable, silently continues
  */
 export async function setSession(key: string, value: string, ttlSeconds: number) {
   try {
     await redisClient.set(`sess:${key}`, value, { EX: ttlSeconds });
-    console.log(`[REDIS SESSION] Session stored: ${key} (TTL: ${ttlSeconds}s)`);
-  } catch (err) {
-    console.error('[REDIS SESSION] Error storing session:', err);
+  } catch (err: any) {
+    // Silently fail if Redis is unavailable - sessions won't be cached but app continues
+    if (err.message?.includes('Redis') || err.message?.includes('ECONNREFUSED')) {
+      return;
+    }
     throw err;
   }
 }
 
 /**
  * Retrieve a session from Redis
- * @param key Session key
- * @returns Session value or null if not found/expired
+ * If Redis is unavailable, returns null (allows login to continue)
  */
 export async function getSession(key: string) {
   try {
     const session = await redisClient.get(`sess:${key}`);
-    console.log(`[REDIS SESSION] Session retrieved: ${key}`);
     return session;
-  } catch (err) {
-    console.error('[REDIS SESSION] Error retrieving session:', err);
+  } catch (err: any) {
+    // Silently fail if Redis is unavailable - return null to allow app to continue
+    if (err.message?.includes('Redis') || err.message?.includes('ECONNREFUSED')) {
+      return null;
+    }
     throw err;
   }
 }
 
 /**
  * Cache data in Redis with TTL
- * @param key Cache key
- * @param value Cache value (should be JSON string)
- * @param ttlSeconds Time to live in seconds
+ * If Redis is unavailable, silently continues
  */
 export async function setCache(key: string, value: string, ttlSeconds: number) {
   try {
     await redisClient.set(`cache:${key}`, value, { EX: ttlSeconds });
-    console.log(`[REDIS CACHE] Data cached: ${key} (TTL: ${ttlSeconds}s)`);
-  } catch (err) {
-    console.error('[REDIS CACHE] Error caching data:', err);
+  } catch (err: any) {
+    // Silently fail if Redis is unavailable - data won't be cached but app continues
+    if (err.message?.includes('Redis') || err.message?.includes('ECONNREFUSED')) {
+      return;
+    }
     throw err;
   }
 }
 
 /**
  * Retrieve cached data from Redis
- * @param key Cache key
- * @returns Cached value or null if not found/expired
+ * If Redis is unavailable, returns null
  */
 export async function getCache(key: string) {
   try {
     const cached = await redisClient.get(`cache:${key}`);
-    console.log(`[REDIS CACHE] Cache retrieved: ${key}`);
     return cached;
-  } catch (err) {
-    console.error('[REDIS CACHE] Error retrieving cache:', err);
+  } catch (err: any) {
+    // Silently fail if Redis is unavailable
+    if (err.message?.includes('Redis') || err.message?.includes('ECONNREFUSED')) {
+      return null;
+    }
     throw err;
   }
 }
 
 /**
  * Delete a session from Redis
+ * If Redis is unavailable, silently continues
  */
 export async function deleteSession(key: string) {
   try {
     await redisClient.del(`sess:${key}`);
-    console.log(`[REDIS SESSION] Session deleted: ${key}`);
-  } catch (err) {
-    console.error('[REDIS SESSION] Error deleting session:', err);
+  } catch (err: any) {
+    // Silently fail if Redis is unavailable
+    if (err.message?.includes('Redis') || err.message?.includes('ECONNREFUSED')) {
+      return;
+    }
     throw err;
   }
 }
 
 /**
  * Delete cached data from Redis
+ * If Redis is unavailable, silently continues
  */
 export async function deleteCache(key: string) {
   try {
     await redisClient.del(`cache:${key}`);
-    console.log(`[REDIS CACHE] Cache deleted: ${key}`);
-  } catch (err) {
-    console.error('[REDIS CACHE] Error deleting cache:', err);
+  } catch (err: any) {
+    // Silently fail if Redis is unavailable
+    if (err.message?.includes('Redis') || err.message?.includes('ECONNREFUSED')) {
+      return;
+    }
     throw err;
   }
 }

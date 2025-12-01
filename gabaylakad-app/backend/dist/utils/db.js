@@ -23,11 +23,28 @@ const pool = promise_1.default.createPool({
     port: db_config_1.default.port,
     waitForConnections: true,
     connectionLimit: 10,
-    queueLimit: 0
+    queueLimit: 0,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 0,
+    connectionTimeoutMillis: 30000,
+    idleTimeoutMillis: 60000,
+    connectionAttemptTimeoutMillis: 10000
 });
 const query = (sql, params) => __awaiter(void 0, void 0, void 0, function* () {
-    const [rows, meta] = yield pool.execute(sql, params);
-    return { rows, insertId: (meta === null || meta === void 0 ? void 0 : meta.insertId) || null };
+    const connection = yield pool.getConnection();
+    try {
+        const [rows, meta] = yield connection.execute(sql, params);
+        return { rows, insertId: (meta === null || meta === void 0 ? void 0 : meta.insertId) || null };
+    }
+    catch (err) {
+        if (err.code === 'ETIMEDOUT' || err.code === 'ECONNREFUSED') {
+            throw new Error(`Database connection error: ${err.code}. Server may be unreachable.`);
+        }
+        throw err;
+    }
+    finally {
+        connection.release();
+    }
 });
 exports.query = query;
 const getClient = () => __awaiter(void 0, void 0, void 0, function* () {
