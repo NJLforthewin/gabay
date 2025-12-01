@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 import cors from 'cors';
 import morgan from 'morgan';
-import pool from '../db/db';
+import * as dbModule from './utils/db';
 import authRoutes from './routes/authRoutes';
 import mainRoutes from './routes/mainRoutes';
 import deviceRoutes from './routes/deviceRoutes';
@@ -51,6 +51,12 @@ app.use((req, res, next) => {
     next();
 });
 
+app.get('/api/status', (req: Request, res: Response) => {
+    res.json({
+        status: dbModule.isDbConnected() ? 'online' : 'offline',
+        timestamp: new Date().toISOString()
+    });
+});
 
 app.post('/api/log', (req: Request, res: Response) => {
     const msg = req.body?.message || '[Frontend] No message';
@@ -79,7 +85,7 @@ app.get('/api/health', (req: Request, res: Response) => {
 
 app.get('/api/health/db', async (req: Request, res: Response) => {
     try {
-        const [result] = await pool.query('SELECT 1 AS test');
+        const result = await dbModule.query('SELECT 1 AS test');
         res.status(200).json({ 
             status: 'ok', 
             message: 'Database connection successful',
