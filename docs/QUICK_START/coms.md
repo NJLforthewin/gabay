@@ -45,6 +45,35 @@ npm start
 cd "/c/Users/RYZEN 7/Desktop/redis"
 ./redis-server.exe
 
+Frontend:
+Category	Technology
+Language	TypeScript (.tsx files)
+Framework	React 19.1.1
+Styling	Material-UI (MUI) 7.3.4
+Routing	React Router 7.9.1
+HTTP Client	Axios 0.21.1
+Maps	Leaflet, Mapbox GL, React Map GL
+Charts	Recharts 3.3.0
+State Management	React Context API
+Real-time	Socket.io Client 4.8.1
+UI Library	Lucide Icons, FontAwesome
+PDF Export	jsPDF, jsPDF-AutoTable
+Deployment	Netlify (React app)
+Backend:
+Category	Technology
+Language	TypeScript (.ts files)
+Framework	Express.js 4.17.1
+Runtime	Node.js
+Database	MySQL (mysql2 3.15.0)
+Authentication	JWT (jsonwebtoken 9.0.2)
+Real-time	Socket.io 4.8.1
+Email	Nodemailer 7.0.6
+Password Hashing	Bcrypt 6.0.0
+Caching/Sessions	Redis 5.8.3
+Monitoring	Morgan (logging)
+CORS	CORS middleware
+Deployment	Render (Node.js service)
+Build	TypeScript Compiler (tsc)
 
 SELECT u.user_id, u.email, u.name, d.device_id, d.serial_number
                                                -> FROM user u

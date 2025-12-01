@@ -12,10 +12,12 @@
    - Add `C:\flutter\bin` to PATH
    - Also add `C:\flutter\bin\cache\dart-sdk\bin` to PATH
 
+
 4. Verify installation:
 ```bash
 flutter doctor
 ```
+
 
 ### Step 2: Install Android Studio or Android SDK
 - Download Android Studio from https://developer.android.com/studio
