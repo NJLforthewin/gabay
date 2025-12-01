@@ -138,12 +138,7 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         return res.status(400).json({ message: 'Please fill in all fields' });
     }
     try {
-        const result = yield (0, db_1.query)('SELECT * FROM user WHERE email = ?', [email]).catch((err) => {
-            if (err.code === 'ETIMEDOUT' || err.code === 'ECONNREFUSED') {
-                throw new Error(`Database connection failed: ${err.code}. Please contact support.`);
-            }
-            throw err;
-        });
+        const result = yield (0, db_1.query)('SELECT * FROM user WHERE email = ?', [email]);
         const rows = Array.isArray(result.rows) ? result.rows : [];
         const user = rows[0];
         if (!user) {
@@ -175,7 +170,7 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
                 }
             }
             catch (deviceErr) {
-                console.error('[LOGIN] Error fetching device:', deviceErr);
+                // Silent fail - device serial is optional
             }
         }
         else {
@@ -191,7 +186,7 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
                 }
             }
             catch (fallbackErr) {
-                console.error('[LOGIN] Error in fallback device lookup:', fallbackErr);
+                // Silent fail - device assignment is optional
             }
         }
         const token = jsonwebtoken_1.default.sign({ userId: user.user_id, email: user.email }, process.env.JWT_SECRET || 'your_secret_key', { expiresIn: '10m' });
@@ -214,7 +209,7 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         if (isDbConnError) {
             return res.status(503).json({ message: 'Service temporarily unavailable. Please try again later.' });
         }
-        return res.status(500).json({ message: 'Authentication failed. Please try again.' });
+        return res.status(500).json({ message: 'Server error. Please try again.' });
     }
 });
 exports.login = login;
