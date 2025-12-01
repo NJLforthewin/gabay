@@ -62,7 +62,6 @@ const inputSx = (isDark: boolean) => ({
 
 export default function HistoryPage() {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const isDark = theme.palette.mode === 'dark';
 
   const TAB_STORAGE_KEY = 'historyTabIndex';
@@ -101,8 +100,6 @@ export default function HistoryPage() {
   const initialDates = getTodayDateRange();
   const [startDate, setStartDate] = useState(initialDates.startDate);
   const [endDate, setEndDate] = useState(initialDates.endDate);
-  const [selectedEventType, setSelectedEventType] = useState("All events");
-  const [selectedDevice, setSelectedDevice] = useState("All devices");
 
   const minDate = getMinDate();
   const maxDate = getMaxDate();
@@ -114,6 +111,8 @@ export default function HistoryPage() {
   const [activityTimeline, setActivityTimeline] = useState<any[]>([]);
   const [historyStats, setHistoryStats] = useState<HistoryStatsResponse | null>(null);
   const [summaryCards, setSummaryCards] = useState<any[]>([]);
+  const [selectedEventType, setSelectedEventType] = useState<string>("All events");
+  const [selectedDevice, setSelectedDevice] = useState<string>("All devices");
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");

@@ -52,7 +52,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
     }
   }, [isMobile]);
   const [data, setData] = useState<any>(null);
-  const [loadingError, setLoadingError] = useState<string | null>(null);
+  const [, setLoadingError] = useState<string | null>(null);
   const { user: contextUser, setUser: setContextUser } = useContext(UserContext);
 
   const fetchData = React.useCallback(() => {

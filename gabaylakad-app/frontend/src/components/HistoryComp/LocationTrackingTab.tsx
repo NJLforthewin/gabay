@@ -1,5 +1,5 @@
 import React from 'react';
-import { Paper, Typography, Box, Stack, useTheme, useMediaQuery, Chip, keyframes } from '@mui/material';
+import { Paper, Typography, Box, Stack, useTheme, Chip, keyframes } from '@mui/material';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import NavigationIcon from '@mui/icons-material/Navigation';
 

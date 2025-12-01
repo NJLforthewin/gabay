@@ -1,7 +1,7 @@
 import React from "react";
 import { 
   Paper, Typography, Divider, Stack, 
-  Box, Skeleton, Alert, alpha, useTheme, useMediaQuery 
+  Box, Alert, alpha, useTheme, useMediaQuery 
 } from "@mui/material";
 import AccessTimeFilledIcon from '@mui/icons-material/AccessTimeFilled';
 import TimelineIcon from '@mui/icons-material/Timeline';
@@ -21,44 +21,6 @@ const HistorySidebar: React.FC<HistorySidebarProps> = ({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const isDark = theme.palette.mode === 'dark';
-
-  // Custom widget card for mobile
-  const SummaryCard = ({ icon, label, value, color }: any) => (
-    <Paper
-      sx={{
-        p: 2,
-        borderRadius: '16px',
-        background: isDark ? '#1C1C1E' : '#FFFFFF',
-        boxShadow: isDark ? 'none' : '0 4px 12px rgba(0,0,0,0.05)',
-        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
-        textAlign: 'center',
-      }}
-    >
-      <Box
-        sx={{
-          width: 40,
-          height: 40,
-          borderRadius: '10px',
-          background: `linear-gradient(135deg, ${color} 0%, ${alpha(color, 0.6)} 100%)`,
-          color: 'white',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          margin: '0 auto',
-          mb: 1,
-          boxShadow: `0 4px 10px ${alpha(color, 0.3)}`
-        }}
-      >
-        {icon}
-      </Box>
-      <Typography variant="caption" color="#8E8E93" fontWeight={600} textTransform="uppercase" letterSpacing={0.5} display="block" sx={{ fontSize: '0.7rem' }}>
-        {label}
-      </Typography>
-      <Typography variant="body2" fontWeight={700} color={isDark ? '#FFF' : '#1C1C1E'} sx={{ mt: 0.5 }}>
-        {value || '-'}
-      </Typography>
-    </Paper>
-  );
 
   return (
     <Stack spacing={1.5} sx={{ height: { xs: '400px', sm: '450px', md: '560px' }, minHeight: { xs: '400px', sm: '450px', md: '560px' }, display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
