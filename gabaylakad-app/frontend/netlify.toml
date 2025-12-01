@@ -1,0 +1,57 @@
+[build]
+  command = "npm run build"
+  publish = "build"
+
+[build.environment]
+  NODE_VERSION = "18"
+  NODE_ENV = "production"
+  REACT_APP_BACKEND_URL = "https://gabaylakad-backend.onrender.com"
+  REACT_APP_FRONTEND_URL = "https://gabaylakad.netlify.app"
+  REACT_APP_API_URL = "https://gabaylakad-backend.onrender.com"
+  REACT_APP_MAPBOX_TOKEN = "pk.eyJ1Ijoia29raWEtMTEiLCJhIjoiY21odXFtaTRsMDNjNTJqcXA2YWx0aWljNiJ9.XkKqhoDO6qleSsRNINbfMw"
+  REACT_APP_AVATAR_API_URL = "https://ui-avatars.com/api"
+  REACT_APP_LEAFLET_CDN_URL = "https://unpkg.com/leaflet@1.9.4/dist"
+  REACT_APP_OSM_TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+  REACT_APP_OSM_BASE_URL = "https://www.openstreetmap.org"
+  REACT_APP_GOOGLE_MAPS_BASE_URL = "https://www.google.com/maps"
+  REACT_APP_CDN_JSDELIVR = "https://cdn.jsdelivr.net"
+  REACT_APP_CDN_CLOUDFLARE = "https://cdnjs.cloudflare.com"
+  REACT_APP_FONTS_GOOGLEAPIS = "https://fonts.googleapis.com"
+  REACT_APP_FONTS_GSTATIC = "https://fonts.gstatic.com"
+
+# SPA routing - redirect all routes to index.html
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Security headers
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
+    X-XSS-Protection = "1; mode=block"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "geolocation=(self)"
+
+# Cache control for static assets
+[[headers]]
+  for = "/static/*"
+  [headers.values]
+    Cache-Control = "public, immutable, max-age=31536000"
+
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
+
+[[headers]]
+  for = "/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
+
+[[headers]]
+  for = "index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
