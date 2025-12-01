@@ -3,7 +3,9 @@ import { createClient } from 'redis';
 // Dynamically load Redis URL from environment variables
 const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
 
-console.log(`[REDIS CLIENT] Initializing with URL: ${redisUrl.split('@')[redisUrl.split('@').length - 1]}`);
+// Log only safe initialization info (no credentials exposed in logs)
+const displayUrl = redisUrl.includes('@') ? redisUrl.split('@')[redisUrl.split('@').length - 1] : redisUrl;
+console.log(`[REDIS CLIENT] Initializing with URL: ${displayUrl}`);
 
 const redisClient = createClient({
   url: redisUrl,
