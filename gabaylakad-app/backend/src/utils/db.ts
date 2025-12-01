@@ -4,8 +4,8 @@ import dbConfig from '../../db/db.config';
 let pool: mysql.Pool | null = null;
 let isConnected = false;
 let connectionAttempts = 0;
-const maxRetries = 3;
-const retryDelay = 5000; // 5 seconds
+const maxRetries = 8;
+const retryDelay = 2000; // 2 seconds (faster retry)
 
 // Initialize pool with connection test and retry logic
 async function initializePool() {
@@ -21,7 +21,7 @@ async function initializePool() {
             database: dbConfig.database,
             port: dbConfig.port,
             waitForConnections: true,
-            connectionLimit: 10,
+            connectionLimit: 20,
             queueLimit: 0,
             enableKeepAlive: true,
             keepAliveInitialDelay: 0

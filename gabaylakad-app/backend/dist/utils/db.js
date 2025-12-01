@@ -18,8 +18,8 @@ const db_config_1 = __importDefault(require("../../db/db.config"));
 let pool = null;
 let isConnected = false;
 let connectionAttempts = 0;
-const maxRetries = 3;
-const retryDelay = 5000; // 5 seconds
+const maxRetries = 8;
+const retryDelay = 2000; // 2 seconds (faster retry)
 // Initialize pool with connection test and retry logic
 function initializePool() {
     return __awaiter(this, void 0, void 0, function* () {
@@ -33,7 +33,7 @@ function initializePool() {
                 database: db_config_1.default.database,
                 port: db_config_1.default.port,
                 waitForConnections: true,
-                connectionLimit: 10,
+                connectionLimit: 20,
                 queueLimit: 0,
                 enableKeepAlive: true,
                 keepAliveInitialDelay: 0
