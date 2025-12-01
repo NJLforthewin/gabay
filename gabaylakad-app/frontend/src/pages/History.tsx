@@ -10,7 +10,6 @@ import {
   Tabs,
   Tab,
   useTheme,
-  useMediaQuery,
   InputAdornment,
   alpha
 } from "@mui/material";
@@ -111,8 +110,8 @@ export default function HistoryPage() {
   const [activityTimeline, setActivityTimeline] = useState<any[]>([]);
   const [historyStats, setHistoryStats] = useState<HistoryStatsResponse | null>(null);
   const [summaryCards, setSummaryCards] = useState<any[]>([]);
-  const [selectedEventType, setSelectedEventType] = useState<string>("All events");
-  const [selectedDevice, setSelectedDevice] = useState<string>("All devices");
+  const selectedEventType = "All events";
+  const selectedDevice = "All devices";
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");

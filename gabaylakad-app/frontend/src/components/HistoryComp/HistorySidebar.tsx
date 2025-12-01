@@ -1,7 +1,7 @@
 import React from "react";
 import { 
   Paper, Typography, Divider, Stack, 
-  Box, Alert, alpha, useTheme, useMediaQuery 
+  Box, Alert, useTheme, useMediaQuery 
 } from "@mui/material";
 import AccessTimeFilledIcon from '@mui/icons-material/AccessTimeFilled';
 import TimelineIcon from '@mui/icons-material/Timeline';
