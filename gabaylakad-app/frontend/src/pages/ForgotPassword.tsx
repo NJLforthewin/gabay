@@ -56,7 +56,6 @@ const ForgotPassword: React.FC = () => {
 
         } catch (err: any) {
             setErrorMsg(err.message || 'Network error. Please try again later.');
-            console.error('Forgot Password error:', err);
         } finally {
             setLoading(false);
         }

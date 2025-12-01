@@ -73,7 +73,7 @@ const Login: React.FC = () => {
             setUser(profileData);
           }
         } catch (profileErr) {
-          console.error('[LOGIN] Profile fetch before navigation failed:', profileErr);
+          // Silent error handling
         }
 
         // Store tokens securely
@@ -105,7 +105,7 @@ const Login: React.FC = () => {
             setUser(profileData);
           }
         } catch (profileErr) {
-          console.error('[PROFILE FETCH] Exception:', profileErr);
+          // Silent error handling
         }
 
         // Redirect after short delay

@@ -123,7 +123,6 @@ export const getLocationLogs = async (req: AuthRequest, res: Response) => {
 
 // Get latest device info including POI fields
 export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
-    console.log(`[LOCATION] getDeviceInfo called by user: ${req.user?.userId}`);
     const userId = req.user?.userId;
     if (!userId) {
         return res.status(401).json({ message: 'Unauthorized: No userId in token' });
@@ -170,7 +169,6 @@ export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
     }
 };
 export const getLocationHistory = async (req: AuthRequest, res: Response) => {
-    console.log(`[LOCATION] getLocationHistory called by user: ${req.user?.userId}`);
     const userId = req.user?.userId;
     if (!userId) {
         return res.status(401).json({ success: false, message: 'Unauthorized: No userId in token' });
@@ -193,7 +191,6 @@ export const getLocationHistory = async (req: AuthRequest, res: Response) => {
 
 // TODO: integrate with IoT device data stream
 export const getAllLocations = async (req: AuthRequest, res: Response) => {
-    console.log(`[LOCATION] getAllLocations called by user: ${req.user?.userId}`);
     try {
         const [rows] = await pool.query('SELECT * FROM location');
         res.json(rows);
@@ -203,7 +200,6 @@ export const getAllLocations = async (req: AuthRequest, res: Response) => {
 };
 
 export const getLocationById = async (req: AuthRequest, res: Response) => {
-    console.log(`[LOCATION] getLocationById called by user: ${req.user?.userId}, locationId: ${req.params.id}`);
     try {
         const { id } = req.params;
         const [rows] = await pool.query('SELECT * FROM location WHERE location_id = ?', [id]);

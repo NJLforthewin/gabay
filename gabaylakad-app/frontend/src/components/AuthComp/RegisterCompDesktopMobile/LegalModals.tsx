@@ -72,7 +72,6 @@ const LegalModals: React.FC<LegalModalsProps> = ({
                     const text = await res.text();
                     setTermsSummary(text);
                 } catch(error) {
-                    console.error("Error fetching terms summary:", error);
                     setTermsSummary('# Error\n\nUnable to load summary.');
                 } finally {
                     setLoadingTermsSummary(false);
@@ -93,7 +92,6 @@ const LegalModals: React.FC<LegalModalsProps> = ({
                 const text = await res.text();
                 setTermsFull(text);
             } catch(error) {
-                 console.error("Error fetching full terms:", error);
                 setTermsFull('# Error\n\nUnable to load full document.');
             } finally {
                  setLoadingTermsFull(false);
@@ -114,7 +112,6 @@ const LegalModals: React.FC<LegalModalsProps> = ({
                     const text = await res.text();
                     setPrivacySummary(text);
                 } catch(error) {
-                    console.error("Error fetching privacy summary:", error);
                     setPrivacySummary('# Error\n\nUnable to load summary.');
                 } finally {
                     setLoadingPrivacySummary(false);
@@ -135,7 +132,6 @@ const LegalModals: React.FC<LegalModalsProps> = ({
                 const text = await res.text();
                 setPrivacyFull(text);
             } catch(error) {
-                 console.error("Error fetching full privacy policy:", error);
                 setPrivacyFull('# Error\n\nUnable to load full document.');
             } finally {
                 setLoadingPrivacyFull(false);

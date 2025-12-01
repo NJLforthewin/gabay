@@ -122,7 +122,6 @@ const logout = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         return res.status(200).json({ message: 'Logout successful! Token and refresh token blacklisted.' });
     }
     catch (err) {
-        console.error('[LOGOUT] Error blacklisting token:', err);
         return res.status(500).json({ message: 'Logout failed. Could not blacklist token.', error: err });
     }
 });
@@ -131,6 +130,7 @@ function generateRefreshToken() {
     return crypto_1.default.randomBytes(32).toString('hex');
 }
 const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _b;
     const { email, password } = req.body;
     if (!email || !password) {
         const msg = 'Missing email or password';
@@ -138,7 +138,12 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         return res.status(400).json({ message: 'Please fill in all fields' });
     }
     try {
-        const result = yield (0, db_1.query)('SELECT * FROM user WHERE email = ?', [email]);
+        const result = yield (0, db_1.query)('SELECT * FROM user WHERE email = ?', [email]).catch((err) => {
+            if (err.code === 'ETIMEDOUT' || err.code === 'ECONNREFUSED') {
+                throw new Error(`Database connection failed: ${err.code}. Please contact support.`);
+            }
+            throw err;
+        });
         const rows = Array.isArray(result.rows) ? result.rows : [];
         const user = rows[0];
         if (!user) {
@@ -205,8 +210,11 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         });
     }
     catch (error) {
-        console.error('[LOGIN] Error:', error);
-        return res.status(500).json({ message: 'Database error occurred', error });
+        const isDbConnError = (error === null || error === void 0 ? void 0 : error.code) === 'ETIMEDOUT' || (error === null || error === void 0 ? void 0 : error.code) === 'ECONNREFUSED' || ((_b = error === null || error === void 0 ? void 0 : error.message) === null || _b === void 0 ? void 0 : _b.includes('Database connection failed'));
+        if (isDbConnError) {
+            return res.status(503).json({ message: 'Service temporarily unavailable. Please try again later.' });
+        }
+        return res.status(500).json({ message: 'Authentication failed. Please try again.' });
     }
 });
 exports.login = login;
@@ -321,7 +329,7 @@ function hashToken(token) {
     return crypto_1.default.createHash('sha256').update(token).digest('hex');
 }
 const forgotPassword = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _b, _c, _d;
+    var _c, _d, _e;
     const { email } = req.body;
     if (!email || typeof email !== 'string' || email.trim() === '') {
         console.error('Forgot password error: Missing or invalid email');
@@ -335,9 +343,9 @@ const forgotPassword = (req, res) => __awaiter(void 0, void 0, void 0, function*
             return res.status(200).json({ message: 'If your email exists, you will receive a reset link.' });
         }
         const rawToken = crypto_1.default.randomBytes(32).toString('hex');
-        const hashedToken = (_b = hashToken(rawToken)) !== null && _b !== void 0 ? _b : null;
-        const expires = (_c = new Date(Date.now() + 15 * 60 * 1000)) !== null && _c !== void 0 ? _c : null; // 15 min
-        const userId = (_d = user.user_id) !== null && _d !== void 0 ? _d : null;
+        const hashedToken = (_c = hashToken(rawToken)) !== null && _c !== void 0 ? _c : null;
+        const expires = (_d = new Date(Date.now() + 15 * 60 * 1000)) !== null && _d !== void 0 ? _d : null; // 15 min
+        const userId = (_e = user.user_id) !== null && _e !== void 0 ? _e : null;
         if (hashedToken === undefined || expires === undefined || userId === undefined) {
             return res.status(500).json({ message: 'Internal error: missing parameters for password reset.' });
         }

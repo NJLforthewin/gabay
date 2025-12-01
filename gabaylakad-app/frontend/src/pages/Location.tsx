@@ -121,10 +121,9 @@ const LocationPage: React.FC = () => {
     isRefreshingRef.current = true;
     try {
       const locs = await fetchAllLocations();
-      console.log('📍 Refreshed locations:', locs.length > 0 ? locs : 'EMPTY');
       setDevices(Array.isArray(locs) ? locs.map(d => ({ ...d, lastSeen: Date.now() })) : []);
     } catch (error) {
-      console.error("Failed to refresh locations:", error);
+      // Handle error silently
     } finally {
       setIsPanelLoading(false);
       // Keep flag active for 1 second to prevent follow-cam during refresh
@@ -146,16 +145,14 @@ const LocationPage: React.FC = () => {
     if (socketRef.current) return;
 
     const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
-    console.log('Setting up Socket.IO connection to:', backendUrl);
     
     // Define load function inside the effect to avoid dependency issues
     const load = async () => {
       try {
         const locs = await fetchAllLocations();
-        console.log('📍 Fetched locations from API:', locs.length > 0 ? locs : 'EMPTY');
         setDevices(Array.isArray(locs) ? locs.map(d => ({ ...d, lastSeen: Date.now() })) : []);
       } catch (error) {
-        console.error("Failed to load locations:", error);
+        // Handle error silently
       }
     };
     
@@ -169,7 +166,6 @@ const LocationPage: React.FC = () => {
     socketRef.current = socket;
 
     socket.on('connect', () => {
-      console.log('Socket.IO connected');
       if (pollingRef.current) {
         clearInterval(pollingRef.current);
         pollingRef.current = null;
@@ -177,7 +173,6 @@ const LocationPage: React.FC = () => {
     });
 
     socket.on('disconnect', () => {
-      console.log('Socket.IO disconnected, falling back to HTTP polling');
       if (!pollingRef.current) {
         load();
         pollingRef.current = setInterval(load, 10000);
@@ -186,7 +181,6 @@ const LocationPage: React.FC = () => {
 
     socket.on('location_update', (data: DeviceLocation) => {
       const id = (data as any).device_id ?? (data as any).serial_number ?? null;
-      console.log('📍 Received location_update from Socket.IO:', { id, lat: data.latitude, lng: data.longitude });
       if (id && typeof data.latitude === 'number' && typeof data.longitude === 'number') {
         setDevices((prev) => {
           const now = Date.now();
@@ -204,7 +198,6 @@ const LocationPage: React.FC = () => {
     });
 
     socket.on('connect_error', (error: any) => {
-      console.error('Socket.IO connection error:', error);
       if (!pollingRef.current) {
         load();
         pollingRef.current = setInterval(load, 10000);
@@ -231,8 +224,6 @@ const LocationPage: React.FC = () => {
   useEffect(() => {
     if (!mapContainerRef.current) return;
     if (mapRef.current) return; // Already initialized
-
-    console.log('Initializing Mapbox with token:', mapboxgl.accessToken ? 'SET' : 'NOT SET');
 
     // Capture refs for cleanup
     const markers = markersRef.current;

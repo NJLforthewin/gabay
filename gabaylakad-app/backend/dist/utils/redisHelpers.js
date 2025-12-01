@@ -29,11 +29,9 @@ function blacklistToken(token, secretKey) {
             const expirySeconds = decoded.exp - Math.floor(Date.now() / 1000);
             if (expirySeconds > 0) {
                 yield redisClient_1.default.set(`bl:${token}`, '1', { EX: expirySeconds });
-                console.log(`[REDIS BLACKLIST] Token blacklisted with expiry: ${expirySeconds}s`);
             }
         }
         catch (err) {
-            console.error('[REDIS BLACKLIST] Error blacklisting token:', err);
             throw err;
         }
     });

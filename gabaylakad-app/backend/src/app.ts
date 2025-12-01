@@ -86,16 +86,95 @@ app.get('/api/health/db', async (req: Request, res: Response) => {
             host: process.env.DB_HOST,
             database: process.env.DB_NAME
         });
-    } catch (error) {
+    } catch (error: any) {
         const errorMsg = error instanceof Error ? error.message : String(error);
-        res.status(500).json({ 
+        const code = error?.code || 'UNKNOWN';
+        
+        // Distinguish between connection errors and query errors
+        let diagnosis = 'Unknown error';
+        if (code === 'ETIMEDOUT') {
+            diagnosis = 'Timeout: Database host unreachable. Check firewall rules and database host IP.';
+        } else if (code === 'ECONNREFUSED') {
+            diagnosis = 'Connection refused: Database service may be down or not listening.';
+        } else if (code === 'ENOTFOUND') {
+            diagnosis = 'Host not found: Check database hostname configuration.';
+        } else if (code === 'ER_ACCESS_DENIED_ERROR') {
+            diagnosis = 'Authentication failed: Check database credentials.';
+        } else if (code === 'ER_BAD_DB_ERROR') {
+            diagnosis = 'Database not found: Check database name configuration.';
+        }
+        
+        res.status(503).json({ 
             status: 'error',
             message: 'Database connection failed',
             error: errorMsg,
+            code,
+            diagnosis,
             host: process.env.DB_HOST,
             port: process.env.DB_PORT
         });
     }
+});
+
+app.get('/api/diagnostics/network', async (req: Request, res: Response) => {
+    const net = require('net');
+    const dbHost = process.env.DB_HOST;
+    const dbPort = parseInt(process.env.DB_PORT || '3306', 10);
+    
+    if (!dbHost) {
+        return res.status(400).json({ error: 'DB_HOST not configured' });
+    }
+
+    const socket = new net.Socket();
+    const timeout = 5000; // 5 second timeout
+    
+    socket.setTimeout(timeout);
+    socket.once('connect', () => {
+        socket.destroy();
+        res.status(200).json({
+            status: 'ok',
+            message: `TCP connection to ${dbHost}:${dbPort} successful`,
+            host: dbHost,
+            port: dbPort,
+            reachable: true
+        });
+    });
+    
+    socket.once('timeout', () => {
+        socket.destroy();
+        res.status(503).json({
+            status: 'error',
+            message: `TCP connection to ${dbHost}:${dbPort} timed out after ${timeout}ms`,
+            host: dbHost,
+            port: dbPort,
+            reachable: false,
+            diagnosis: 'Firewall may be blocking the connection'
+        });
+    });
+    
+    socket.once('error', (err: any) => {
+        socket.destroy();
+        let diagnosis = 'Unknown connection error';
+        if (err.code === 'ETIMEDOUT') {
+            diagnosis = 'Timeout: Host unreachable or firewall blocking';
+        } else if (err.code === 'ECONNREFUSED') {
+            diagnosis = 'Connection refused: Port may not be open';
+        } else if (err.code === 'ENOTFOUND') {
+            diagnosis = 'Host not found: Check hostname';
+        }
+        
+        res.status(503).json({
+            status: 'error',
+            message: `TCP connection failed: ${err.message}`,
+            code: err.code,
+            host: dbHost,
+            port: dbPort,
+            reachable: false,
+            diagnosis
+        });
+    });
+    
+    socket.connect(dbPort, dbHost);
 });
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {

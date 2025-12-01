@@ -103,7 +103,6 @@ export const logout = async (req: Request, res: Response) => {
         }
         return res.status(200).json({ message: 'Logout successful! Token and refresh token blacklisted.' });
     } catch (err) {
-        console.error('[LOGOUT] Error blacklisting token:', err);
         return res.status(500).json({ message: 'Logout failed. Could not blacklist token.', error: err });
     }
 };
@@ -122,7 +121,12 @@ export const login = async (req: Request, res: Response) => {
         return res.status(400).json({ message: 'Please fill in all fields' });
     }
     try {
-        const result = await query('SELECT * FROM user WHERE email = ?', [email]);
+        const result = await query('SELECT * FROM user WHERE email = ?', [email]).catch((err: any) => {
+            if (err.code === 'ETIMEDOUT' || err.code === 'ECONNREFUSED') {
+                throw new Error(`Database connection failed: ${err.code}. Please contact support.`);
+            }
+            throw err;
+        });
         const rows = Array.isArray(result.rows) ? result.rows : [];
         const user = rows[0] as any;
             if (!user) {
@@ -186,9 +190,12 @@ export const login = async (req: Request, res: Response) => {
             deviceId,
             userId: user.user_id 
         });
-    } catch (error) {
-        console.error('[LOGIN] Error:', error);
-        return res.status(500).json({ message: 'Database error occurred', error });
+    } catch (error: any) {
+        const isDbConnError = error?.code === 'ETIMEDOUT' || error?.code === 'ECONNREFUSED' || error?.message?.includes('Database connection failed');
+        if (isDbConnError) {
+            return res.status(503).json({ message: 'Service temporarily unavailable. Please try again later.' });
+        }
+        return res.status(500).json({ message: 'Authentication failed. Please try again.' });
     }
 };
 

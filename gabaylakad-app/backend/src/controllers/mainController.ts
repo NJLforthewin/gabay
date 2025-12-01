@@ -85,9 +85,7 @@ export const dashboard = async (req: AuthRequest, res: Response) => {
   const userRows = Array.isArray(userResult.rows) ? (userResult.rows as import('mysql2').RowDataPacket[]) : [];
   const user = userRows[0];
     if (!user) {
-      console.error('[DASHBOARD] User not found for userId:', userId);
-      res.setHeader('X-Login-Error', '[DASHBOARD] User not found');
-      return res.status(404).json({ message: 'User not found', userId });
+      return res.status(404).json({ message: 'User not found' });
     }
     // Look up device serial number if device_id exists
     let device_serial_number = null;
@@ -120,7 +118,6 @@ export const dashboard = async (req: AuthRequest, res: Response) => {
       console.warn('[DASHBOARD] History DB error:', err);
       recent = [];
     }
-    console.log('[DASHBOARD] Success. Returning dashboard data for userId:', userId);
     res.setHeader('X-Login-Info', '[DASHBOARD] Success');
     res.json({
       message: 'Dashboard data',

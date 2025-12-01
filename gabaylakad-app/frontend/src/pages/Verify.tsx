@@ -68,7 +68,6 @@ const Verify: React.FC = () => {
             }
         } catch (err: any) {
             setErrorMsg(err.message || 'A network error occurred. Please try again.');
-            console.error('Verify network error:', err);
         } finally {
             setIsVerifying(false);
         }
