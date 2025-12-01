@@ -1,5 +1,6 @@
 import { query } from '../utils/db';
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import { RowDataPacket } from 'mysql2';
 import pool from '../../db/db';
 // Return all devices for dashboard
@@ -14,7 +15,7 @@ export const getAllDevices = async (req: Request, res: Response) => {
 // Fetch real-time device status from device_status table
 
 
-export const getDeviceStatus = async (req: Request, res: Response) => {
+export const getDeviceStatus = async (req: AuthRequest, res: Response) => {
     let deviceId = req.params.id;
     // If no deviceId param, use authenticated user's device
     if (!deviceId && req.user?.userId) {
@@ -44,7 +45,7 @@ export const getDeviceStatus = async (req: Request, res: Response) => {
 };
 // Fetch recent sensor events from activity_log for dashboard sensor card
 
-export const getSensorLog = async (req: Request, res: Response) => {
+export const getSensorLog = async (req: AuthRequest, res: Response) => {
     try {
         // Get current user's device_id
         const userId = req.user?.userId;
@@ -90,7 +91,7 @@ export const getSensorLog = async (req: Request, res: Response) => {
     }
 };
 // Get dashboard device info by serial number
-export const getDashboardDeviceBySerial = async (req: Request, res: Response) => {
+export const getDashboardDeviceBySerial = async (req: AuthRequest, res: Response) => {
     const serialNumber = req.params.serial_number;
     try {
         const [deviceRows] = await pool.query(
@@ -154,7 +155,7 @@ export interface DeviceLocation {
     longitude: number | null;
     timestamp: string | null;
 }
-export const getEmergencyStatus = async (req: Request, res: Response) => {
+export const getEmergencyStatus = async (req: AuthRequest, res: Response) => {
     try {
         // Get current user's device_id
         const userId = req.user?.userId;
@@ -192,7 +193,7 @@ export const getEmergencyStatus = async (req: Request, res: Response) => {
     }
 };
 
-export const getNightReflectorStatus = async (req: Request, res: Response) => {
+export const getNightReflectorStatus = async (req: AuthRequest, res: Response) => {
     try {
         // Get current user's device_id
         const userId = req.user?.userId;
@@ -226,7 +227,7 @@ export const getNightReflectorStatus = async (req: Request, res: Response) => {
     }
 };
 
-export const getActivityLog = async (req: Request, res: Response) => {
+export const getActivityLog = async (req: AuthRequest, res: Response) => {
     try {
         // Get current user's device_id
         const userId = req.user?.userId;
@@ -261,7 +262,7 @@ export const getActivityLog = async (req: Request, res: Response) => {
     }
 };
 
-export const getLocationData = async (req: Request, res: Response) => {
+export const getLocationData = async (req: AuthRequest, res: Response) => {
     try {
         // Get current user's device_id
         const userId = req.user?.userId;
@@ -298,7 +299,7 @@ export const getLocationData = async (req: Request, res: Response) => {
 };
 
 // Device Info Modal endpoint
-export const getDeviceInfo = async (req: Request, res: Response) => {
+export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
     const deviceId = req.params.id;
     try {
         const [rows] = await pool.query(
@@ -324,7 +325,7 @@ export const getDeviceInfo = async (req: Request, res: Response) => {
     }
 }
 
-export const getDashboardData = async (req: Request, res: Response) => {
+export const getDashboardData = async (req: AuthRequest, res: Response) => {
     try {
         // Get current user info and their assigned device's serial_number
         let user = null;
@@ -373,7 +374,7 @@ export const getDashboardData = async (req: Request, res: Response) => {
 };
 
 
-export const getBatteryLevels = async (req: Request, res: Response) => {
+export const getBatteryLevels = async (req: AuthRequest, res: Response) => {
   try {
     // Get current user's device_id
     const userId = req.user?.userId;
@@ -408,15 +409,15 @@ export const getBatteryLevels = async (req: Request, res: Response) => {
   }
 }
 
-export const getRecentAlerts = async (req: Request, res: Response) => {
+export const getRecentAlerts = async (req: AuthRequest, res: Response) => {
     res.status(200).json([]); // TODO: Implement real alert aggregation
 };
 
-export const getReflectorStatus = async (req: Request, res: Response) => {
+export const getReflectorStatus = async (req: AuthRequest, res: Response) => {
     res.status(200).json([]); // TODO: Implement real reflector status aggregation
 };
 
-export const getActivitySummary = async (req: Request, res: Response) => {
+export const getActivitySummary = async (req: AuthRequest, res: Response) => {
     try {
         // Get current user's device_id
         const userId = req.user?.userId;
@@ -451,7 +452,7 @@ export const getActivitySummary = async (req: Request, res: Response) => {
     }
 }
 
-export const getWaterDetectorStatus = async (req: Request, res: Response) => {
+export const getWaterDetectorStatus = async (req: AuthRequest, res: Response) => {
     try {
         // Get current user's device_id
         const userId = req.user?.userId;

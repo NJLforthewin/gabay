@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import pool from '../../db/db';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 
@@ -6,7 +7,7 @@ import { ResultSetHeader, RowDataPacket } from 'mysql2';
  * Get latest water detector status for user's device
  * Retrieves the most recent water detection reading
  */
-export const getWaterDetectorStatus = async (req: Request, res: Response) => {
+export const getWaterDetectorStatus = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.userId;
 
@@ -73,7 +74,7 @@ export const getWaterDetectorStatus = async (req: Request, res: Response) => {
  * Get water detector history for a date range
  * Used for generating reports and analyzing water detection patterns
  */
-export const getWaterDetectorHistory = async (req: Request, res: Response) => {
+export const getWaterDetectorHistory = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.userId;
     const { startDate, endDate, limit = 100 } = req.query;
@@ -146,7 +147,7 @@ export const getWaterDetectorHistory = async (req: Request, res: Response) => {
  *   "sensitivity_level": 500
  * }
  */
-export const createWaterDetectionEvent = async (req: Request, res: Response) => {
+export const createWaterDetectionEvent = async (req: AuthRequest, res: Response) => {
   try {
     const { device_id, detected, sensor_value, sensitivity_level } = req.body;
 
@@ -265,7 +266,7 @@ export const createWaterDetectionEvent = async (req: Request, res: Response) => 
  * Get water detection statistics for dashboard
  * Returns count of detections and last detection time
  */
-export const getWaterDetectorStats = async (req: Request, res: Response) => {
+export const getWaterDetectorStats = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.userId;
     const { days = 7 } = req.query;

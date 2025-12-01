@@ -1,9 +1,9 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import { query } from '../utils/db';
 import { generateHistoryPDF } from '../services/exportService';
-import '../middleware/authMiddleware'; // Import for type augmentation
 
-export const updateProfile = async (req: Request, res: Response) => {
+export const updateProfile = async (req: AuthRequest, res: Response) => {
   console.log(`[MAIN] updateProfile called by user: ${req.user?.userId}`);
   try {
     const userId = req.user?.userId;
@@ -64,7 +64,7 @@ export const updateProfile = async (req: Request, res: Response) => {
   }
 };
 
-export const dashboard = async (req: Request, res: Response) => {
+export const dashboard = async (req: AuthRequest, res: Response) => {
   console.log(`[MAIN] dashboard called by user: ${req.user?.userId}`);
   try {
     const userId = req.user?.userId;
@@ -140,7 +140,7 @@ export const dashboard = async (req: Request, res: Response) => {
   }
 };
 
-export const getUserProfile = async (req: Request, res: Response) => {
+export const getUserProfile = async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;
   if (!userId) {
     return res.status(401).json({ message: 'Unauthorized' });
@@ -192,7 +192,7 @@ export const history = async (req: Request, res: Response) => {
   }
 };
 
-export const exportHistory = async (req: Request, res: Response) => {
+export const exportHistory = async (req: AuthRequest, res: Response) => {
   console.log(`[MAIN] exportHistory called by user: ${req.user?.userId}`);
   try {
     const userId = req.user?.userId;

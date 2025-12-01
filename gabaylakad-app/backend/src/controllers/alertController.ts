@@ -1,8 +1,9 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import pool from '../../db/db';
 import { ResultSetHeader } from 'mysql2';
 
-export const getAllAlerts = async (req: Request, res: Response) => {
+export const getAllAlerts = async (req: AuthRequest, res: Response) => {
     console.log(`[ALERT] getAllAlerts called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
@@ -18,7 +19,7 @@ export const getAllAlerts = async (req: Request, res: Response) => {
     }
 };
 
-export const getAlertById = async (req: Request, res: Response) => {
+export const getAlertById = async (req: AuthRequest, res: Response) => {
     console.log(`[ALERT] getAlertById called by user: ${req.user?.userId}, alertId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
@@ -33,7 +34,7 @@ export const getAlertById = async (req: Request, res: Response) => {
     }
 };
 
-export const createAlert = async (req: Request, res: Response) => {
+export const createAlert = async (req: AuthRequest, res: Response) => {
     console.log(`[ALERT] createAlert called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
@@ -81,7 +82,7 @@ export const createAlert = async (req: Request, res: Response) => {
     }
 };
 
-export const updateAlert = async (req: Request, res: Response) => {
+export const updateAlert = async (req: AuthRequest, res: Response) => {
     console.log(`[ALERT] updateAlert called by user: ${req.user?.userId}, alertId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
@@ -97,7 +98,7 @@ export const updateAlert = async (req: Request, res: Response) => {
     }
 };
 
-export const deleteAlert = async (req: Request, res: Response) => {
+export const deleteAlert = async (req: AuthRequest, res: Response) => {
     console.log(`[ALERT] deleteAlert called by user: ${req.user?.userId}, alertId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;

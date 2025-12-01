@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import pool from '../../db/db';
 import { RowDataPacket } from 'mysql2';
 import { calculateTotalDistance } from '../utils/distanceCalculations';
@@ -7,7 +8,7 @@ import { calculateTotalDistance } from '../utils/distanceCalculations';
  * Get comprehensive history statistics for a device within a date range
  * Calculates: peak activity time, average daily distance, most frequent location, device uptime
  */
-export const getHistoryStats = async (req: Request, res: Response) => {
+export const getHistoryStats = async (req: AuthRequest, res: Response) => {
   try {
     const { startDate, endDate, deviceId, serialNumber } = req.body;
     const userId = req.user?.userId;

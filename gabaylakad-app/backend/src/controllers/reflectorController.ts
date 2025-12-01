@@ -1,10 +1,11 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import pool from '../../db/db';
 import { ResultSetHeader } from 'mysql2';
 
 // TODO: integrate with IoT device data stream
 
-export const getAllReflectors = async (req: Request, res: Response) => {
+export const getAllReflectors = async (req: AuthRequest, res: Response) => {
     console.log(`[REFLECTOR] getAllReflectors called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
@@ -20,7 +21,7 @@ export const getAllReflectors = async (req: Request, res: Response) => {
     }
 };
 
-export const getReflectorById = async (req: Request, res: Response) => {
+export const getReflectorById = async (req: AuthRequest, res: Response) => {
     console.log(`[REFLECTOR] getReflectorById called by user: ${req.user?.userId}, reflectorId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
@@ -35,7 +36,7 @@ export const getReflectorById = async (req: Request, res: Response) => {
     }
 };
 
-export const createReflector = async (req: Request, res: Response) => {
+export const createReflector = async (req: AuthRequest, res: Response) => {
     console.log(`[REFLECTOR] createReflector called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
@@ -49,7 +50,7 @@ export const createReflector = async (req: Request, res: Response) => {
     }
 };
 
-export const updateReflector = async (req: Request, res: Response) => {
+export const updateReflector = async (req: AuthRequest, res: Response) => {
     console.log(`[REFLECTOR] updateReflector called by user: ${req.user?.userId}, reflectorId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
@@ -65,7 +66,7 @@ export const updateReflector = async (req: Request, res: Response) => {
     }
 };
 
-export const deleteReflector = async (req: Request, res: Response) => {
+export const deleteReflector = async (req: AuthRequest, res: Response) => {
     console.log(`[REFLECTOR] deleteReflector called by user: ${req.user?.userId}, reflectorId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;

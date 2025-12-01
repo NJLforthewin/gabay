@@ -1,10 +1,11 @@
 
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import pool from '../../db/db';
 import { ResultSetHeader } from 'mysql2';
 
 // Get device by serial number
-export const getDeviceBySerial = async (req: Request, res: Response) => {
+export const getDeviceBySerial = async (req: AuthRequest, res: Response) => {
     console.log(`[DEVICE] getDeviceBySerial called by user: ${req.user?.userId}, serial: ${req.params.serial_number}`);
     try {
         const { serial_number } = req.params;
@@ -19,7 +20,7 @@ export const getDeviceBySerial = async (req: Request, res: Response) => {
 
 // TODO: integrate with IoT device data stream
 
-export const getAllDevices = async (req: Request, res: Response) => {
+export const getAllDevices = async (req: AuthRequest, res: Response) => {
     console.log(`[DEVICE] getAllDevices called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
@@ -36,7 +37,7 @@ export const getAllDevices = async (req: Request, res: Response) => {
     }
 };
 
-export const getDeviceById = async (req: Request, res: Response) => {
+export const getDeviceById = async (req: AuthRequest, res: Response) => {
     console.log(`[DEVICE] getDeviceById called by user: ${req.user?.userId}, deviceId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
@@ -56,7 +57,7 @@ export const getDeviceById = async (req: Request, res: Response) => {
     }
 };
 
-export const createDevice = async (req: Request, res: Response) => {
+export const createDevice = async (req: AuthRequest, res: Response) => {
     console.log(`[DEVICE] createDevice called by user: ${req.user?.userId}`);
     try {
         const device = req.body;
@@ -78,7 +79,7 @@ export const createDevice = async (req: Request, res: Response) => {
         }
 };
 
-export const updateDevice = async (req: Request, res: Response) => {
+export const updateDevice = async (req: AuthRequest, res: Response) => {
     console.log(`[DEVICE] updateDevice called by user: ${req.user?.userId}, deviceId: ${req.params.id}`);
     try {
         const { id } = req.params;
@@ -104,7 +105,7 @@ export const updateDevice = async (req: Request, res: Response) => {
         }
 };
 
-export const deleteDevice = async (req: Request, res: Response) => {
+export const deleteDevice = async (req: AuthRequest, res: Response) => {
     console.log(`[DEVICE] deleteDevice called by user: ${req.user?.userId}, deviceId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;

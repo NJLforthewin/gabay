@@ -1,8 +1,9 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import pool from '../../db/db';
 import { ResultSetHeader } from 'mysql2';
 
-export const getAllBatteries = async (req: Request, res: Response) => {
+export const getAllBatteries = async (req: AuthRequest, res: Response) => {
     console.log(`[BATTERY] getAllBatteries called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
@@ -18,7 +19,7 @@ export const getAllBatteries = async (req: Request, res: Response) => {
     }
 };
 
-export const getBatteryById = async (req: Request, res: Response) => {
+export const getBatteryById = async (req: AuthRequest, res: Response) => {
     console.log(`[BATTERY] getBatteryById called by user: ${req.user?.userId}, batteryId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
@@ -33,7 +34,7 @@ export const getBatteryById = async (req: Request, res: Response) => {
     }
 };
 
-export const createBattery = async (req: Request, res: Response) => {
+export const createBattery = async (req: AuthRequest, res: Response) => {
     console.log(`[BATTERY] createBattery called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
@@ -47,7 +48,7 @@ export const createBattery = async (req: Request, res: Response) => {
     }
 };
 
-export const updateBattery = async (req: Request, res: Response) => {
+export const updateBattery = async (req: AuthRequest, res: Response) => {
     console.log(`[BATTERY] updateBattery called by user: ${req.user?.userId}, batteryId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
@@ -63,7 +64,7 @@ export const updateBattery = async (req: Request, res: Response) => {
     }
 };
 
-export const deleteBattery = async (req: Request, res: Response) => {
+export const deleteBattery = async (req: AuthRequest, res: Response) => {
     console.log(`[BATTERY] deleteBattery called by user: ${req.user?.userId}, batteryId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;

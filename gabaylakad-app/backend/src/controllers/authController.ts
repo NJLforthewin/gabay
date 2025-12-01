@@ -1,5 +1,6 @@
 
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
@@ -58,7 +59,7 @@ export const checkSerial = async (req: Request, res: Response) => {
     }
 };
 
-export const changePassword = async (req: Request, res: Response) => {
+export const changePassword = async (req: AuthRequest, res: Response) => {
     const userId = req.user?.userId;
     const { currentPassword, newPassword } = req.body;
     console.log('[changePassword] userId:', userId);

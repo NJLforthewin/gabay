@@ -1,8 +1,9 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import pool from '../../db/db';
 import { ResultSetHeader } from 'mysql2';
 
-export const getActivityLogs = async (req: Request, res: Response) => {
+export const getActivityLogs = async (req: AuthRequest, res: Response) => {
     console.log('==============================');
     console.log('[ACTIVITY ENDPOINT HIT]', {
       time: new Date().toISOString(),
@@ -53,7 +54,7 @@ export const getActivityLogs = async (req: Request, res: Response) => {
     console.log('==============================');
 };
 
-export const createActivityLog = async (req: Request, res: Response) => {
+export const createActivityLog = async (req: AuthRequest, res: Response) => {
     try {
         const { device_id, event_type, payload } = req.body;
 

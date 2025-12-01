@@ -1,9 +1,10 @@
 import { ResultSetHeader } from 'mysql2';
 import { Request, Response } from 'express';
+import { AuthRequest } from '../middleware/authMiddleware';
 import pool from '../../db/db';
 import { reverseGeocodeNominatim, findNearestPOI } from '../utils/reverseGeocode';
 
-export const getDeviceInfoById = async (req: Request, res: Response) => {
+export const getDeviceInfoById = async (req: AuthRequest, res: Response) => {
     const { deviceId } = req.params;
     if (!deviceId) {
         return res.status(400).json({ error: 'Missing deviceId parameter' });
@@ -69,7 +70,7 @@ export const getDeviceInfoById = async (req: Request, res: Response) => {
         return res.status(500).json({ message: 'Failed to fetch device info by id' });
     }
 };
-export const getLocationHistoryBySerial = async (req: Request, res: Response) => {
+export const getLocationHistoryBySerial = async (req: AuthRequest, res: Response) => {
     console.log(`[LOCATION] getLocationHistoryBySerial called by user: ${req.user?.userId}, serial: ${req.params.serial_number}`);
     const { serial_number } = req.params;
     if (!serial_number) {
@@ -93,7 +94,7 @@ export const getLocationHistoryBySerial = async (req: Request, res: Response) =>
 };
 
 // New: Location history filtering endpoint
-export const getLocationLogs = async (req: Request, res: Response) => {
+export const getLocationLogs = async (req: AuthRequest, res: Response) => {
     // Query params: startDate, endDate, deviceId, eventType
     const { startDate, endDate, deviceId, eventType } = req.query;
     const pool = require('../../db/db').default;
@@ -122,7 +123,7 @@ export const getLocationLogs = async (req: Request, res: Response) => {
 };
 
 // Get latest device info including POI fields
-export const getDeviceInfo = async (req: Request, res: Response) => {
+export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
     console.log(`[LOCATION] getDeviceInfo called by user: ${req.user?.userId}`);
     const userId = req.user?.userId;
     if (!userId) {
@@ -169,7 +170,7 @@ export const getDeviceInfo = async (req: Request, res: Response) => {
         return res.status(500).json({ message: 'Failed to fetch device info' });
     }
 };
-export const getLocationHistory = async (req: Request, res: Response) => {
+export const getLocationHistory = async (req: AuthRequest, res: Response) => {
     console.log(`[LOCATION] getLocationHistory called by user: ${req.user?.userId}`);
     const userId = req.user?.userId;
     if (!userId) {
@@ -192,7 +193,7 @@ export const getLocationHistory = async (req: Request, res: Response) => {
 };
 
 // TODO: integrate with IoT device data stream
-export const getAllLocations = async (req: Request, res: Response) => {
+export const getAllLocations = async (req: AuthRequest, res: Response) => {
     console.log(`[LOCATION] getAllLocations called by user: ${req.user?.userId}`);
     try {
         const [rows] = await pool.query('SELECT * FROM location');
@@ -202,7 +203,7 @@ export const getAllLocations = async (req: Request, res: Response) => {
     }
 };
 
-export const getLocationById = async (req: Request, res: Response) => {
+export const getLocationById = async (req: AuthRequest, res: Response) => {
     console.log(`[LOCATION] getLocationById called by user: ${req.user?.userId}, locationId: ${req.params.id}`);
     try {
         const { id } = req.params;
@@ -236,7 +237,7 @@ const getDeviceInfo = async (req: Request, res: Response) => {
     }
 };
 
-export const createLocation = async (req: Request, res: Response) => {
+export const createLocation = async (req: AuthRequest, res: Response) => {
     try {
             // Accept and validate contextual fields for location tracking
             const {
@@ -402,7 +403,7 @@ export const createLocation = async (req: Request, res: Response) => {
     }
 };
 
-export const updateLocation = async (req: Request, res: Response) => {
+export const updateLocation = async (req: AuthRequest, res: Response) => {
     try {
         const { id } = req.params;
         const location = req.body;
@@ -415,7 +416,7 @@ export const updateLocation = async (req: Request, res: Response) => {
     }
 };
 
-export const deleteLocation = async (req: Request, res: Response) => {
+export const deleteLocation = async (req: AuthRequest, res: Response) => {
     try {
         const { id } = req.params;
         const [result] = await pool.query('DELETE FROM location WHERE location_id = ?', [id]);
