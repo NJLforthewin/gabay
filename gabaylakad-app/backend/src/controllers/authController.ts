@@ -62,10 +62,7 @@ export const checkSerial = async (req: Request, res: Response) => {
 export const changePassword = async (req: AuthRequest, res: Response) => {
     const userId = req.user?.userId;
     const { currentPassword, newPassword } = req.body;
-    console.log('[changePassword] userId:', userId);
-    console.log('[changePassword] req.body:', req.body);
     if (!userId || !currentPassword || !newPassword) {
-        console.warn('[changePassword] Missing required fields:', { userId, currentPassword, newPassword });
         return res.status(400).json({ message: 'Missing required fields' });
     }
     try {
@@ -119,35 +116,28 @@ function generateRefreshToken() {
 
 export const login = async (req: Request, res: Response) => {
     const { email, password } = req.body;
-    console.log('[LOGIN] Request received:', { email });
     if (!email || !password) {
-        const msg = '[LOGIN] Missing email or password';
-        console.warn(msg);
+        const msg = 'Missing email or password';
         res.setHeader('X-Login-Error', msg);
         return res.status(400).json({ message: 'Please fill in all fields' });
     }
     try {
         const result = await query('SELECT * FROM user WHERE email = ?', [email]);
         const rows = Array.isArray(result.rows) ? result.rows : [];
-        console.log('[LOGIN] DB user lookup result:', rows);
         const user = rows[0] as any;
             if (!user) {
-            const msg = '[LOGIN] User not found for email: ' + email;
-            console.warn(msg);
+            const msg = 'User not found';
             res.setHeader('X-Login-Error', msg);
             return res.status(404).json({ message: 'User not found!' });
         }
         if (!user.is_verified) {
-            const msg = '[LOGIN] User not verified: ' + email;
-            console.warn(msg);
+            const msg = 'User email not verified';
             res.setHeader('X-Login-Error', msg);
             return res.status(401).json({ message: 'Please verify your email before logging in.', token: null });
         }
         const isPasswordValid = await bcrypt.compare(password, user.password);
-        console.log('[LOGIN] Password valid:', isPasswordValid);
         if (!isPasswordValid) {
-            const msg = '[LOGIN] Incorrect password for email: ' + email;
-            console.warn(msg);
+            const msg = 'Invalid credentials';
             res.setHeader('X-Login-Error', msg);
             return res.status(401).json({ message: 'Incorrect password!', token: null });
         }

@@ -4,7 +4,6 @@ import pool from '../../db/db';
 import { ResultSetHeader } from 'mysql2';
 
 export const getAllAlerts = async (req: AuthRequest, res: Response) => {
-    console.log(`[ALERT] getAllAlerts called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
            if (!userId) {
