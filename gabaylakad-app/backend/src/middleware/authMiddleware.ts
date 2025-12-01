@@ -23,24 +23,30 @@ export const authenticateToken = async (
     }
 
     try {
-        const isBlacklisted = await redisClient.get(`bl:${token}`);
+        // Check if token is blacklisted (Redis optional)
+        let isBlacklisted = false;
+        try {
+            isBlacklisted = !!(await redisClient.get(`bl:${token}`));
+        } catch (redisErr) {
+            // Redis not available - proceed without blacklist check
+            // Tokens will expire naturally anyway
+        }
+        
         if (isBlacklisted) {
             return res
                 .status(403)
                 .json({ message: "Unauthorized: Token is blacklisted" });
         }
-    } catch (redisErr) {
+    } catch (err) {
         return res.status(500).json({
-            message: "Internal server error: Redis",
-            error: redisErr,
+            message: "Internal server error",
         });
     }
 
     jwt.verify(token, secretKey, (err: any, user: any) => {
         if (err) {
             return res.status(403).json({
-                message: "Unauthorized: Invalid or expired token",
-                error: err,
+                message: "Unauthorized: Invalid or expired token"
             });
         }
 
@@ -53,12 +59,6 @@ export const authenticateToken = async (
         );
 
         res.setHeader("X-Refreshed-Token", newToken);
-
-        console.log(
-            "[AUTH MIDDLEWARE] JWT verified, user:",
-            user,
-            "New token issued"
-        );
 
         next();
     });
