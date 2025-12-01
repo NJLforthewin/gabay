@@ -71,7 +71,6 @@ export const getDeviceInfoById = async (req: AuthRequest, res: Response) => {
     }
 };
 export const getLocationHistoryBySerial = async (req: AuthRequest, res: Response) => {
-    console.log(`[LOCATION] getLocationHistoryBySerial called by user: ${req.user?.userId}, serial: ${req.params.serial_number}`);
     const { serial_number } = req.params;
     if (!serial_number) {
         return res.status(400).json({ success: false, message: 'Missing serial_number parameter' });

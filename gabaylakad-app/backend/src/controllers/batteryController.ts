@@ -4,23 +4,19 @@ import pool from '../../db/db';
 import { ResultSetHeader } from 'mysql2';
 
 export const getAllBatteries = async (req: AuthRequest, res: Response) => {
-    console.log(`[BATTERY] getAllBatteries called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
            if (!userId) {
-              console.error('[BATTERY] getAllBatteries: Missing userId in request');
               return res.status(401).json({ message: 'Unauthorized: No userId in token' });
            }
         const [rows] = await pool.query('SELECT * FROM battery WHERE user_id = ?', [userId]);
            res.json(rows);
     } catch (error) {
-           console.error('[BATTERY] getAllBatteries: Database error', error);
            res.status(500).json({ message: 'Database error', error: error instanceof Error ? error.message : error });
     }
 };
 
 export const getBatteryById = async (req: AuthRequest, res: Response) => {
-    console.log(`[BATTERY] getBatteryById called by user: ${req.user?.userId}, batteryId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
@@ -35,7 +31,6 @@ export const getBatteryById = async (req: AuthRequest, res: Response) => {
 };
 
 export const createBattery = async (req: AuthRequest, res: Response) => {
-    console.log(`[BATTERY] createBattery called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
@@ -49,7 +44,6 @@ export const createBattery = async (req: AuthRequest, res: Response) => {
 };
 
 export const updateBattery = async (req: AuthRequest, res: Response) => {
-    console.log(`[BATTERY] updateBattery called by user: ${req.user?.userId}, batteryId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
@@ -65,7 +59,6 @@ export const updateBattery = async (req: AuthRequest, res: Response) => {
 };
 
 export const deleteBattery = async (req: AuthRequest, res: Response) => {
-    console.log(`[BATTERY] deleteBattery called by user: ${req.user?.userId}, batteryId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });

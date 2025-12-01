@@ -14,13 +14,9 @@ export const authenticateToken = async (
     next: NextFunction
 ) => {
     const rawAuthHeader = req.headers["authorization"];
-    console.log("[AUTH MIDDLEWARE] Raw Authorization header:", rawAuthHeader);
-
     const token = rawAuthHeader?.split(" ")[1];
-    console.log("[AUTH MIDDLEWARE] Extracted token:", token);
 
     if (!token) {
-        console.warn("[AUTH MIDDLEWARE] No token provided");
         return res
             .status(401)
             .json({ message: "Unauthorized: No token provided" });
@@ -42,7 +38,6 @@ export const authenticateToken = async (
 
     jwt.verify(token, secretKey, (err: any, user: any) => {
         if (err) {
-            console.error("[AUTH MIDDLEWARE] JWT verification error:", err);
             return res.status(403).json({
                 message: "Unauthorized: Invalid or expired token",
                 error: err,

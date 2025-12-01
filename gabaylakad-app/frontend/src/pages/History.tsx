@@ -141,22 +141,22 @@ export default function HistoryPage() {
       if (endDate) params.append('endDate', endDate);
       
       const response = await fetchWithAuth(`/api/history/export?${params.toString()}`);
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+      if (!response || !response.ok) {
+        const errorData = response ? await response.json().catch(() => ({})) : {};
         if (errorData.adminEmail) {
           throw new Error(`${errorData.message}\n\nContact: ${errorData.adminEmail}`);
         }
         throw new Error(errorData.message || 'Export failed');
       }
       
-      const contentDisposition = response.headers.get('content-disposition');
+      const contentDisposition = response?.headers.get('content-disposition');
       let filename = 'history-export.pdf';
       if (contentDisposition) {
         const match = contentDisposition.match(/filename="([^"]+)"/);
         if (match) filename = match[1];
       }
       
-      const blob = await response.blob();
+      const blob = await response?.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -192,7 +192,7 @@ export default function HistoryPage() {
     const fetchAll = async () => {
       try {
         const profileRes = await fetchWithAuth('/api/profile');
-        if (!profileRes.ok) throw new Error('Failed to fetch user profile');
+        if (!profileRes || !profileRes.ok) throw new Error('Failed to fetch user profile');
         const profile = await profileRes.json();
         const deviceId = profile.device_id || profile.data?.device_id;
         let serialNumber = profile.serial_number || profile.data?.serial_number;
@@ -215,7 +215,7 @@ export default function HistoryPage() {
           }),
         ]);
 
-        if (!sensorRes.ok || !emergencyRes.ok || !locationRes.ok || !activityRes.ok || !statsRes.ok) {
+        if (!sensorRes?.ok || !emergencyRes?.ok || !locationRes?.ok || !activityRes?.ok || !statsRes?.ok) {
             throw new Error('Failed to fetch one or more data sources');
         }
 

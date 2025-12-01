@@ -7,19 +7,16 @@ export const getAllAlerts = async (req: AuthRequest, res: Response) => {
     try {
         const userId = req.user?.userId;
            if (!userId) {
-              console.error('[ALERT] getAllAlerts: Missing userId in request');
               return res.status(401).json({ message: 'Unauthorized: No userId in token' });
            }
         const [rows] = await pool.query('SELECT * FROM alert WHERE user_id = ?', [userId]);
            res.json(rows);
     } catch (error) {
-           console.error('[ALERT] getAllAlerts: Database error', error);
            res.status(500).json({ message: 'Database error', error: error instanceof Error ? error.message : error });
     }
 };
 
 export const getAlertById = async (req: AuthRequest, res: Response) => {
-    console.log(`[ALERT] getAlertById called by user: ${req.user?.userId}, alertId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
@@ -34,12 +31,10 @@ export const getAlertById = async (req: AuthRequest, res: Response) => {
 };
 
 export const createAlert = async (req: AuthRequest, res: Response) => {
-    console.log(`[ALERT] createAlert called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const alert = { ...req.body, user_id: userId };
-        console.log('Received alert payload:', alert); 
         const [result] = await pool.query('INSERT INTO alert SET ?', [alert]);
         const insertResult = result as ResultSetHeader;
 
@@ -55,7 +50,6 @@ export const createAlert = async (req: AuthRequest, res: Response) => {
                         alert.trigger_type || null
                     ]
                 );
-                console.log('[ALERT] Emergency event also written to emergency_log.');
 
                 // Emit real-time emergency alert via socket
                 const io = req.app.get('io');
@@ -68,10 +62,9 @@ export const createAlert = async (req: AuthRequest, res: Response) => {
                         status: alert.status || null,
                         timestamp: new Date().toISOString()
                     });
-                    console.log(`🚨 Emitting emergency_alert for device ${alert.device_id}`);
                 }
             } catch (elogErr) {
-                console.error('[ALERT] Failed to write to emergency_log:', elogErr);
+                // Failed to write to emergency_log
             }
         }
 
@@ -82,7 +75,6 @@ export const createAlert = async (req: AuthRequest, res: Response) => {
 };
 
 export const updateAlert = async (req: AuthRequest, res: Response) => {
-    console.log(`[ALERT] updateAlert called by user: ${req.user?.userId}, alertId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
@@ -98,7 +90,6 @@ export const updateAlert = async (req: AuthRequest, res: Response) => {
 };
 
 export const deleteAlert = async (req: AuthRequest, res: Response) => {
-    console.log(`[ALERT] deleteAlert called by user: ${req.user?.userId}, alertId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });

@@ -6,23 +6,19 @@ import { ResultSetHeader } from 'mysql2';
 // TODO: integrate with IoT device data stream
 
 export const getAllReflectors = async (req: AuthRequest, res: Response) => {
-    console.log(`[REFLECTOR] getAllReflectors called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
            if (!userId) {
-              console.error('[REFLECTOR] getAllReflectors: Missing userId in request');
               return res.status(401).json({ message: 'Unauthorized: No userId in token' });
            }
         const [rows] = await pool.query('SELECT * FROM reflector WHERE user_id = ?', [userId]);
            res.json(rows);
     } catch (error) {
-           console.error('[REFLECTOR] getAllReflectors: Database error', error);
            res.status(500).json({ message: 'Database error', error: error instanceof Error ? error.message : error });
     }
 };
 
 export const getReflectorById = async (req: AuthRequest, res: Response) => {
-    console.log(`[REFLECTOR] getReflectorById called by user: ${req.user?.userId}, reflectorId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
@@ -37,7 +33,6 @@ export const getReflectorById = async (req: AuthRequest, res: Response) => {
 };
 
 export const createReflector = async (req: AuthRequest, res: Response) => {
-    console.log(`[REFLECTOR] createReflector called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
@@ -51,7 +46,6 @@ export const createReflector = async (req: AuthRequest, res: Response) => {
 };
 
 export const updateReflector = async (req: AuthRequest, res: Response) => {
-    console.log(`[REFLECTOR] updateReflector called by user: ${req.user?.userId}, reflectorId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
@@ -67,7 +61,6 @@ export const updateReflector = async (req: AuthRequest, res: Response) => {
 };
 
 export const deleteReflector = async (req: AuthRequest, res: Response) => {
-    console.log(`[REFLECTOR] deleteReflector called by user: ${req.user?.userId}, reflectorId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });

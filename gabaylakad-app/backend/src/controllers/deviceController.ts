@@ -20,7 +20,6 @@ export const getDeviceBySerial = async (req: AuthRequest, res: Response) => {
 // TODO: integrate with IoT device data stream
 
 export const getAllDevices = async (req: AuthRequest, res: Response) => {
-    console.log(`[DEVICE] getAllDevices called by user: ${req.user?.userId}`);
     try {
         const userId = req.user?.userId;
         let rows;
@@ -37,7 +36,6 @@ export const getAllDevices = async (req: AuthRequest, res: Response) => {
 };
 
 export const getDeviceById = async (req: AuthRequest, res: Response) => {
-    console.log(`[DEVICE] getDeviceById called by user: ${req.user?.userId}, deviceId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
         const { id } = req.params;
@@ -57,55 +55,34 @@ export const getDeviceById = async (req: AuthRequest, res: Response) => {
 };
 
 export const createDevice = async (req: AuthRequest, res: Response) => {
-    console.log(`[DEVICE] createDevice called by user: ${req.user?.userId}`);
     try {
-        const device = req.body;
+        const userId = req.user?.userId;
+        if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
+        const device = { ...req.body, user_id: userId };
         const [result] = await pool.query('INSERT INTO device SET ?', [device]);
         const insertResult = result as ResultSetHeader;
         res.status(201).json({ device_id: insertResult.insertId, ...device });
     } catch (error) {
         res.status(500).json({ message: 'Database error', error });
     }
-        try {
-            const userId = req.user?.userId;
-            if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
-            const device = { ...req.body, user_id: userId };
-            const [result] = await pool.query('INSERT INTO device SET ?', [device]);
-            const insertResult = result as ResultSetHeader;
-            res.status(201).json({ device_id: insertResult.insertId, ...device });
-        } catch (error) {
-            res.status(500).json({ message: 'Database error', error });
-        }
 };
 
 export const updateDevice = async (req: AuthRequest, res: Response) => {
-    console.log(`[DEVICE] updateDevice called by user: ${req.user?.userId}, deviceId: ${req.params.id}`);
     try {
+        const userId = req.user?.userId;
+        if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
         const device = req.body;
-        const [result] = await pool.query('UPDATE device SET ? WHERE device_id = ?', [device, id]);
+        const [result] = await pool.query('UPDATE device SET ? WHERE device_id = ? AND user_id = ?', [device, id, userId]);
         const updateResult = result as ResultSetHeader;
         if (updateResult.affectedRows === 0) return res.status(404).json({ message: 'Device not found' });
         res.json({ device_id: id, ...device });
     } catch (error) {
         res.status(500).json({ message: 'Database error', error });
     }
-        try {
-            const userId = req.user?.userId;
-            if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
-            const { id } = req.params;
-            const device = req.body;
-            const [result] = await pool.query('UPDATE device SET ? WHERE device_id = ? AND user_id = ?', [device, id, userId]);
-            const updateResult = result as ResultSetHeader;
-            if (updateResult.affectedRows === 0) return res.status(404).json({ message: 'Device not found' });
-            res.json({ device_id: id, ...device });
-        } catch (error) {
-            res.status(500).json({ message: 'Database error', error });
-        }
 };
 
 export const deleteDevice = async (req: AuthRequest, res: Response) => {
-    console.log(`[DEVICE] deleteDevice called by user: ${req.user?.userId}, deviceId: ${req.params.id}`);
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });

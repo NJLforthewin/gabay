@@ -327,7 +327,6 @@ export const forgotPassword = async (req: Request, res: Response) => {
         const rows = Array.isArray(result.rows) ? result.rows : [];
         const user = rows[0] as any;
         if (!user) {
-            console.warn(`Forgot password: No user found for email ${email}`);
             return res.status(200).json({ message: 'If your email exists, you will receive a reset link.' });
         }
         const rawToken = crypto.randomBytes(32).toString('hex');
@@ -335,9 +334,6 @@ export const forgotPassword = async (req: Request, res: Response) => {
         const expires = new Date(Date.now() + 15 * 60 * 1000) ?? null; // 15 min
         const userId = user.user_id ?? null;
         if (hashedToken === undefined || expires === undefined || userId === undefined) {
-            console.error('Forgot password: One or more parameters for DB update are undefined', {
-                hashedToken, expires, userId
-            });
             return res.status(500).json({ message: 'Internal error: missing parameters for password reset.' });
         }
         await query('UPDATE user SET reset_token = ?, reset_token_expires = ? WHERE user_id = ?', [hashedToken, expires, userId]);

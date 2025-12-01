@@ -9,8 +9,6 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
   if (!init.headers) init.headers = {};
   if (token) {
     (init.headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
-  } else {
-    console.warn('[fetchWithAuth] No accessToken found in storage.');
   }
   
   let response: Response;
@@ -30,13 +28,10 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
     } else {
       localStorage.setItem('accessToken', refreshedToken);
     }
-    console.log('[fetchWithAuth] Token refreshed via sliding window');
   }
   
   // Handle 401/403 - Try to refresh token and retry
   if ((response.status === 401 || response.status === 403) && refreshToken && token) {
-    console.log('[fetchWithAuth] Got 401/403, attempting to refresh token...');
-    
     try {
       const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
       const refreshRes = await fetch(`${backendUrl}/api/auth/refresh-token`, {
@@ -58,8 +53,6 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
           localStorage.setItem('accessToken', newAccessToken);
           localStorage.setItem('refreshToken', newRefreshToken);
         }
-        
-        console.log('[fetchWithAuth] Token refreshed successfully, retrying request...');
         
         // Retry the original request with new token
         if (!init.headers) init.headers = {};
@@ -84,7 +77,6 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
         }
       } else {
         // Refresh failed - tokens are invalid, user must log in again
-        console.error('[fetchWithAuth] Token refresh failed, clearing tokens');
         sessionStorage.removeItem('accessToken');
         sessionStorage.removeItem('refreshToken');
         localStorage.removeItem('accessToken');
@@ -92,7 +84,6 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
         window.location.href = '/login';
       }
     } catch (err) {
-      console.error('[fetchWithAuth] Token refresh error:', err);
       // Clear tokens and redirect to login
       sessionStorage.removeItem('accessToken');
       sessionStorage.removeItem('refreshToken');
