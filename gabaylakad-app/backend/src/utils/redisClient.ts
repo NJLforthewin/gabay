@@ -1,11 +1,41 @@
 import { createClient } from 'redis';
 
+// Dynamically load Redis URL from environment variables
+const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
+
+console.log(`[REDIS CLIENT] Initializing with URL: ${redisUrl.split('@')[redisUrl.split('@').length - 1]}`);
+
 const redisClient = createClient({
-  url: process.env.REDIS_URL || 'redis://localhost:6379',
+  url: redisUrl,
+  socket: {
+    reconnectStrategy: (retries) => {
+      if (retries > 10) {
+        console.error('[REDIS CLIENT] Max retries exceeded');
+        return new Error('Max Redis retries exceeded');
+      }
+      return retries * 50;
+    },
+  },
 });
 
-redisClient.on('error', (err) => console.error('Redis Client Error', err));
+redisClient.on('error', (err) => {
+  console.error('[REDIS CLIENT] Error:', err.message);
+});
 
-redisClient.connect();
+redisClient.on('connect', () => {
+  console.log('[REDIS CLIENT] Successfully connected to Redis/Valkey');
+});
+
+redisClient.on('ready', () => {
+  console.log('[REDIS CLIENT] Redis/Valkey client is ready');
+});
+
+redisClient.on('reconnecting', () => {
+  console.log('[REDIS CLIENT] Attempting to reconnect to Redis/Valkey');
+});
+
+redisClient.connect().catch((err) => {
+  console.error('[REDIS CLIENT] Failed to connect:', err);
+});
 
 export default redisClient;
