@@ -21,6 +21,13 @@
     "@mui/system": "^7.3.3",
     "@mui/utils": "^7.3.5",
     "@mui/x-date-pickers": "^8.17.0",
+    "@types/leaflet": "^1.9.21",
+    "@types/mapbox-gl": "^3.4.1",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.0.0",
+    "@types/react-map-gl": "^6.1.7",
+    "@types/react-router-dom": "^5.3.3",
+    "@types/react-transition-group": "^4.4.12",
     "@types/recharts": "^1.8.29",
     "axios": "^0.21.1",
     "date-fns": "^4.1.0",
@@ -41,18 +48,11 @@
     "react-scrollbars-custom": "^4.1.1",
     "react-transition-group": "^4.4.5",
     "recharts": "^3.3.0",
-    "socket.io-client": "^4.8.1"
+    "socket.io-client": "^4.8.1",
+    "typescript": "^4.9.5"
   },
   "devDependencies": {
-    "@types/leaflet": "^1.9.21",
-    "@types/mapbox-gl": "^3.4.1",
-    "@types/react": "^19.2.2",
-    "@types/react-dom": "^19.0.0",
-    "@types/react-map-gl": "^6.1.7",
-    "@types/react-router-dom": "^5.3.3",
-    "@types/react-transition-group": "^4.4.12",
-    "sharp": "^0.34.5",
-    "typescript": "^4.9.5"
+    "sharp": "^0.34.5"
   },
   "eslintConfig": {
     "extends": [
