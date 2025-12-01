@@ -3,10 +3,17 @@ import dbConfig from '../../db/db.config';
 
 let pool: mysql.Pool | null = null;
 let isConnected = false;
+let connectionAttempts = 0;
+const maxRetries = 3;
+const retryDelay = 5000; // 5 seconds
 
-// Initialize pool with connection test
+// Initialize pool with connection test and retry logic
 async function initializePool() {
+    connectionAttempts++;
+    
     try {
+        console.log(`[DB-TS] Connection attempt ${connectionAttempts}/${maxRetries + 1} to ${dbConfig.host}:${dbConfig.port}/${dbConfig.database}...`);
+        
         pool = mysql.createPool({
             host: dbConfig.host,
             user: dbConfig.user,
@@ -21,25 +28,41 @@ async function initializePool() {
         });
 
         // Test connection
+        console.log('[DB-TS] Testing connection...');
         const connection = await pool.getConnection();
         await connection.ping();
         connection.release();
         
         isConnected = true;
-        console.log('[DB] Successfully connected to database');
+        console.log('[DB-TS] ✓ Successfully connected to database');
+        console.log(`[DB-TS] Connected to: ${dbConfig.user}@${dbConfig.host}:${dbConfig.port}/${dbConfig.database}`);
         return true;
     } catch (err: any) {
-        console.error('[DB] Connection failed:', {
+        console.error('[DB-TS] ✗ Connection failed:', {
             message: err.message,
             code: err.code,
-            errno: err.errno
+            errno: err.errno,
+            address: dbConfig.host,
+            port: dbConfig.port
         });
         
         isConnected = false;
         pool = null;
         
-        // Graceful degradation - allow app to start without database
-        console.warn('[DB] Running in degraded mode without database connectivity');
+        // Retry logic
+        if (connectionAttempts < maxRetries + 1) {
+            console.warn(`[DB-TS] Retrying in ${retryDelay}ms... (${connectionAttempts}/${maxRetries + 1})`);
+            await new Promise(resolve => setTimeout(resolve, retryDelay));
+            return initializePool();
+        }
+        
+        // After all retries, graceful degradation
+        console.error('[DB-TS] ✗ All connection attempts failed. Running in degraded mode.');
+        console.error('[DB-TS] Diagnostics:');
+        console.error('  - Check database host is reachable:', dbConfig.host);
+        console.error('  - Check database port is open:', dbConfig.port);
+        console.error('  - Check credentials are correct');
+        console.error('  - Check database exists:', dbConfig.database);
         return false;
     }
 }
@@ -50,7 +73,7 @@ initializePool().catch(console.error);
 export const query = async (sql: string, params?: any[]) => {
     // If database is not connected, return empty result
     if (!isConnected || !pool) {
-        console.warn('[DB] Query attempted without database connection:', sql.substring(0, 50));
+        console.warn('[DB-TS] Query attempted without database connection:', sql.substring(0, 50));
         return { 
             rows: [], 
             insertId: null 
@@ -63,7 +86,7 @@ export const query = async (sql: string, params?: any[]) => {
         return { rows, insertId: meta?.insertId || null };
     } catch (err: any) {
         if (err.code === 'ETIMEDOUT' || err.code === 'ECONNREFUSED') {
-            console.error('[DB] Connection timeout/refused:', err.code);
+            console.error('[DB-TS] Connection timeout/refused:', err.code);
             isConnected = false;
             // Return empty result instead of throwing
             return { 
