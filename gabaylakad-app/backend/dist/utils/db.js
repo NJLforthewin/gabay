@@ -25,10 +25,7 @@ const pool = promise_1.default.createPool({
     connectionLimit: 10,
     queueLimit: 0,
     enableKeepAlive: true,
-    keepAliveInitialDelay: 0,
-    connectionTimeoutMillis: 30000,
-    idleTimeoutMillis: 60000,
-    connectionAttemptTimeoutMillis: 10000
+    keepAliveInitialDelay: 0
 });
 const query = (sql, params) => __awaiter(void 0, void 0, void 0, function* () {
     const connection = yield pool.getConnection();

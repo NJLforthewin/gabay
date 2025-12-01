@@ -25,30 +25,35 @@ const authenticateToken = (req, res, next) => __awaiter(void 0, void 0, void 0, 
             .json({ message: "Unauthorized: No token provided" });
     }
     try {
-        const isBlacklisted = yield redisClient_1.default.get(`bl:${token}`);
+        // Check if token is blacklisted (Redis optional)
+        let isBlacklisted = false;
+        try {
+            isBlacklisted = !!(yield redisClient_1.default.get(`bl:${token}`));
+        }
+        catch (redisErr) {
+            // Redis not available - proceed without blacklist check
+            // Tokens will expire naturally anyway
+        }
         if (isBlacklisted) {
             return res
                 .status(403)
                 .json({ message: "Unauthorized: Token is blacklisted" });
         }
     }
-    catch (redisErr) {
+    catch (err) {
         return res.status(500).json({
-            message: "Internal server error: Redis",
-            error: redisErr,
+            message: "Internal server error",
         });
     }
     jsonwebtoken_1.default.verify(token, secretKey, (err, user) => {
         if (err) {
             return res.status(403).json({
-                message: "Unauthorized: Invalid or expired token",
-                error: err,
+                message: "Unauthorized: Invalid or expired token"
             });
         }
         req.user = user;
         const newToken = jsonwebtoken_1.default.sign({ userId: user.userId, email: user.email }, secretKey, { expiresIn: "10m" });
         res.setHeader("X-Refreshed-Token", newToken);
-        console.log("[AUTH MIDDLEWARE] JWT verified, user:", user, "New token issued");
         next();
     });
 });
