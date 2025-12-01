@@ -1,4 +1,13 @@
 "use strict";
+var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -8,6 +17,7 @@ const dotenv_1 = __importDefault(require("dotenv"));
 dotenv_1.default.config();
 const cors_1 = __importDefault(require("cors"));
 const morgan_1 = __importDefault(require("morgan"));
+const db_1 = __importDefault(require("../db/db"));
 const authRoutes_1 = __importDefault(require("./routes/authRoutes"));
 const mainRoutes_1 = __importDefault(require("./routes/mainRoutes"));
 const deviceRoutes_1 = __importDefault(require("./routes/deviceRoutes"));
@@ -76,6 +86,27 @@ app.use('/api/legal', legalRoutes_1.default);
 app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'ok', message: 'API is running' });
 });
+app.get('/api/health/db', (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        const [result] = yield db_1.default.query('SELECT 1 AS test');
+        res.status(200).json({
+            status: 'ok',
+            message: 'Database connection successful',
+            host: process.env.DB_HOST,
+            database: process.env.DB_NAME
+        });
+    }
+    catch (error) {
+        const errorMsg = error instanceof Error ? error.message : String(error);
+        res.status(500).json({
+            status: 'error',
+            message: 'Database connection failed',
+            error: errorMsg,
+            host: process.env.DB_HOST,
+            port: process.env.DB_PORT
+        });
+    }
+}));
 app.use((err, req, res, next) => {
     console.error('Error:', err);
     res.status(err.status || 500).json({

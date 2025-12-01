@@ -3,12 +3,12 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.emailConfig = void 0;
 exports.emailConfig = {
     ethereal: {
-        host: 'smtp.ethereal.email',
-        port: 587,
-        secure: false,
+        host: process.env.EMAIL_HOST || 'smtp.ethereal.email',
+        port: parseInt(process.env.EMAIL_PORT || '587'),
+        secure: process.env.EMAIL_SECURE === 'true' ? true : false,
         auth: {
-            user: 'colby.rutherford@ethereal.email',
-            pass: 'GRGDTVxdVs4Wtp4Zza',
+            user: process.env.EMAIL_USER || 'colby.rutherford@ethereal.email',
+            pass: process.env.EMAIL_PASSWORD || 'GRGDTVxdVs4Wtp4Zza',
         },
     },
     gmail: {
@@ -16,8 +16,8 @@ exports.emailConfig = {
         port: 465,
         secure: true,
         auth: {
-            user: 'YOUR_GMAIL_ADDRESS',
-            pass: 'YOUR_GMAIL_APP_PASSWORD',
+            user: process.env.GMAIL_USER || 'YOUR_GMAIL_ADDRESS',
+            pass: process.env.GMAIL_PASSWORD || 'YOUR_GMAIL_APP_PASSWORD',
         },
     },
 };

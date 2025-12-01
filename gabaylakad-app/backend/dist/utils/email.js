@@ -32,7 +32,9 @@ function sendResetEmail(to, verificationCode, type = 'register') {
         }
         else if (type === 'reset') {
             // Password reset link
-            const resetUrl = `http://localhost:3000/reset-password?email=${encodeURIComponent(to)}&token=${verificationCode}`;
+            const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+            const resetPath = process.env.RESET_PASSWORD_PATH || '/reset-password';
+            const resetUrl = `${frontendUrl}${resetPath}?email=${encodeURIComponent(to)}&token=${verificationCode}`;
             subject = 'Reset your GabayLakad Password';
             html = `<p>You requested a password reset.</p>
                 <p>Your password reset code is: <b>${verificationCode}</b></p>

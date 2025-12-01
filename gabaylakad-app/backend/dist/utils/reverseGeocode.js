@@ -23,8 +23,13 @@ function findNearestPOI(lat, lon, radiusMeters = 2000) {
     return __awaiter(this, void 0, void 0, function* () {
         try {
             // LocationIQ Nearby API
-            const token = 'pk.2f06bb4cec6052909ab17237f045e6a2';
-            const url = `https://us1.locationiq.com/v1/nearby.php?key=${token}&lat=${lat}&lon=${lon}&radius=${radiusMeters}&limit=10&format=json`;
+            const token = process.env.LOCATIONIQ_API_KEY;
+            if (!token) {
+                console.error('[findNearestPOI] Error: LOCATIONIQ_API_KEY is not set in environment variables');
+                return null;
+            }
+            const locationiqBaseUrl = process.env.LOCATIONIQ_BASE_URL || 'https://us1.locationiq.com';
+            const url = `${locationiqBaseUrl}/v1/nearby.php?key=${token}&lat=${lat}&lon=${lon}&radius=${radiusMeters}&limit=10&format=json`;
             console.log('[findNearestPOI] LocationIQ Request URL:', url);
             const response = yield axios_1.default.get(url);
             const results = response.data;
@@ -92,7 +97,7 @@ function haversineDistance(lat1, lon1, lat2, lon2) {
 function reverseGeocodeNominatim(lat, lon) {
     return __awaiter(this, void 0, void 0, function* () {
         try {
-            const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&addressdetails=1&extratags=1`;
+            const url = `${process.env.NOMINATIM_API_URL || 'https://nominatim.openstreetmap.org'}/reverse?format=jsonv2&lat=${lat}&lon=${lon}&addressdetails=1&extratags=1`;
             const response = yield axios_1.default.get(url, {
                 headers: {
                     'User-Agent': 'gabaylakad-app/1.0 (your@email.com)'

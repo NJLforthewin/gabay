@@ -238,7 +238,7 @@ const generateSpeedAnalysisChart = (journeys) => {
 // 6. MAIN PDF GENERATOR
 // ==========================================
 const generateHistoryPDF = (options) => __awaiter(void 0, void 0, void 0, function* () {
-    const { userId, startDate, endDate, adminEmail = 'gabaylakad.admin@example.com' } = options;
+    const { userId, startDate, endDate, adminEmail = process.env.ADMIN_EMAIL || 'gabaylakad.admin@example.com' } = options;
     // 1. Fetch Data
     const userResult = yield (0, db_1.query)('SELECT device_id, first_name, last_name, blind_full_name FROM user WHERE user_id = ?', [userId]);
     const userRows = Array.isArray(userResult.rows) ? userResult.rows : [];

@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 import cors from 'cors';
 import morgan from 'morgan';
+import pool from '../db/db';
 import authRoutes from './routes/authRoutes';
 import mainRoutes from './routes/mainRoutes';
 import deviceRoutes from './routes/deviceRoutes';
@@ -74,6 +75,27 @@ app.use('/api/legal', legalRoutes);
 
 app.get('/api/health', (req: Request, res: Response) => {
     res.status(200).json({ status: 'ok', message: 'API is running' });
+});
+
+app.get('/api/health/db', async (req: Request, res: Response) => {
+    try {
+        const [result] = await pool.query('SELECT 1 AS test');
+        res.status(200).json({ 
+            status: 'ok', 
+            message: 'Database connection successful',
+            host: process.env.DB_HOST,
+            database: process.env.DB_NAME
+        });
+    } catch (error) {
+        const errorMsg = error instanceof Error ? error.message : String(error);
+        res.status(500).json({ 
+            status: 'error',
+            message: 'Database connection failed',
+            error: errorMsg,
+            host: process.env.DB_HOST,
+            port: process.env.DB_PORT
+        });
+    }
 });
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {

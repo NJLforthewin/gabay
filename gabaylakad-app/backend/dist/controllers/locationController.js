@@ -73,8 +73,6 @@ const getDeviceInfoById = (req, res) => __awaiter(void 0, void 0, void 0, functi
 });
 exports.getDeviceInfoById = getDeviceInfoById;
 const getLocationHistoryBySerial = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _9;
-    console.log(`[LOCATION] getLocationHistoryBySerial called by user: ${(_9 = req.user) === null || _9 === void 0 ? void 0 : _9.userId}, serial: ${req.params.serial_number}`);
     const { serial_number } = req.params;
     if (!serial_number) {
         return res.status(400).json({ success: false, message: 'Missing serial_number parameter' });
@@ -129,9 +127,9 @@ const getLocationLogs = (req, res) => __awaiter(void 0, void 0, void 0, function
 exports.getLocationLogs = getLocationLogs;
 // Get latest device info including POI fields
 const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _10, _11, _12, _13, _14, _15, _16, _17;
-    console.log(`[LOCATION] getDeviceInfo called by user: ${(_10 = req.user) === null || _10 === void 0 ? void 0 : _10.userId}`);
-    const userId = (_11 = req.user) === null || _11 === void 0 ? void 0 : _11.userId;
+    var _9, _10, _11, _12, _13, _14, _15, _16;
+    console.log(`[LOCATION] getDeviceInfo called by user: ${(_9 = req.user) === null || _9 === void 0 ? void 0 : _9.userId}`);
+    const userId = (_10 = req.user) === null || _10 === void 0 ? void 0 : _10.userId;
     if (!userId) {
         return res.status(401).json({ message: 'Unauthorized: No userId in token' });
     }
@@ -153,14 +151,14 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
         }
         const device = rows[0];
         // If serial_number is missing, fetch from device table
-        let serial_number = (_12 = device.serial_number) !== null && _12 !== void 0 ? _12 : null;
+        let serial_number = (_11 = device.serial_number) !== null && _11 !== void 0 ? _11 : null;
         if (!serial_number && device.device_id) {
             const [devRows] = yield db_1.default.query('SELECT serial_number FROM device WHERE device_id = ?', [device.device_id]);
             if (devRows && devRows.length > 0) {
-                serial_number = (_13 = devRows[0].serial_number) !== null && _13 !== void 0 ? _13 : null;
+                serial_number = (_12 = devRows[0].serial_number) !== null && _12 !== void 0 ? _12 : null;
             }
         }
-        res.status(200).json(Object.assign(Object.assign({}, device), { street_name: (_14 = device.street_name) !== null && _14 !== void 0 ? _14 : null, place_name: (_15 = device.place_name) !== null && _15 !== void 0 ? _15 : null, context_tag: (_16 = device.context_tag) !== null && _16 !== void 0 ? _16 : null, city_name: (_17 = device.city_name) !== null && _17 !== void 0 ? _17 : null, serial_number: serial_number }));
+        res.status(200).json(Object.assign(Object.assign({}, device), { street_name: (_13 = device.street_name) !== null && _13 !== void 0 ? _13 : null, place_name: (_14 = device.place_name) !== null && _14 !== void 0 ? _14 : null, context_tag: (_15 = device.context_tag) !== null && _15 !== void 0 ? _15 : null, city_name: (_16 = device.city_name) !== null && _16 !== void 0 ? _16 : null, serial_number: serial_number }));
     }
     catch (error) {
         console.error('[getDeviceInfo Error]', error);
@@ -169,9 +167,9 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
 });
 exports.getDeviceInfo = getDeviceInfo;
 const getLocationHistory = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _18, _19;
-    console.log(`[LOCATION] getLocationHistory called by user: ${(_18 = req.user) === null || _18 === void 0 ? void 0 : _18.userId}`);
-    const userId = (_19 = req.user) === null || _19 === void 0 ? void 0 : _19.userId;
+    var _17, _18;
+    console.log(`[LOCATION] getLocationHistory called by user: ${(_17 = req.user) === null || _17 === void 0 ? void 0 : _17.userId}`);
+    const userId = (_18 = req.user) === null || _18 === void 0 ? void 0 : _18.userId;
     if (!userId) {
         return res.status(401).json({ success: false, message: 'Unauthorized: No userId in token' });
     }
@@ -194,8 +192,8 @@ const getLocationHistory = (req, res) => __awaiter(void 0, void 0, void 0, funct
 exports.getLocationHistory = getLocationHistory;
 // TODO: integrate with IoT device data stream
 const getAllLocations = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _20;
-    console.log(`[LOCATION] getAllLocations called by user: ${(_20 = req.user) === null || _20 === void 0 ? void 0 : _20.userId}`);
+    var _19;
+    console.log(`[LOCATION] getAllLocations called by user: ${(_19 = req.user) === null || _19 === void 0 ? void 0 : _19.userId}`);
     try {
         const [rows] = yield db_1.default.query('SELECT * FROM location');
         res.json(rows);
@@ -206,8 +204,8 @@ const getAllLocations = (req, res) => __awaiter(void 0, void 0, void 0, function
 });
 exports.getAllLocations = getAllLocations;
 const getLocationById = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _21;
-    console.log(`[LOCATION] getLocationById called by user: ${(_21 = req.user) === null || _21 === void 0 ? void 0 : _21.userId}, locationId: ${req.params.id}`);
+    var _20;
+    console.log(`[LOCATION] getLocationById called by user: ${(_20 = req.user) === null || _20 === void 0 ? void 0 : _20.userId}, locationId: ${req.params.id}`);
     try {
         const { id } = req.params;
         const [rows] = yield db_1.default.query('SELECT * FROM location WHERE location_id = ?', [id]);
@@ -243,7 +241,7 @@ const getLocationById = (req, res) => __awaiter(void 0, void 0, void 0, function
 });
 exports.getLocationById = getLocationById;
 const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _22;
+    var _21;
     try {
         // Accept and validate contextual fields for location tracking
         const { device_id, latitude, longitude, altitude, speed, heading, accuracy, signal_strength, street_name, city_name, place_name, context_tag, timestamp } = req.body;
@@ -255,7 +253,7 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
         try {
             const [deviceRows] = yield db_1.default.query('SELECT serial_number FROM device WHERE device_id = ?', [device_id]);
             if (deviceRows && deviceRows.length > 0) {
-                serial_number = (_22 = deviceRows[0].serial_number) !== null && _22 !== void 0 ? _22 : null;
+                serial_number = (_21 = deviceRows[0].serial_number) !== null && _21 !== void 0 ? _21 : null;
             }
             else {
                 serial_number = null;

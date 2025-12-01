@@ -16,8 +16,6 @@ exports.deleteDevice = exports.updateDevice = exports.createDevice = exports.get
 const db_1 = __importDefault(require("../../db/db"));
 // Get device by serial number
 const getDeviceBySerial = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a;
-    console.log(`[DEVICE] getDeviceBySerial called by user: ${(_a = req.user) === null || _a === void 0 ? void 0 : _a.userId}, serial: ${req.params.serial_number}`);
     try {
         const { serial_number } = req.params;
         const [rows] = yield db_1.default.query('SELECT * FROM device WHERE serial_number = ?', [serial_number]);
@@ -33,10 +31,9 @@ const getDeviceBySerial = (req, res) => __awaiter(void 0, void 0, void 0, functi
 exports.getDeviceBySerial = getDeviceBySerial;
 // TODO: integrate with IoT device data stream
 const getAllDevices = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _b, _c;
-    console.log(`[DEVICE] getAllDevices called by user: ${(_b = req.user) === null || _b === void 0 ? void 0 : _b.userId}`);
+    var _a;
     try {
-        const userId = (_c = req.user) === null || _c === void 0 ? void 0 : _c.userId;
+        const userId = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;
         let rows;
         if (userId) {
             [rows] = yield db_1.default.query('SELECT * FROM device WHERE user_id = ?', [userId]);
@@ -53,10 +50,9 @@ const getAllDevices = (req, res) => __awaiter(void 0, void 0, void 0, function* 
 });
 exports.getAllDevices = getAllDevices;
 const getDeviceById = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _d, _e;
-    console.log(`[DEVICE] getDeviceById called by user: ${(_d = req.user) === null || _d === void 0 ? void 0 : _d.userId}, deviceId: ${req.params.id}`);
+    var _b;
     try {
-        const userId = (_e = req.user) === null || _e === void 0 ? void 0 : _e.userId;
+        const userId = (_b = req.user) === null || _b === void 0 ? void 0 : _b.userId;
         const { id } = req.params;
         let rows;
         if (userId) {
@@ -77,19 +73,9 @@ const getDeviceById = (req, res) => __awaiter(void 0, void 0, void 0, function* 
 });
 exports.getDeviceById = getDeviceById;
 const createDevice = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _f, _g;
-    console.log(`[DEVICE] createDevice called by user: ${(_f = req.user) === null || _f === void 0 ? void 0 : _f.userId}`);
+    var _c;
     try {
-        const device = req.body;
-        const [result] = yield db_1.default.query('INSERT INTO device SET ?', [device]);
-        const insertResult = result;
-        res.status(201).json(Object.assign({ device_id: insertResult.insertId }, device));
-    }
-    catch (error) {
-        res.status(500).json({ message: 'Database error', error });
-    }
-    try {
-        const userId = (_g = req.user) === null || _g === void 0 ? void 0 : _g.userId;
+        const userId = (_c = req.user) === null || _c === void 0 ? void 0 : _c.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const device = Object.assign(Object.assign({}, req.body), { user_id: userId });
@@ -103,22 +89,9 @@ const createDevice = (req, res) => __awaiter(void 0, void 0, void 0, function* (
 });
 exports.createDevice = createDevice;
 const updateDevice = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _h, _j;
-    console.log(`[DEVICE] updateDevice called by user: ${(_h = req.user) === null || _h === void 0 ? void 0 : _h.userId}, deviceId: ${req.params.id}`);
+    var _d;
     try {
-        const { id } = req.params;
-        const device = req.body;
-        const [result] = yield db_1.default.query('UPDATE device SET ? WHERE device_id = ?', [device, id]);
-        const updateResult = result;
-        if (updateResult.affectedRows === 0)
-            return res.status(404).json({ message: 'Device not found' });
-        res.json(Object.assign({ device_id: id }, device));
-    }
-    catch (error) {
-        res.status(500).json({ message: 'Database error', error });
-    }
-    try {
-        const userId = (_j = req.user) === null || _j === void 0 ? void 0 : _j.userId;
+        const userId = (_d = req.user) === null || _d === void 0 ? void 0 : _d.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
@@ -135,10 +108,9 @@ const updateDevice = (req, res) => __awaiter(void 0, void 0, void 0, function* (
 });
 exports.updateDevice = updateDevice;
 const deleteDevice = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _k, _l;
-    console.log(`[DEVICE] deleteDevice called by user: ${(_k = req.user) === null || _k === void 0 ? void 0 : _k.userId}, deviceId: ${req.params.id}`);
+    var _e;
     try {
-        const userId = (_l = req.user) === null || _l === void 0 ? void 0 : _l.userId;
+        const userId = (_e = req.user) === null || _e === void 0 ? void 0 : _e.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;

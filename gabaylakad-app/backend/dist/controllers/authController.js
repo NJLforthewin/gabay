@@ -80,10 +80,7 @@ const changePassword = (req, res) => __awaiter(void 0, void 0, void 0, function*
     var _a;
     const userId = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;
     const { currentPassword, newPassword } = req.body;
-    console.log('[changePassword] userId:', userId);
-    console.log('[changePassword] req.body:', req.body);
     if (!userId || !currentPassword || !newPassword) {
-        console.warn('[changePassword] Missing required fields:', { userId, currentPassword, newPassword });
         return res.status(400).json({ message: 'Missing required fields' });
     }
     try {
@@ -135,35 +132,28 @@ function generateRefreshToken() {
 }
 const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const { email, password } = req.body;
-    console.log('[LOGIN] Request received:', { email });
     if (!email || !password) {
-        const msg = '[LOGIN] Missing email or password';
-        console.warn(msg);
+        const msg = 'Missing email or password';
         res.setHeader('X-Login-Error', msg);
         return res.status(400).json({ message: 'Please fill in all fields' });
     }
     try {
         const result = yield (0, db_1.query)('SELECT * FROM user WHERE email = ?', [email]);
         const rows = Array.isArray(result.rows) ? result.rows : [];
-        console.log('[LOGIN] DB user lookup result:', rows);
         const user = rows[0];
         if (!user) {
-            const msg = '[LOGIN] User not found for email: ' + email;
-            console.warn(msg);
+            const msg = 'User not found';
             res.setHeader('X-Login-Error', msg);
             return res.status(404).json({ message: 'User not found!' });
         }
         if (!user.is_verified) {
-            const msg = '[LOGIN] User not verified: ' + email;
-            console.warn(msg);
+            const msg = 'User email not verified';
             res.setHeader('X-Login-Error', msg);
             return res.status(401).json({ message: 'Please verify your email before logging in.', token: null });
         }
         const isPasswordValid = yield bcrypt_1.default.compare(password, user.password);
-        console.log('[LOGIN] Password valid:', isPasswordValid);
         if (!isPasswordValid) {
-            const msg = '[LOGIN] Incorrect password for email: ' + email;
-            console.warn(msg);
+            const msg = 'Invalid credentials';
             res.setHeader('X-Login-Error', msg);
             return res.status(401).json({ message: 'Incorrect password!', token: null });
         }
@@ -342,7 +332,6 @@ const forgotPassword = (req, res) => __awaiter(void 0, void 0, void 0, function*
         const rows = Array.isArray(result.rows) ? result.rows : [];
         const user = rows[0];
         if (!user) {
-            console.warn(`Forgot password: No user found for email ${email}`);
             return res.status(200).json({ message: 'If your email exists, you will receive a reset link.' });
         }
         const rawToken = crypto_1.default.randomBytes(32).toString('hex');
@@ -350,9 +339,6 @@ const forgotPassword = (req, res) => __awaiter(void 0, void 0, void 0, function*
         const expires = (_c = new Date(Date.now() + 15 * 60 * 1000)) !== null && _c !== void 0 ? _c : null; // 15 min
         const userId = (_d = user.user_id) !== null && _d !== void 0 ? _d : null;
         if (hashedToken === undefined || expires === undefined || userId === undefined) {
-            console.error('Forgot password: One or more parameters for DB update are undefined', {
-                hashedToken, expires, userId
-            });
             return res.status(500).json({ message: 'Internal error: missing parameters for password reset.' });
         }
         yield (0, db_1.query)('UPDATE user SET reset_token = ?, reset_token_expires = ? WHERE user_id = ?', [hashedToken, expires, userId]);

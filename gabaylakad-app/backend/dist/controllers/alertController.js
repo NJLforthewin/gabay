@@ -15,28 +15,24 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.deleteAlert = exports.updateAlert = exports.createAlert = exports.getAlertById = exports.getAllAlerts = void 0;
 const db_1 = __importDefault(require("../../db/db"));
 const getAllAlerts = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a, _b;
-    console.log(`[ALERT] getAllAlerts called by user: ${(_a = req.user) === null || _a === void 0 ? void 0 : _a.userId}`);
+    var _a;
     try {
-        const userId = (_b = req.user) === null || _b === void 0 ? void 0 : _b.userId;
+        const userId = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;
         if (!userId) {
-            console.error('[ALERT] getAllAlerts: Missing userId in request');
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         }
         const [rows] = yield db_1.default.query('SELECT * FROM alert WHERE user_id = ?', [userId]);
         res.json(rows);
     }
     catch (error) {
-        console.error('[ALERT] getAllAlerts: Database error', error);
         res.status(500).json({ message: 'Database error', error: error instanceof Error ? error.message : error });
     }
 });
 exports.getAllAlerts = getAllAlerts;
 const getAlertById = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _c, _d;
-    console.log(`[ALERT] getAlertById called by user: ${(_c = req.user) === null || _c === void 0 ? void 0 : _c.userId}, alertId: ${req.params.id}`);
+    var _b;
     try {
-        const userId = (_d = req.user) === null || _d === void 0 ? void 0 : _d.userId;
+        const userId = (_b = req.user) === null || _b === void 0 ? void 0 : _b.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
@@ -52,14 +48,12 @@ const getAlertById = (req, res) => __awaiter(void 0, void 0, void 0, function* (
 });
 exports.getAlertById = getAlertById;
 const createAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _e, _f;
-    console.log(`[ALERT] createAlert called by user: ${(_e = req.user) === null || _e === void 0 ? void 0 : _e.userId}`);
+    var _c;
     try {
-        const userId = (_f = req.user) === null || _f === void 0 ? void 0 : _f.userId;
+        const userId = (_c = req.user) === null || _c === void 0 ? void 0 : _c.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const alert = Object.assign(Object.assign({}, req.body), { user_id: userId });
-        console.log('Received alert payload:', alert);
         const [result] = yield db_1.default.query('INSERT INTO alert SET ?', [alert]);
         const insertResult = result;
         // Also insert into emergency_log if alert_type is Emergency
@@ -71,7 +65,6 @@ const createAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* ()
                     alert.status || null,
                     alert.trigger_type || null
                 ]);
-                console.log('[ALERT] Emergency event also written to emergency_log.');
                 // Emit real-time emergency alert via socket
                 const io = req.app.get('io');
                 if (io) {
@@ -83,11 +76,10 @@ const createAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* ()
                         status: alert.status || null,
                         timestamp: new Date().toISOString()
                     });
-                    console.log(`🚨 Emitting emergency_alert for device ${alert.device_id}`);
                 }
             }
             catch (elogErr) {
-                console.error('[ALERT] Failed to write to emergency_log:', elogErr);
+                // Failed to write to emergency_log
             }
         }
         res.status(201).json(Object.assign({ alert_id: insertResult.insertId }, alert));
@@ -98,10 +90,9 @@ const createAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* ()
 });
 exports.createAlert = createAlert;
 const updateAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _g, _h;
-    console.log(`[ALERT] updateAlert called by user: ${(_g = req.user) === null || _g === void 0 ? void 0 : _g.userId}, alertId: ${req.params.id}`);
+    var _d;
     try {
-        const userId = (_h = req.user) === null || _h === void 0 ? void 0 : _h.userId;
+        const userId = (_d = req.user) === null || _d === void 0 ? void 0 : _d.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
@@ -118,10 +109,9 @@ const updateAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* ()
 });
 exports.updateAlert = updateAlert;
 const deleteAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _j, _k;
-    console.log(`[ALERT] deleteAlert called by user: ${(_j = req.user) === null || _j === void 0 ? void 0 : _j.userId}, alertId: ${req.params.id}`);
+    var _e;
     try {
-        const userId = (_k = req.user) === null || _k === void 0 ? void 0 : _k.userId;
+        const userId = (_e = req.user) === null || _e === void 0 ? void 0 : _e.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;

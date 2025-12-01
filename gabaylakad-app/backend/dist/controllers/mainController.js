@@ -10,11 +10,12 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.exportHistory = exports.history = exports.getUserProfile = exports.dashboard = exports.updateProfile = void 0;
+const db_1 = require("../utils/db");
+const exportService_1 = require("../services/exportService");
 const updateProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a, _b;
-    console.log(`[MAIN] updateProfile called by user: ${(_a = req.user) === null || _a === void 0 ? void 0 : _a.userId}`);
+    var _a;
     try {
-        const userId = (_b = req.user) === null || _b === void 0 ? void 0 : _b.userId;
+        const userId = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;
         if (!userId) {
             return res.status(401).json({ message: 'Unauthorized' });
         }
@@ -55,16 +56,11 @@ const updateProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* 
     }
 });
 exports.updateProfile = updateProfile;
-const db_1 = require("../utils/db");
-const exportService_1 = require("../services/exportService");
 const dashboard = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _c, _d;
-    console.log(`[MAIN] dashboard called by user: ${(_c = req.user) === null || _c === void 0 ? void 0 : _c.userId}`);
+    var _b;
     try {
-        const userId = (_d = req.user) === null || _d === void 0 ? void 0 : _d.userId;
-        console.log('[DASHBOARD] Incoming request. Decoded userId:', userId);
+        const userId = (_b = req.user) === null || _b === void 0 ? void 0 : _b.userId;
         if (!userId) {
-            console.error('[DASHBOARD] Unauthorized: No userId in token. Raw req.user:', req.user);
             res.setHeader('X-Login-Error', '[DASHBOARD] Unauthorized: No userId in token');
             return res.status(401).json({ message: 'Unauthorized', details: 'No userId in token', rawUser: req.user });
         }
@@ -140,8 +136,8 @@ const dashboard = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
 });
 exports.dashboard = dashboard;
 const getUserProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _e, _f;
-    const userId = (_e = req.user) === null || _e === void 0 ? void 0 : _e.userId;
+    var _c, _d;
+    const userId = (_c = req.user) === null || _c === void 0 ? void 0 : _c.userId;
     if (!userId) {
         return res.status(401).json({ message: 'Unauthorized' });
     }
@@ -157,7 +153,7 @@ const getUserProfile = (req, res) => __awaiter(void 0, void 0, void 0, function*
         if (user && user.device_id) {
             const deviceRes = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
             const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
-            serial_number = ((_f = deviceRows[0]) === null || _f === void 0 ? void 0 : _f.serial_number) || null;
+            serial_number = ((_d = deviceRows[0]) === null || _d === void 0 ? void 0 : _d.serial_number) || null;
         }
         res.json(Object.assign(Object.assign({}, user), { serial_number, password_changed_at: user.password_changed_at || null }));
     }
@@ -190,10 +186,9 @@ const history = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
 });
 exports.history = history;
 const exportHistory = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _g, _h;
-    console.log(`[MAIN] exportHistory called by user: ${(_g = req.user) === null || _g === void 0 ? void 0 : _g.userId}`);
+    var _e;
     try {
-        const userId = (_h = req.user) === null || _h === void 0 ? void 0 : _h.userId;
+        const userId = (_e = req.user) === null || _e === void 0 ? void 0 : _e.userId;
         if (!userId) {
             return res.status(401).json({ message: 'Unauthorized' });
         }
@@ -208,7 +203,7 @@ const exportHistory = (req, res) => __awaiter(void 0, void 0, void 0, function* 
                     message: 'Export limited to 30 days maximum. For data older than 30 days, please contact the administrator.',
                     maxDays: 30,
                     requestedDays: diffInDays,
-                    adminEmail: 'gabaylakad.admin@example.com'
+                    adminEmail: process.env.ADMIN_EMAIL || 'gabaylakad.admin@example.com'
                 });
             }
         }
@@ -217,7 +212,7 @@ const exportHistory = (req, res) => __awaiter(void 0, void 0, void 0, function* 
             userId,
             startDate,
             endDate,
-            adminEmail: 'gabaylakad.admin@example.com'
+            adminEmail: process.env.ADMIN_EMAIL || 'gabaylakad.admin@example.com'
         });
         // Send PDF as response
         res.setHeader('Content-Type', 'application/pdf');

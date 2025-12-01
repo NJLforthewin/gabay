@@ -16,28 +16,24 @@ exports.deleteReflector = exports.updateReflector = exports.createReflector = ex
 const db_1 = __importDefault(require("../../db/db"));
 // TODO: integrate with IoT device data stream
 const getAllReflectors = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a, _b;
-    console.log(`[REFLECTOR] getAllReflectors called by user: ${(_a = req.user) === null || _a === void 0 ? void 0 : _a.userId}`);
+    var _a;
     try {
-        const userId = (_b = req.user) === null || _b === void 0 ? void 0 : _b.userId;
+        const userId = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;
         if (!userId) {
-            console.error('[REFLECTOR] getAllReflectors: Missing userId in request');
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         }
         const [rows] = yield db_1.default.query('SELECT * FROM reflector WHERE user_id = ?', [userId]);
         res.json(rows);
     }
     catch (error) {
-        console.error('[REFLECTOR] getAllReflectors: Database error', error);
         res.status(500).json({ message: 'Database error', error: error instanceof Error ? error.message : error });
     }
 });
 exports.getAllReflectors = getAllReflectors;
 const getReflectorById = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _c, _d;
-    console.log(`[REFLECTOR] getReflectorById called by user: ${(_c = req.user) === null || _c === void 0 ? void 0 : _c.userId}, reflectorId: ${req.params.id}`);
+    var _b;
     try {
-        const userId = (_d = req.user) === null || _d === void 0 ? void 0 : _d.userId;
+        const userId = (_b = req.user) === null || _b === void 0 ? void 0 : _b.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
@@ -53,10 +49,9 @@ const getReflectorById = (req, res) => __awaiter(void 0, void 0, void 0, functio
 });
 exports.getReflectorById = getReflectorById;
 const createReflector = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _e, _f;
-    console.log(`[REFLECTOR] createReflector called by user: ${(_e = req.user) === null || _e === void 0 ? void 0 : _e.userId}`);
+    var _c;
     try {
-        const userId = (_f = req.user) === null || _f === void 0 ? void 0 : _f.userId;
+        const userId = (_c = req.user) === null || _c === void 0 ? void 0 : _c.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const reflector = Object.assign(Object.assign({}, req.body), { user_id: userId });
@@ -70,10 +65,9 @@ const createReflector = (req, res) => __awaiter(void 0, void 0, void 0, function
 });
 exports.createReflector = createReflector;
 const updateReflector = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _g, _h;
-    console.log(`[REFLECTOR] updateReflector called by user: ${(_g = req.user) === null || _g === void 0 ? void 0 : _g.userId}, reflectorId: ${req.params.id}`);
+    var _d;
     try {
-        const userId = (_h = req.user) === null || _h === void 0 ? void 0 : _h.userId;
+        const userId = (_d = req.user) === null || _d === void 0 ? void 0 : _d.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
@@ -90,10 +84,9 @@ const updateReflector = (req, res) => __awaiter(void 0, void 0, void 0, function
 });
 exports.updateReflector = updateReflector;
 const deleteReflector = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _j, _k;
-    console.log(`[REFLECTOR] deleteReflector called by user: ${(_j = req.user) === null || _j === void 0 ? void 0 : _j.userId}, reflectorId: ${req.params.id}`);
+    var _e;
     try {
-        const userId = (_k = req.user) === null || _k === void 0 ? void 0 : _k.userId;
+        const userId = (_e = req.user) === null || _e === void 0 ? void 0 : _e.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
