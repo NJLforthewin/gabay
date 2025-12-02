@@ -5,9 +5,9 @@
 [build.environment]
   NODE_VERSION = "18"
   NODE_ENV = "production"
-  REACT_APP_BACKEND_URL = "https://gabaylakad-backend.onrender.com"
+  REACT_APP_BACKEND_URL = "https://gabay-backend.onrender.com"
   REACT_APP_FRONTEND_URL = "https://gabaylakad.netlify.app"
-  REACT_APP_API_URL = "https://gabaylakad-backend.onrender.com"
+  REACT_APP_API_URL = "https://gabay-backend.onrender.com"
   REACT_APP_MAPBOX_TOKEN = "pk.eyJ1Ijoia29raWEtMTEiLCJhIjoiY21odXFtaTRsMDNjNTJqcXA2YWx0aWljNiJ9.XkKqhoDO6qleSsRNINbfMw"
   REACT_APP_AVATAR_API_URL = "https://ui-avatars.com/api"
   REACT_APP_LEAFLET_CDN_URL = "https://unpkg.com/leaflet@1.9.4/dist"
