@@ -61,30 +61,22 @@ export const getSensorLog = async (req: AuthRequest, res: Response) => {
         
         // Fetch the latest 20 sensor events for THIS user's device only
         const [rows] = await pool.query(`
-            SELECT al.id, al.device_id, d.serial_number, al.event_type, al.payload, al.timestamp
-            FROM activity_log al
-            JOIN device d ON al.device_id = d.device_id
-            WHERE al.device_id = ?
-            ORDER BY al.timestamp DESC
+            SELECT sl.sens_log_id as id, sl.device_id, d.serial_number, sl.sensor_type, sl.sensor_value, sl.timestamp
+            FROM sensor_log sl
+            JOIN device d ON sl.device_id = d.device_id
+            WHERE sl.device_id = ?
+            ORDER BY sl.timestamp DESC
             LIMIT 20
         `, [deviceId]);
-        // Parse payload JSON and flatten for frontend
-        const data = (rows as RowDataPacket[]).map(row => {
-            let payload = {};
-            try {
-                payload = row.payload ? JSON.parse(row.payload) : {};
-            } catch (e) {
-                payload = {};
-            }
-            return {
-                id: row.id,
-                device_id: row.device_id,
-                serial_number: row.serial_number,
-                event_type: row.event_type,
-                ...payload,
-                timestamp: row.timestamp
-            };
-        });
+        // Format response
+        const data = (rows as RowDataPacket[]).map(row => ({
+            id: row.id,
+            device_id: row.device_id,
+            serial_number: row.serial_number,
+            sensor_type: row.sensor_type,
+            sensor_value: row.sensor_value,
+            timestamp: row.timestamp
+        }));
         res.status(200).json({ success: true, data });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Failed to fetch sensor log', error: error instanceof Error ? error.message : error });

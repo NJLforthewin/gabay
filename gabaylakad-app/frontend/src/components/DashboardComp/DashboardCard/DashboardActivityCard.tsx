@@ -8,8 +8,19 @@ import { fetchWithAuth } from '../../../utils/fetchWithAuth';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const fetchActivity = async () => {
-  const res = await fetchWithAuth('/api/dashboard/activity');
-  return await res.json();
+  try {
+    const res = await fetchWithAuth('/api/dashboard/activity');
+    if (!res.ok) {
+      if (res.status === 404) {
+        return { data: [] }; // No device - return empty data
+      }
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return await res.json();
+  } catch (err) {
+    console.error('[DashboardActivityCard] Fetch error:', err);
+    return { data: [] }; // Return empty data on error
+  }
 };
 
 const DashboardActivityCard: React.FC = () => {

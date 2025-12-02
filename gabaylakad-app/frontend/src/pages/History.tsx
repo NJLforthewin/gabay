@@ -192,7 +192,16 @@ export default function HistoryPage() {
     const fetchAll = async () => {
       try {
         const profileRes = await fetchWithAuth('/api/profile');
-        if (!profileRes || !profileRes.ok) throw new Error('Failed to fetch user profile');
+        if (!profileRes || !profileRes.ok) {
+          // No device, set empty data
+          setSensorLogs([]);
+          setEmergencyHistory([]);
+          setLocationTracking([]);
+          setActivityTimeline([]);
+          setSummaryCards([]);
+          return;
+        }
+        
         const profile = await profileRes.json();
         const deviceId = profile.device_id || profile.data?.device_id;
         let serialNumber = profile.serial_number || profile.data?.serial_number;
@@ -201,7 +210,15 @@ export default function HistoryPage() {
           serialNumber = sessionStorage.getItem('deviceSerial') || localStorage.getItem('deviceSerial');
         }
         
-        if (!deviceId && !serialNumber) throw new Error('No device assigned to user.');
+        if (!deviceId && !serialNumber) {
+          // No device assigned, set empty data silently
+          setSensorLogs([]);
+          setEmergencyHistory([]);
+          setLocationTracking([]);
+          setActivityTimeline([]);
+          setSummaryCards([]);
+          return;
+        }
 
         const [sensorRes, emergencyRes, locationRes, activityRes, statsRes] = await Promise.all([
           fetchWithAuth(`/api/dashboard/sensor${buildQuery(params)}`),
@@ -215,45 +232,49 @@ export default function HistoryPage() {
           }),
         ]);
 
-        if (!sensorRes?.ok || !emergencyRes?.ok || !locationRes?.ok || !activityRes?.ok || !statsRes?.ok) {
-            throw new Error('Failed to fetch one or more data sources');
-        }
+        // Helper function to safely parse and map data
+        const parseData = async (res: Response | null, mapper: (row: any) => any): Promise<any[]> => {
+          if (!res?.ok) return [];
+          try {
+            const json = await res.json();
+            return Array.isArray(json.data) ? json.data.map(mapper) : [];
+          } catch (e) {
+            return [];
+          }
+        };
 
-        const sensorData = await sensorRes.json();
-        const emergencyData = await emergencyRes.json();
-        const locationData = await locationRes.json();
-        const activityData = await activityRes.json();
-        const statsData = await statsRes.json();
-
-        setSensorLogs(Array.isArray(sensorData.data) ? sensorData.data.map((row: any) => ({
+        // Parse each response, defaulting to empty array on error
+        setSensorLogs(await parseData(sensorRes, (row: any) => ({
             id: row.id || Math.random().toString(),
             eventType: row.event_type || row.type || '-',
             details: row.details || row.value || row.sensor_value || JSON.stringify(row.payload || {}),
             timestamp: row.timestamp || '-',
-        })) : []);
+        })));
 
-        setEmergencyHistory(Array.isArray(emergencyData.data) ? emergencyData.data.map((row: any) => ({
+        setEmergencyHistory(await parseData(emergencyRes, (row: any) => ({
             id: row.id || Math.random().toString(),
             type: row.event_type || '-',
             triggeredBy: row.triggered_by || '-',
             status: row.status || '-',
             timestamp: row.timestamp || '-',
-        })) : []);
+        })));
 
-        setLocationTracking(Array.isArray(locationData.data) ? locationData.data.map((row: any) => ({
+        setLocationTracking(await parseData(locationRes, (row: any) => ({
             id: row.id || Math.random().toString(),
             street: row.street_name || '-',
             place: row.place_name || '-',
             barangay: row.barangay || row.city_name || '-',
             timestamp: row.timestamp || '-',
-        })) : []);
+        })));
 
-        setActivityTimeline(Array.isArray(activityData.data) ? activityData.data.map((row: any) => ({
+        setActivityTimeline(await parseData(activityRes, (row: any) => ({
             activity: row.activity_type || row.event_type || row.type || '-',
             dateTime: row.timestamp || '-',
-        })) : []);
+        })));
 
-        if (statsData && statsData.data) {
+        // Handle stats
+        const statsData = statsRes?.ok ? await statsRes.json() : null;
+        if (statsData?.data) {
           const stats: HistoryStatsResponse = statsData.data;
           setHistoryStats(stats);
           const formatted = formatHistoryStats(stats);
@@ -261,10 +282,17 @@ export default function HistoryPage() {
         } else {
           setSummaryCards([]);
         }
+        
+        setError(""); // Clear any previous errors
 
       } catch (err: any) {
         console.error('Error fetching data:', err);
-        setError(err?.message || "Failed to fetch data");
+        // Set empty states on error instead of showing error message
+        setSensorLogs([]);
+        setEmergencyHistory([]);
+        setLocationTracking([]);
+        setActivityTimeline([]);
+        setSummaryCards([]);
       } finally {
         setLoading(false);
       }

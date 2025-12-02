@@ -92,8 +92,6 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
 
        {/* Timeline List - Content Area */}
        <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', p: 0, minHeight: 0, minWidth: 0, ...(isDark ? scrollbarStylesDark : scrollbarStyles) }}>
-        {error && <Box p={2}><Typography color="error">{error}</Typography></Box>}
-        
         {loading ? (
            <Stack p={3} spacing={3}>
              {[1,2,3].map(i => <Box key={i} sx={{ height: 40, bgcolor: isDark ? '#2C2C2E' : '#F2F2F7', borderRadius: 2 }} />)}

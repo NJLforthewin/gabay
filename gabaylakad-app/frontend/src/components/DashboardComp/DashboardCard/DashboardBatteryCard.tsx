@@ -7,8 +7,18 @@ import { fetchWithAuth } from '../../../utils/fetchWithAuth';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const fetchBattery = async () => {
-  const res = await fetchWithAuth('/api/dashboard/battery');
-  return await res.json();
+  try {
+    const res = await fetchWithAuth('/api/dashboard/battery');
+    if (!res.ok) {
+      if (res.status === 404) {
+        return { data: [] }; // No device - return empty data
+      }
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return await res.json();
+  } catch (error) {
+    return { data: [] }; // Return empty data on error
+  }
 };
 
 const DashboardBatteryCard: React.FC = () => {

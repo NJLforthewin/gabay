@@ -8,6 +8,9 @@ npm start
 cd gabaylakad-app/backend
 npm start
 
+cd "/c/Users/RYZEN 7/Desktop/redis"
+./redis-server.exe
+
 cd gabaylakad-app/mobile
 npm start
 
@@ -19,6 +22,12 @@ cd gabaylakad-app/backend/db
 USE gabalakad_database; 
 
 gabay_database
+
+# Adds ONLY frontend changes
+git add gabaylakad-app/frontend
+
+# Adds ONLY backend changes
+git add gabaylakad-app/backend
 
 cd gabaylakad-app/frontend
 # For local development only:
@@ -42,8 +51,7 @@ npm run dev
 
 npm start
 
-cd "/c/Users/RYZEN 7/Desktop/redis"
-./redis-server.exe
+
 
 Frontend:
 Category	Technology

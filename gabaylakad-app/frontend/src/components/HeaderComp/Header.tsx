@@ -76,11 +76,18 @@ const Header: React.FC<any> = ({ sx, onStartTour, ...otherProps }) => {
     setLoadingAlerts(true);
     try {
       const res = await fetchWithAuth('/api/dashboard/emergency');
+      if (!res.ok) {
+        if (res.status === 404) {
+          setAlerts([]); // No device - no alerts
+          return;
+        }
+        throw new Error(`HTTP ${res.status}`);
+      }
       const data = await res.json();
       let arr = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : (data ? [data] : []);
       setAlerts(arr.slice(0, 5));
-    } catch {
-      setAlerts([]);
+    } catch (err) {
+      setAlerts([]); // On error, show no alerts
     }
     setLoadingAlerts(false);
   };

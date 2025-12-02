@@ -44,10 +44,8 @@ const HistorySidebar: React.FC<HistorySidebarProps> = ({
         </Typography>
         
         {/* Content Area - Only values load, labels stay visible */}
-        {error ? (
-          <Alert severity="error" sx={{ borderRadius: '12px' }}>{error}</Alert>
-        ) : (
-          <Stack spacing={0} divider={<Divider sx={{ my: 1, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.04)' }} />}>
+        {/* Always show labels and values, errors treated as empty state with skeleton */}
+        <Stack spacing={0} divider={<Divider sx={{ my: 1, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.04)' }} />}>
             {/* Row 1: Peak Time - Label always visible, fixed height prevents jumping */}
             <Stack direction="row" alignItems="center" spacing={2} sx={{ py: 1.5, minHeight: 26 }}>
               <Box sx={{ width: 50, height: 26, borderRadius: '10px', background: 'linear-gradient(135deg, #FF9500 0%, rgba(255,149,0,0.6) 100%)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(255,149,0,0.3)', flexShrink: 0 }}>
@@ -97,16 +95,13 @@ const HistorySidebar: React.FC<HistorySidebarProps> = ({
               </Box>
             </Stack>
           </Stack>
-        )}
       </Paper>
 
       {/* Mobile Card Layout */}
       {isMobile && (
         <Stack spacing={1.5} sx={{ width: '100%' }}>
-          {error ? (
-            <Alert severity="error" sx={{ borderRadius: '12px' }}>{error}</Alert>
-          ) : (
-            <>
+          {/* Always show cards, errors treated as empty state with skeleton */}
+          <>
               {/* Mobile Card 1: Peak Time - Label always visible */}
               <Paper sx={{ p: 2, borderRadius: '16px', background: isDark ? '#1C1C1E' : '#FFFFFF', boxShadow: isDark ? 'none' : '0 4px 12px rgba(0,0,0,0.05)', border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)', textAlign: 'center' }}>
                 <Box sx={{ width: 40, height: 40, borderRadius: '10px', background: 'linear-gradient(135deg, #FF9500 0%, rgba(255,149,0,0.6) 100%)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', mb: 1, boxShadow: '0 4px 10px rgba(255,149,0,0.3)' }}>
@@ -148,7 +143,6 @@ const HistorySidebar: React.FC<HistorySidebarProps> = ({
                 {loading ? <Box sx={{ width: '60%', height: 18, mt: 1, borderRadius: 1, bgcolor: isDark ? '#2C2C2E' : '#F2F2F7', mx: 'auto' }} /> : <Typography variant="body2" fontWeight={700} color={isDark ? '#FFF' : '#1C1C1E'} sx={{ mt: 0.5 }}>{summary?.deviceUptime?.display || '-'}</Typography>}
               </Paper>
             </>
-          )}
         </Stack>
       )}
     </Stack>

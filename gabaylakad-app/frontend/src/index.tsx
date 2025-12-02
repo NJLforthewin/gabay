@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import './utils/logger'; // Initialize logger (disables console in production)
 import App from './App';
 import './styles/index.css';
 

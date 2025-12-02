@@ -8,8 +8,18 @@ import { Scrollbar } from 'react-scrollbars-custom';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
 
 const fetchSensorData = async () => {
-  const res = await fetchWithAuth('/api/dashboard/sensor');
-  return await res.json();
+  try {
+    const res = await fetchWithAuth('/api/dashboard/sensor');
+    if (!res.ok) {
+      if (res.status === 404) {
+        return { data: [] }; // No device - return empty data
+      }
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return await res.json();
+  } catch (error) {
+    return { data: [] }; // Return empty data on error
+  }
 };
 
 const DashboardSensorCard: React.FC = () => {

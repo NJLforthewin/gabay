@@ -7,8 +7,18 @@ import LocationOnIcon from '@mui/icons-material/LocationOn';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
 
 const fetchLocation = async () => {
-  const res = await fetchWithAuth('/api/dashboard/location');
-  return await res.json();
+  try {
+    const res = await fetchWithAuth('/api/dashboard/location');
+    if (!res.ok) {
+      if (res.status === 404) {
+        return { data: [] }; // No device - return empty data
+      }
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return await res.json();
+  } catch (error) {
+    return { data: [] }; // Return empty data on error
+  }
 };
 
 const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumber }) => {

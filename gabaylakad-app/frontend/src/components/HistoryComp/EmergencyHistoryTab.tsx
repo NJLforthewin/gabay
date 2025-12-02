@@ -120,9 +120,7 @@ const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading
         </Typography>
       </Box>
 
-      {error && <Typography color="error">{error}</Typography>}
-      
-      {/* Content Area - Only this loads/animates */}
+      {/* Content Area - Only this loads/animates, errors treated as empty state with skeleton */}
       <Stack spacing={1.5} sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0, minWidth: 0, ...(isDark ? scrollbarStylesDark : scrollbarStyles) }}>
         {loading ? (
            [1,2,3,4].map(i => <Box key={i} sx={{ height: 60, bgcolor: isDark ? '#2C2C2E' : '#F2F2F7', borderRadius: '16px' }} />)

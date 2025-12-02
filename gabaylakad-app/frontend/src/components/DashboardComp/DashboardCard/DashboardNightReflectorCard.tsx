@@ -6,8 +6,18 @@ import HighlightIcon from '@mui/icons-material/Highlight';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
 
 const fetchNightReflector = async () => {
-  const res = await fetchWithAuth('/api/dashboard/nightreflector');
-  return await res.json();
+  try {
+    const res = await fetchWithAuth('/api/dashboard/nightreflector');
+    if (!res.ok) {
+      if (res.status === 404) {
+        return { data: [] }; // No device - return empty data
+      }
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return await res.json();
+  } catch (error) {
+    return { data: [] }; // Return empty data on error
+  }
 };
 
 const DashboardNightReflectorCard: React.FC = () => {

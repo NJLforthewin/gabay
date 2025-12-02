@@ -227,13 +227,13 @@ export default function AccountThreePanelLayout({ user, setUser, onClose }: { us
         display: 'flex',
         flexDirection: 'column',
         // Dimensions
-        width: 1000,
-        height: 700,
+        width: { xs: '100vw', sm: '100vw', md: 1000 },
+        height: { xs: '100vh', sm: '100vh', md: 700 },
         maxWidth: '95vw',
         maxHeight: '90vh',
         // Styling
         m: '0 auto',
-        borderRadius: 4, 
+        borderRadius: { xs: 0, md: 4 },
         overflow: 'hidden',
         position: 'relative',
         bgcolor: PANEL_3_BG, // Use Theme Color
@@ -270,8 +270,8 @@ export default function AccountThreePanelLayout({ user, setUser, onClose }: { us
         {/* PANEL 1: CATEGORIES */}
         <Box
           sx={{
-            width: 240,
-            minWidth: 240,
+            width: { xs: 100, md: 240 },
+            minWidth: { xs: 100, md: 240 },
             bgcolor: PANEL_1_BG, 
             borderRight: 1,
             borderColor: 'divider',
@@ -280,7 +280,7 @@ export default function AccountThreePanelLayout({ user, setUser, onClose }: { us
             py: 3,
           }}
         >
-          <Typography variant="h6" fontWeight={700} sx={{ px: 3, mb: 2, color: 'text.primary', letterSpacing: '-0.5px' }}>
+          <Typography variant="h6" fontWeight={700} sx={{ px: 3, mb: 2, color: 'text.primary', letterSpacing: '-0.5px', fontSize: { xs: '0.75rem', md: '1rem' } }}>
             System Settings
           </Typography>
           
@@ -327,12 +327,12 @@ export default function AccountThreePanelLayout({ user, setUser, onClose }: { us
         {/* PANEL 2: SUB-NAVIGATION */}
         <Box
           sx={{
-            width: 260,
-            minWidth: 260,
+            width: { xs: 0, md: 260 },
+            minWidth: { xs: 0, md: 260 },
             bgcolor: PANEL_2_BG,
             borderRight: 1,
             borderColor: 'divider',
-            display: 'flex',
+            display: { xs: 'none', md: 'flex' },
             flexDirection: 'column',
             py: 3,
           }}

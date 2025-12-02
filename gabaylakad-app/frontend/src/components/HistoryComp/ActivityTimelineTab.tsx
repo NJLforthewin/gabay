@@ -152,25 +152,11 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
           <Box sx={{ height: '100%', width: '100%', position: 'absolute' }}>
             <LoadingSkeleton />
           </Box>
-        ) : error ? (
-          <Box 
-            sx={{ 
-              height: '100%', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              px: 3, 
-              textAlign: 'center',
-              animation: `${fadeIn} 0.3s ease-in`,
-            }}
-          >
-            <Typography color="error" variant="body2" fontWeight={600}>{error}</Typography>
-          </Box>
         ) : chartData.length === 0 ? (
           <Box 
             sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
-            <Typography sx={{ color: "#8E8E93" }}>No Activity Data</Typography>
+            <Typography sx={{ color: "#8E8E93" }}>No data available</Typography>
           </Box>
         ) : (
           <Box 

@@ -14,8 +14,19 @@ import ErrorIcon from '@mui/icons-material/Error';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
 
 const fetchActivityLog = async () => {
-  const res = await fetchWithAuth('/api/dashboard/activitylog');
-  return await res.json();
+  try {
+    const res = await fetchWithAuth('/api/dashboard/activitylog');
+    if (!res.ok) {
+      if (res.status === 404) {
+        return { logs: [] }; // No device - return empty logs
+      }
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return await res.json();
+  } catch (error) {
+    console.error("Log fetch failed", error);
+    return { logs: [] }; // Return empty logs on error
+  }
 };
 
 const DashboardActivityLogCard: React.FC = () => {

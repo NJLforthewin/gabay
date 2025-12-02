@@ -6,8 +6,18 @@ import WarningIcon from '@mui/icons-material/Warning';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
 
 const fetchEmergency = async () => {
-  const res = await fetchWithAuth('/api/dashboard/emergency');
-  return await res.json();
+  try {
+    const res = await fetchWithAuth('/api/dashboard/emergency');
+    if (!res.ok) {
+      if (res.status === 404) {
+        return { data: [] }; // No device - return empty data
+      }
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return await res.json();
+  } catch (error) {
+    return { data: [] }; // Return empty data on error
+  }
 };
 
 const DashboardEmergencyCard: React.FC = () => {

@@ -110,9 +110,7 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
 
       {/* Scrollable Content Area */}
       <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', px: 0, minHeight: 0, py: 0, ...(isDark ? scrollbarStylesDark : scrollbarStyles) }}>
-        {error ? (
-          <Box p={3}><Typography color="error" align="center">{error}</Typography></Box>
-        ) : loading ? (
+        {loading ? (
           <Stack spacing={0} p={0}>
             {Array.from({ length: 8 }).map((_, i) => (
               <Box key={i} sx={{ p: 2, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #f0f0f0', display: 'flex', gap: 2 }}>

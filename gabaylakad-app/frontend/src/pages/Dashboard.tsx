@@ -96,7 +96,8 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
     fetchData();
   }, [fetchData]);
 
-  usePolling(fetchData, 5000);
+  // Poll every 60 seconds instead of 5 seconds to reduce server load
+  usePolling(fetchData, 60000);
 
 
   const [lastSerial, setLastSerial] = useState<string>('');
