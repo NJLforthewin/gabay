@@ -64,6 +64,7 @@ const DashboardActivityLogCard: React.FC = () => {
     // Poll every 60 seconds instead of 5 seconds to reduce server load
     const interval = setInterval(() => fetchData(true), 60000);
     return () => { mounted = false; clearInterval(interval); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Skeleton List
@@ -160,15 +161,16 @@ const DashboardActivityLogCard: React.FC = () => {
     <Paper
       elevation={0}
       sx={{
-        p: 2.5,
+        p: 2,
         borderRadius: '24px',
         width: '100%',
-        height: isMobile ? 'auto' : '100%',
+        height: '100%',
         minHeight: 200,
         display: 'flex',
         flexDirection: 'column',
         bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
         border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
+        overflow: 'hidden'
       }}
     >
       <CardContent />

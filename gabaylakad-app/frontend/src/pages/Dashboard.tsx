@@ -18,6 +18,7 @@ import {
   Stack,
   Divider,
   useTheme,
+  useMediaQuery,
 } from '@mui/material';
 interface DashboardProps {
   sidebarExpanded: boolean;
@@ -33,14 +34,86 @@ function useIsMobile() {
   }, []);
   return isMobile;
 }
+
+// Hook to determine responsive layout based on screen size AND browser zoom
+function useResponsiveLayout() {
+  const [layout, setLayout] = useState(() => {
+    // Initialize based on actual window size immediately
+    if (typeof window !== 'undefined') {
+      const width = window.innerWidth;
+      const devicePixelRatio = window.devicePixelRatio || 1;
+      const effectiveWidth = width / devicePixelRatio;
+      console.log('[useResponsiveLayout] Zoom level:', (devicePixelRatio * 100).toFixed(0) + '%', 'Effective width:', effectiveWidth.toFixed(0) + 'px');
+      
+      if (width <= 600) return 'mobile'; // Mobile screens <= 600px
+      if (devicePixelRatio <= 1.25 && width >= 1000) return 'desktop-full'; // ≤125% zoom AND ≥1000px: 5 cards + sensor
+      return 'responsive'; // Otherwise: cards wrap, no sensor
+    }
+    return 'desktop-full';
+  });
+
+  useEffect(() => {
+    // Determine layout based on current screen size and zoom
+    const determineLayout = () => {
+      const width = window.innerWidth;
+      const devicePixelRatio = window.devicePixelRatio || 1;
+      const effectiveWidth = width / devicePixelRatio;
+      console.log('[useResponsiveLayout] Zoom level:', (devicePixelRatio * 100).toFixed(0) + '%', 'Effective width:', effectiveWidth.toFixed(0) + 'px');
+      
+      if (width <= 600) {
+        setLayout('mobile'); // Mobile screens <= 600px
+      } else if (devicePixelRatio <= 1.25 && width >= 1000) {
+        setLayout('desktop-full'); // ≤125% zoom AND ≥1000px: 5 cards + sensor
+      } else {
+        setLayout('responsive'); // Otherwise: cards wrap, no sensor
+      }
+    };
+
+    // Set on mount after a small delay to ensure DOM is ready
+    setTimeout(determineLayout, 0);
+
+    // Listen for resize events
+    window.addEventListener('resize', determineLayout);
+    // Listen for zoom changes (some browsers fire resize on zoom, but this ensures detection)
+    document.addEventListener('fullscreenchange', determineLayout);
+    return () => {
+      window.removeEventListener('resize', determineLayout);
+      document.removeEventListener('fullscreenchange', determineLayout);
+    };
+  }, []);
+
+  return layout;
+}
+
 const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpanded }) => {
   const headerRef = useRef<HTMLDivElement>(null);
   const locationCardRef = useRef<HTMLDivElement>(null);
   const [tourStep, setTourStep] = useState<'none' | 'header' | 'location'>('none');
+  const [dashboardHeight, setDashboardHeight] = useState<string>('100%');
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
   const isMobile = useIsMobile();
+  const responsiveLayout = useResponsiveLayout();
+
+  // Calculate dashboard height based on screen size
+  useEffect(() => {
+    const calculateHeight = () => {
+      const screenHeight = window.innerHeight;
+      // Get actual header height by measuring the element
+      const headerElement = document.querySelector('[role="banner"]') || document.getElementById('app-header');
+      const actualHeaderHeight = headerElement ? headerElement.clientHeight : 60;
+      const availableHeight = screenHeight - actualHeaderHeight;
+      setDashboardHeight(`${availableHeight}px`);
+      console.log('[Dashboard] Screen height:', screenHeight, 'Header height:', actualHeaderHeight, 'Available height:', availableHeight);
+    };
+
+    // Calculate after a small delay to ensure DOM is ready
+    setTimeout(calculateHeight, 100);
+    window.addEventListener('resize', calculateHeight);
+    return () => window.removeEventListener('resize', calculateHeight);
+  }, []);
+  
   useEffect(() => {
     if (!isMobile) {
       document.body.style.overflow = 'clip';
@@ -118,7 +191,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
     }
   }, [user?.serial_number, lastSerial]);
 
-  if (isMobile) {
+  if (responsiveLayout === 'mobile') {
     return <DashboardMobile user={user} data={data} />;
   }
   const initials = (user?.blind_full_name || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
@@ -137,11 +210,11 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
       display: 'flex', 
       flexDirection: 'column', 
       bgcolor: isDark ? '#000000' : '#F2F2F7',
-      height: '100vh', 
-      overflow: 'clip',
+      height: dashboardHeight, 
+      overflow: 'auto',
       transition: 'background-color 0.2s ease' // Smooth transition when theme changes
     }}>
-      <Box component="main" sx={{ flexGrow: 1, p: 3, pt: { xs: 2, sm: 3 }, overflow: 'clip', maxHeight: '100%' }}>
+      <Box component="main" sx={{ p: 2, overflow: 'visible', display: 'flex', flexDirection: 'column', flex: responsiveLayout === 'responsive' ? 'auto' : 1 }}>
         <div ref={headerRef} id="dashboard-header-card">
           <DashboardHeaderCard
             initials={initials}
@@ -153,39 +226,109 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
             onStartTour={() => setTourStep('header')}
           />
         </div>
-        <Divider sx={{ my: 3 }} />
-        <Stack direction="row" spacing={3} sx={{ mt: 3 }}>
-          <Box sx={{ flex: 1 }}>
-            <div ref={locationCardRef}>
-              <DashboardLocationCard serialNumber={user?.serial_number 
-                || lastSerial 
-                || sessionStorage.getItem('deviceSerial')
-                || localStorage.getItem('deviceSerial')
-                || sessionStorage.getItem('lastSerial')
-                || ''} />
-            </div>
+        <Divider sx={{ my: 2 }} />
+        
+        {/* First row of cards - Responsive layout */}
+        {/* First row of cards - Responsive wrapping layout */}
+        {responsiveLayout === 'desktop-full' ? (
+          // Desktop ≤125% zoom: 5 cards in 1 row (no wrap)
+          <Stack 
+            direction="row" 
+            spacing={2} 
+            sx={{ 
+              mt: 2,
+              flexWrap: 'nowrap',
+              gap: 2,
+              overflow: 'visible',
+              flex: '0 0 auto',
+              width: '100%',
+              display: 'flex'
+            }}
+          >
+            <Box sx={{ flex: '1 1 20%', minWidth: 0 }}>
+              <div ref={locationCardRef}>
+                <DashboardLocationCard serialNumber={user?.serial_number 
+                  || lastSerial 
+                  || sessionStorage.getItem('deviceSerial')
+                  || localStorage.getItem('deviceSerial')
+                  || sessionStorage.getItem('lastSerial')
+                  || ''} />
+              </div>
+            </Box>
+            <Box sx={{ flex: '1 1 20%', minWidth: 0 }}>
+              <DashboardBatteryCard />
+            </Box>
+            <Box sx={{ flex: '1 1 20%', minWidth: 0 }}>
+              <DashboardActivityCard />
+            </Box>
+            <Box sx={{ flex: '1 1 20%', minWidth: 0 }}>
+              <DashboardEmergencyCard />
+            </Box>
+            <Box sx={{ flex: '1 1 20%', minWidth: 0 }}>
+              <DashboardNightReflectorCard />
+            </Box>
+          </Stack>
+        ) : (
+          // Responsive mode: cards in proper grid with consistent alignment
+          <Box 
+            sx={{ 
+              mt: 2,
+              flex: '0 0 auto',
+              width: '100%',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+              gap: 2,
+              overflow: 'visible'
+            }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <div ref={locationCardRef}>
+                <DashboardLocationCard serialNumber={user?.serial_number 
+                  || lastSerial 
+                  || sessionStorage.getItem('deviceSerial')
+                  || localStorage.getItem('deviceSerial')
+                  || sessionStorage.getItem('lastSerial')
+                  || ''} />
+              </div>
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <DashboardBatteryCard />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <DashboardActivityCard />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <DashboardEmergencyCard />
+            </Box>
+            <Box sx={{ minWidth: 0, gridColumn: '1 / -1' }}>
+              <DashboardNightReflectorCard />
+            </Box>
           </Box>
-          <Box sx={{ flex: 1 }}>
-            <DashboardBatteryCard />
-          </Box>
-          <Box sx={{ flex: 1 }}>
-            <DashboardActivityCard />
-          </Box>
-          <Box sx={{ flex: 1 }}>
-            <DashboardEmergencyCard />
-          </Box>
-          <Box sx={{ flex: 1 }}>
-            <DashboardNightReflectorCard />
-          </Box>
-        </Stack>
-        <Stack direction="row" spacing={3} sx={{ mt: 3 }}>
-          <Box sx={{ flex: 1, height: 420 }}>
+        )}
+
+
+        {/* Second row - Activity Log (always shown) and Sensor (only on desktop-full) */}
+        <Stack 
+          direction="row" 
+          spacing={2} 
+          sx={{ 
+            mt: 2,
+            flex: 1,
+            minHeight: 0,
+            gap: 2,
+            overflow: 'hidden'
+          }}
+        >
+          <Box sx={{ flex: (responsiveLayout === 'desktop-full') ? 1 : '1 1 100%', minWidth: 0 }}>
             <DashboardActivityLogCard />
           </Box>
-          <Box sx={{ flex: 1, height: 420 }}>
-            <DashboardSensorCard />
-          </Box>
+          {responsiveLayout === 'desktop-full' && (
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <DashboardSensorCard />
+            </Box>
+          )}
         </Stack>
+
         <DesktopHeaderTour
           open={tourStep === 'header'}
           anchorEl={headerRef.current}

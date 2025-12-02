@@ -134,13 +134,13 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
             </Avatar>
 
             {/* 2. USER INFO */}
-            <Stack spacing={1} sx={{ flexGrow: 1, alignItems: { xs: 'center', md: 'flex-start' } }}>
+            <Stack spacing={1} sx={{ flexGrow: 1, alignItems: { xs: 'center', sm: 'flex-start' } }}>
               <Typography 
                 variant="h4" 
                 fontWeight={800} 
                 noWrap 
                 sx={{ 
-                  textAlign: { xs: 'center', md: 'left' },
+                  textAlign: { xs: 'center', sm: 'left' },
                   letterSpacing: '-0.02em',
                   color: isDark ? '#FFF' : '#1C1C1E'
                 }}
@@ -153,7 +153,7 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
                 spacing={1} 
                 alignItems="center" 
                 flexWrap="wrap"
-                justifyContent={{ xs: 'center', md: 'flex-start' }}
+                justifyContent={{ xs: 'center', sm: 'flex-start' }}
               >
                 {/* Impairment Badge */}
                 <Box sx={{ 
@@ -182,9 +182,9 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
 
             {/* 3. STATUS INDICATOR */}
             <Stack 
-              alignItems={{ xs: 'center', md: 'flex-end' }} 
+              alignItems={{ xs: 'center', sm: 'flex-end' }} 
               spacing={0.5} 
-              sx={{ ml: { md: 3 }, minWidth: '130px' }}
+              sx={{ ml: { sm: 3 }, minWidth: '130px' }}
             >
               <Box sx={{ 
                 display: 'flex', alignItems: 'center', gap: 1,
