@@ -55,7 +55,22 @@ const Login: React.FC = () => {
       const data = await res.json();
 
       if (res.ok && data.token && data.refreshToken) {
-        // Store tokens securely - ALWAYS FETCH COMPLETE PROFILE FIRST
+        // Store tokens FIRST before any authenticated API calls
+        if (rememberMe) {
+          localStorage.setItem('accessToken', data.token);
+          localStorage.setItem('refreshToken', data.refreshToken);
+          if (data.deviceSerial) localStorage.setItem('deviceSerial', data.deviceSerial);
+          if (data.deviceId) localStorage.setItem('deviceId', data.deviceId);
+          if (data.userId) localStorage.setItem('userId', data.userId);
+        } else {
+          sessionStorage.setItem('accessToken', data.token);
+          sessionStorage.setItem('refreshToken', data.refreshToken);
+          if (data.deviceSerial) sessionStorage.setItem('deviceSerial', data.deviceSerial);
+          if (data.deviceId) sessionStorage.setItem('deviceId', data.deviceId);
+          if (data.userId) sessionStorage.setItem('userId', data.userId);
+        }
+
+        // NOW fetch complete profile with tokens available
         try {
           const { fetchWithAuth } = await import('../utils/fetchWithAuth');
           const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
@@ -76,37 +91,9 @@ const Login: React.FC = () => {
           // Silent error handling
         }
 
-        // Store tokens securely
-        if (rememberMe) {
-          localStorage.setItem('accessToken', data.token);
-          localStorage.setItem('refreshToken', data.refreshToken);
-          if (data.deviceSerial) localStorage.setItem('deviceSerial', data.deviceSerial);
-          if (data.deviceId) localStorage.setItem('deviceId', data.deviceId);
-          if (data.userId) localStorage.setItem('userId', data.userId);
-        } else {
-          sessionStorage.setItem('accessToken', data.token);
-          sessionStorage.setItem('refreshToken', data.refreshToken);
-          if (data.deviceSerial) sessionStorage.setItem('deviceSerial', data.deviceSerial);
-          if (data.deviceId) sessionStorage.setItem('deviceId', data.deviceId);
-          if (data.userId) sessionStorage.setItem('userId', data.userId);
-        }
-
         // Show success message
         setSuccessMsg(AUTH_MESSAGES.LOGIN.SUCCESS);
         setErrorMsg('');
-
-        // Fetch user profile (optional)
-        try {
-          const { fetchWithAuth } = await import('../utils/fetchWithAuth');
-          const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
-          const profileRes = await fetchWithAuth(`${backendUrl}/api/profile`);
-          if (profileRes.ok) {
-            const profileData = await profileRes.json();
-            setUser(profileData);
-          }
-        } catch (profileErr) {
-          // Silent error handling
-        }
 
         // Redirect after short delay
         setTimeout(() => {
