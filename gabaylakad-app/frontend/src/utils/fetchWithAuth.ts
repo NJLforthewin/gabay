@@ -32,6 +32,7 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
   
   // Handle 401/403 - Try to refresh token and retry
   if ((response.status === 401 || response.status === 403) && refreshToken && token) {
+    console.log(`[fetchWithAuth] 🔄 TOKEN REFRESH ATTEMPT | Status: ${response.status} | Endpoint: ${input}`);
     try {
       const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
       const refreshRes = await fetch(`${backendUrl}/api/auth/refresh-token`, {
@@ -44,6 +45,8 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
         const refreshData = await refreshRes.json();
         const newAccessToken = refreshData.token;
         const newRefreshToken = refreshData.refreshToken;
+        
+        console.log(`[fetchWithAuth] ✓ TOKEN REFRESHED | New token will expire in 10m`);
         
         // Store new tokens in same location as old ones
         if (isSessionStorage) {
@@ -59,7 +62,9 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
         (init.headers as Record<string, string>)["Authorization"] = `Bearer ${newAccessToken}`;
         
         try {
+          console.log(`[fetchWithAuth] 🔄 RETRYING REQUEST | Endpoint: ${input}`);
           response = await fetch(input, init);
+          console.log(`[fetchWithAuth] ✓ RETRY SUCCESS | Status: ${response.status}`);
           
           // Check for another refreshed token in retry response
           const retriedRefreshedToken = response.headers.get('X-Refreshed-Token');
@@ -73,10 +78,12 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
           
           return response;
         } catch (retryErr) {
+          console.error(`[fetchWithAuth] ❌ RETRY FAILED | Error:`, retryErr);
           throw new Error('Failed to retry request after token refresh');
         }
       } else {
         // Refresh failed - tokens are invalid, user must log in again
+        console.log(`[fetchWithAuth] ❌ TOKEN REFRESH FAILED | Status: ${refreshRes.status}`);
         sessionStorage.removeItem('accessToken');
         sessionStorage.removeItem('refreshToken');
         localStorage.removeItem('accessToken');
@@ -85,6 +92,7 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
       }
     } catch (err) {
       // Clear tokens and redirect to login
+      console.error(`[fetchWithAuth] ❌ ERROR DURING TOKEN REFRESH | Error:`, err);
       sessionStorage.removeItem('accessToken');
       sessionStorage.removeItem('refreshToken');
       localStorage.removeItem('accessToken');
