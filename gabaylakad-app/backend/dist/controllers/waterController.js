@@ -14,6 +14,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getWaterDetectorStats = exports.createWaterDetectionEvent = exports.getWaterDetectorHistory = exports.getWaterDetectorStatus = void 0;
 const db_1 = __importDefault(require("../../db/db"));
+const smartFilters_1 = require("../utils/smartFilters");
 /**
  * Get latest water detector status for user's device
  * Retrieves the most recent water detection reading
@@ -153,61 +154,71 @@ const createWaterDetectionEvent = (req, res) => __awaiter(void 0, void 0, void 0
             return res.status(404).json({ success: false, message: 'Device not found' });
         }
         const serial_number = deviceRows[0].serial_number;
-        // Insert water detection record
-        const [result] = yield db_1.default.query(`INSERT INTO water_detector_status 
-       (device_id, detected, sensor_value, sensitivity_level, timestamp) 
-       VALUES (?, ?, ?, ?, NOW())`, [device_id, detected ? 1 : 0, sensor_value || null, sensitivity_level || 500]);
-        const insertResult = result;
-        const water_id = insertResult.insertId;
-        // Update device_status table for real-time status
-        yield db_1.default.query(`UPDATE device_status 
-       SET water_detected = ?, water_sensor_value = ?, updated_at = NOW()
-       WHERE device_id = ?`, [detected ? 1 : 0, sensor_value || null, device_id]);
-        // If device_status doesn't exist, create it
-        if (!insertResult) {
-            yield db_1.default.query(`INSERT INTO device_status (device_id, water_detected, water_sensor_value) 
-         VALUES (?, ?, ?)
-         ON DUPLICATE KEY UPDATE 
-         water_detected = VALUES(water_detected), 
-         water_sensor_value = VALUES(water_sensor_value)`, [device_id, detected ? 1 : 0, sensor_value || null]);
-        }
-        // Emit real-time event via Socket.io
+        const statusInt = detected ? 1 : 0;
+        // ✅ SMART FILTER: Check if status changed
+        const { shouldSave, reason, lastStatus } = yield (0, smartFilters_1.shouldSaveWaterStatus)(device_id, statusInt, db_1.default);
+        console.log('[Water Smart Filter]', {
+            device_id,
+            currentStatus: statusInt === 1 ? 'Wet' : 'Dry',
+            lastStatus: lastStatus === null ? 'Unknown' : (lastStatus === 1 ? 'Wet' : 'Dry'),
+            shouldSave,
+            reason
+        });
+        // ✅ ALWAYS emit socket event (real-time dashboard needs current status)
         const io = req.app.get('io');
         if (io) {
             io.emit('water_detection', {
-                water_id,
+                water_id: undefined,
                 device_id,
                 serial_number,
-                detected: detected ? 1 : 0,
+                detected: statusInt,
                 sensor_value: sensor_value || null,
                 sensitivity_level: sensitivity_level || 500,
                 timestamp: new Date().toISOString()
             });
-            console.log(`💧 Water detection event for device ${device_id}: detected=${detected}`);
+            console.log(`💧 Water detection event emitted for device ${device_id}: detected=${statusInt}`);
         }
-        // If water is detected, create an alert
-        if (detected) {
-            try {
-                const [userRows] = yield db_1.default.query('SELECT user_id FROM user WHERE device_id = ?', [device_id]);
-                if (userRows.length > 0) {
-                    const user_id = userRows[0].user_id;
-                    yield db_1.default.query(`INSERT INTO alert (device_id, user_id, serial_number, alert_type, alert_description, trigger_type, timestamp)
-             VALUES (?, ?, ?, ?, ?, ?, NOW())`, [device_id, user_id, serial_number, 'Water Detection', 'Water detected near device', 'water_detector']);
-                    console.log(`⚠️ Water detection alert created for device ${device_id}`);
+        // ✅ CONDITIONALLY save to database
+        let water_id = null;
+        if (shouldSave) {
+            const [result] = yield db_1.default.query(`INSERT INTO water_detector_status 
+         (device_id, detected, sensor_value, sensitivity_level, timestamp) 
+         VALUES (?, ?, ?, ?, NOW())`, [device_id, statusInt, sensor_value || null, sensitivity_level || 500]);
+            water_id = result.insertId;
+            console.log(`✅ Water saved: device ${device_id} = ${statusInt === 1 ? 'WET' : 'DRY'}`);
+            // Update device_status for real-time display
+            yield db_1.default.query(`UPDATE device_status 
+         SET water_detected = ?, water_sensor_value = ?, updated_at = NOW()
+         WHERE device_id = ?`, [statusInt, sensor_value || null, device_id]).catch(() => {
+                // Silent fail for device_status update
+            });
+            // If water detected, create alert
+            if (statusInt === 1) {
+                try {
+                    const [userRows] = yield db_1.default.query('SELECT user_id FROM user WHERE device_id = ?', [device_id]);
+                    if (userRows.length > 0) {
+                        const user_id = userRows[0].user_id;
+                        yield db_1.default.query(`INSERT INTO alert (device_id, user_id, serial_number, alert_type, alert_description, trigger_type, timestamp)
+               VALUES (?, ?, ?, ?, ?, ?, NOW())`, [device_id, user_id, serial_number, 'Water Detection', 'Water detected near device', 'water_detector']);
+                        console.log(`⚠️ Water detection alert created for device ${device_id}`);
+                    }
+                }
+                catch (alertError) {
+                    console.error('[Water Detection Alert Error]', alertError);
                 }
             }
-            catch (alertError) {
-                console.error('[Water Detection Alert Error]', alertError);
-            }
+        }
+        else {
+            console.log(`⏩ Water skipped: ${reason}`);
         }
         res.status(201).json({
             success: true,
-            message: 'Water detection event recorded',
+            message: shouldSave ? 'Water detection event recorded' : 'Water status received (not logged)',
             data: {
                 water_id,
                 device_id,
                 serial_number,
-                detected: detected ? 1 : 0,
+                detected: statusInt,
                 sensor_value: sensor_value || null,
                 sensitivity_level: sensitivity_level || 500,
                 timestamp: new Date().toISOString()

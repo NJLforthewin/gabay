@@ -133,16 +133,20 @@ const dashboard = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
 });
 exports.dashboard = dashboard;
 const getUserProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _c, _d;
+    var _c, _d, _e;
     const userId = (_c = req.user) === null || _c === void 0 ? void 0 : _c.userId;
+    const userEmail = (_d = req.user) === null || _d === void 0 ? void 0 : _d.email;
     if (!userId) {
+        console.log(`[PROFILE-API] ❌ GET PROFILE | Unauthorized | No userId in token | Email: ${userEmail}`);
         return res.status(401).json({ message: 'Unauthorized' });
     }
+    console.log(`[PROFILE-API] 🔍 GET PROFILE | UserId: ${userId} | Email: ${userEmail} | Starting database lookup...`);
     try {
         const result = yield (0, db_1.query)('SELECT * FROM user WHERE user_id = ?', [userId]);
         const userRows = Array.isArray(result.rows) ? result.rows : [];
         const user = userRows[0] || null;
         if (!user) {
+            console.log(`[PROFILE-API] ❌ USER NOT FOUND | UserId: ${userId} | Email: ${userEmail}`);
             return res.status(404).json({ message: 'User not found' });
         }
         // Always attach device serial number from device table
@@ -150,11 +154,13 @@ const getUserProfile = (req, res) => __awaiter(void 0, void 0, void 0, function*
         if (user && user.device_id) {
             const deviceRes = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
             const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
-            serial_number = ((_d = deviceRows[0]) === null || _d === void 0 ? void 0 : _d.serial_number) || null;
+            serial_number = ((_e = deviceRows[0]) === null || _e === void 0 ? void 0 : _e.serial_number) || null;
         }
+        console.log(`[PROFILE-API] ✓ SUCCESS | UserId: ${userId} | Email: ${userEmail} | Name: ${user.first_name} ${user.last_name} | Serial: ${serial_number}`);
         res.json(Object.assign(Object.assign({}, user), { serial_number, password_changed_at: user.password_changed_at || null }));
     }
     catch (error) {
+        console.error(`[PROFILE-API] ❌ DATABASE ERROR | UserId: ${userId} | Email: ${userEmail} | Error:`, error);
         res.status(500).json({ message: 'Database error', error });
     }
 });
@@ -183,9 +189,9 @@ const history = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
 });
 exports.history = history;
 const exportHistory = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _e;
+    var _f;
     try {
-        const userId = (_e = req.user) === null || _e === void 0 ? void 0 : _e.userId;
+        const userId = (_f = req.user) === null || _f === void 0 ? void 0 : _f.userId;
         if (!userId) {
             return res.status(401).json({ message: 'Unauthorized' });
         }

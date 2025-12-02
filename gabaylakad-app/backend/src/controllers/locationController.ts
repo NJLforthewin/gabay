@@ -3,6 +3,16 @@ import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import pool from '../../db/db';
 import { reverseGeocodeNominatim, findNearestPOI } from '../utils/reverseGeocode';
+import { haversineDistance } from '../utils/distanceCalculations';
+
+// Smart Filter Configuration
+const DISTANCE_THRESHOLD_METERS = 20;  // Save if moved > 20 meters
+const HEARTBEAT_THRESHOLD_MINUTES = 5; // Force save every 5 minutes
+
+/**
+ * Helper: Convert kilometers to meters
+ */
+const kmToMeters = (km: number): number => km * 1000;
 
 export const getDeviceInfoById = async (req: AuthRequest, res: Response) => {
     const { deviceId } = req.params;
@@ -262,112 +272,188 @@ const getDeviceInfo = async (req: Request, res: Response) => {
 
 export const createLocation = async (req: AuthRequest, res: Response) => {
     try {
-            // Accept and validate contextual fields for location tracking
-            const {
-                device_id,
-                latitude,
-                longitude,
-                altitude,
-                speed,
-                heading,
-                accuracy,
-                signal_strength,
-                street_name,
-                city_name,
-                place_name,
-                context_tag,
-                timestamp
-            } = req.body;
+        // STEP 1: Validate input
+        const {
+            device_id,
+            latitude,
+            longitude,
+            altitude,
+            speed,
+            heading,
+            accuracy,
+            signal_strength,
+            street_name,
+            city_name,
+            place_name,
+            context_tag,
+            timestamp
+        } = req.body;
 
-            if (!device_id || latitude === undefined || longitude === undefined) {
-                return res.status(400).json({ message: 'Missing required location fields' });
+        if (!device_id || latitude === undefined || longitude === undefined) {
+            return res.status(400).json({ message: 'Missing required location fields' });
+        }
+
+        // STEP 2: Fetch serial number
+        let serial_number: string | null = null;
+        try {
+            const [deviceRows]: [any[], any] = await pool.query(
+                'SELECT serial_number FROM device WHERE device_id = ?',
+                [device_id]
+            );
+            if (deviceRows && deviceRows.length > 0) {
+                serial_number = deviceRows[0].serial_number ?? null;
             }
+        } catch (err) {
+            console.error('[SerialNumber Fetch Error]', err);
+            serial_number = null;
+        }
 
-            // Always fetch serial_number from device table using device_id
-            let serial_number: string | null = null;
-            try {
-                const [deviceRows]: [any[], any] = await pool.query('SELECT serial_number FROM device WHERE device_id = ?', [device_id]);
-                if (deviceRows && deviceRows.length > 0) {
-                    serial_number = deviceRows[0].serial_number ?? null;
+        // ============================================
+        // STEP 3: SMART FILTER - Decide if we should save
+        // ============================================
+        let shouldSave = true;  // Default: save (first location ever)
+        let distanceMoved_m = 0;
+        let minutesSinceLast = 0;
+        let filterReason = 'First location';
+
+        try {
+            // Get the last location for this device
+            const [lastRows]: [any[], any] = await pool.query(
+                `SELECT latitude, longitude, timestamp 
+                 FROM location_log 
+                 WHERE device_id = ? 
+                 ORDER BY timestamp DESC 
+                 LIMIT 1`,
+                [device_id]
+            );
+
+            if (lastRows && lastRows.length > 0) {
+                const lastLog = lastRows[0];
+
+                // Calculate distance moved (in meters)
+                const distanceKm = haversineDistance(
+                    parseFloat(lastLog.latitude),
+                    parseFloat(lastLog.longitude),
+                    latitude,
+                    longitude
+                );
+                distanceMoved_m = kmToMeters(distanceKm);
+
+                // Calculate time elapsed (in minutes)
+                const now = new Date();
+                const lastTime = new Date(lastLog.timestamp);
+                minutesSinceLast = (now.getTime() - lastTime.getTime()) / 1000 / 60;
+
+                // DECISION: Save if moved OR heartbeat triggered
+                if (
+                    distanceMoved_m >= DISTANCE_THRESHOLD_METERS ||
+                    minutesSinceLast >= HEARTBEAT_THRESHOLD_MINUTES
+                ) {
+                    shouldSave = true;
+                    filterReason =
+                        distanceMoved_m >= DISTANCE_THRESHOLD_METERS
+                            ? `Movement detected (${distanceMoved_m.toFixed(1)}m)`
+                            : `Heartbeat (${minutesSinceLast.toFixed(1)}min elapsed)`;
                 } else {
-                    serial_number = null;
+                    shouldSave = false;
+                    filterReason = `Too close & recent (${distanceMoved_m.toFixed(1)}m, ${minutesSinceLast.toFixed(2)}min)`;
                 }
-            } catch (err) {
-                console.error('[SerialNumber Fetch Error]', err);
-                serial_number = null;
+            }
+        } catch (filterErr) {
+            console.error('[SmartFilter Error]', filterErr);
+            shouldSave = true; // Default to save on error
         }
 
-        // If any contextual field is missing, perform reverse geocoding
-    let finalStreet = street_name;
-    let finalCity = city_name;
-    let finalPlace = place_name;
-    let finalContext = context_tag;
-        let poi_name = null, poi_type = null, poi_distance_km = null, poi_distance_m = null, poi_lat = null, poi_lon = null;
-        let geo = null;
-        let finalBarangay = null;
-        if (!street_name || !city_name || !place_name || !context_tag || !req.body.barangay) {
-            geo = await reverseGeocodeNominatim(latitude, longitude);
-            finalStreet = finalStreet || geo.street_name;
-            finalCity = finalCity || geo.city_name;
-            finalPlace = finalPlace || geo.place_name;
-            finalContext = finalContext || geo.context_tag;
-            finalBarangay = req.body.barangay || geo.barangay || null;
-        } else {
-            finalBarangay = req.body.barangay;
-        }
-        // Always set a default street name if missing
-        if (!finalStreet) {
-            finalStreet = 'Unknown Street';
-        }
-        // Always try to get POI info from reverse geocode (if not already done)
-        if (!geo) geo = await reverseGeocodeNominatim(latitude, longitude);
-        poi_name = geo.poi_name;
-        poi_type = geo.poi_type;
-        poi_distance_km = geo.poi_distance_km;
-        poi_distance_m = geo.poi_distance_m;
-        poi_lat = geo.poi_lat;
-        poi_lon = geo.poi_lon;
-
-        // If no POI found, use findNearestPOI to get the closest POI of any type within 2km, then 20km if still not found
-        if (!poi_name && latitude && longitude) {
-            let nearestPOI = await findNearestPOI(latitude, longitude, 2000);
-            if (!nearestPOI) {
-                // Try with a much larger radius (20km)
-                nearestPOI = await findNearestPOI(latitude, longitude, 20000);
+        // Log the filter decision
+        console.log('[SmartFilter Decision]', {
+            device_id,
+            distanceMoved_m: `${distanceMoved_m.toFixed(1)}m`,
+            minutesSinceLast: `${minutesSinceLast.toFixed(2)}min`,
+            shouldSave,
+            reason: filterReason,
+            thresholds: {
+                distance: `${DISTANCE_THRESHOLD_METERS}m`,
+                heartbeat: `${HEARTBEAT_THRESHOLD_MINUTES}min`
             }
-            if (nearestPOI) {
-                poi_name = nearestPOI.poi_name;
-                poi_type = nearestPOI.poi_type;
-                poi_distance_km = nearestPOI.poi_distance_km;
-                poi_distance_m = nearestPOI.poi_distance_m;
-                poi_lat = nearestPOI.poi_lat;
-                poi_lon = nearestPOI.poi_lon;
-            } else {
-                // Fallback values if no POI found
-                poi_name = 'No POI found nearby';
-                poi_type = 'none';
-                poi_distance_km = -1;
-                poi_distance_m = -1;
-                poi_lat = null;
-                poi_lon = null;
-                console.log('[POI Fallback] No POI found for lat:', latitude, 'lon:', longitude);
-            }
-        }
-        // Log POI fields for debugging (after assignment, inside correct scope)
-        console.log('[POI Debug]', {
-            poi_name: poi_name ?? null,
-            poi_type: poi_type ?? null,
-            poi_distance_km: poi_distance_km ?? null,
-            poi_distance_m: poi_distance_m ?? null,
-            poi_lat: poi_lat ?? null,
-            poi_lon: poi_lon ?? null
         });
 
-        // Build location object for insertion, including POI fields
-    console.log('[LocationController] finalBarangay to insert:', finalBarangay);
+        // ============================================
+        // STEP 4: CONDITIONAL GEOCODING (Only if saving)
+        // ============================================
+        let finalStreet = street_name;
+        let finalCity = city_name;
+        let finalPlace = place_name;
+        let finalContext = context_tag;
+        let finalBarangay = req.body.barangay ?? null;
+        let poi_name = null,
+            poi_type = null,
+            poi_distance_km = null,
+            poi_distance_m = null,
+            poi_lat = null,
+            poi_lon = null;
+
+        if (shouldSave) {
+            // Only run expensive geocoding if we're actually saving
+            try {
+                const geo = await reverseGeocodeNominatim(latitude, longitude);
+
+                finalStreet = finalStreet || geo.street_name || 'Unknown Street';
+                finalCity = finalCity || geo.city_name;
+                finalPlace = finalPlace || geo.place_name;
+                finalContext = finalContext || geo.context_tag;
+                finalBarangay = finalBarangay || geo.barangay || null;
+
+                // Get POI data
+                let nearestPOI = null;
+                if (!geo.poi_name) {
+                    nearestPOI = await findNearestPOI(latitude, longitude, 2000);
+                    if (!nearestPOI) {
+                        nearestPOI = await findNearestPOI(latitude, longitude, 20000);
+                    }
+                }
+
+                if (nearestPOI) {
+                    poi_name = nearestPOI.poi_name;
+                    poi_type = nearestPOI.poi_type;
+                    poi_distance_km = nearestPOI.poi_distance_km;
+                    poi_distance_m = nearestPOI.poi_distance_m;
+                    poi_lat = nearestPOI.poi_lat;
+                    poi_lon = nearestPOI.poi_lon;
+                } else {
+                    poi_name = geo.poi_name || 'No POI found';
+                    poi_type = geo.poi_type || 'none';
+                    poi_distance_km = -1;
+                    poi_distance_m = -1;
+                    poi_lat = null;
+                    poi_lon = null;
+                }
+
+                console.log('[Geocoding Completed]', {
+                    device_id,
+                    street: finalStreet,
+                    city: finalCity,
+                    poi: poi_name
+                });
+            } catch (geoErr) {
+                console.error('[Geocoding Error]', geoErr);
+                // Continue with partial data
+                finalStreet = finalStreet || 'Unknown Street';
+            }
+        } else {
+            // Skipping geocoding - use null/placeholder values
+            console.log('[Geocoding Skipped]', {
+                device_id,
+                reason: filterReason,
+                optimization: 'Geocoding avoided to save API calls and server time'
+            });
+        }
+
+        // ============================================
+        // STEP 5: BUILD LOCATION OBJECT
+        // ============================================
         const location = {
             device_id,
-            serial_number: serial_number ?? null, // always from device table
+            serial_number: serial_number ?? null,
             latitude,
             longitude,
             altitude: altitude ?? null,
@@ -389,15 +475,34 @@ export const createLocation = async (req: AuthRequest, res: Response) => {
             poi_lon: poi_lon ?? null,
             poi_distance: poi_distance_km ?? null
         };
-        console.log('[LocationLog Insert]', location);
-        const [result] = await pool.query('INSERT INTO location_log SET ?', [location]);
-        const insertResult = result as ResultSetHeader;
-        res.status(201).json({
-            log_id: insertResult.insertId,
-            ...location
-        });
 
-        // Emit real-time update if valid coordinates
+        // ============================================
+        // STEP 6: CONDITIONAL DATABASE INSERT
+        // ============================================
+        let insertId = null;
+        if (shouldSave) {
+            const [result] = await pool.query('INSERT INTO location_log SET ?', [location]);
+            const insertResult = result as ResultSetHeader;
+            insertId = insertResult.insertId;
+            console.log('[LocationLog] ✅ SAVED', {
+                log_id: insertId,
+                device_id,
+                distanceMoved_m: `${distanceMoved_m.toFixed(1)}m`,
+                reason: filterReason
+            });
+        } else {
+            console.log('[LocationLog] ⏩ SKIPPED', {
+                device_id,
+                distanceMoved_m: `${distanceMoved_m.toFixed(1)}m`,
+                minutesSinceLast: `${minutesSinceLast.toFixed(2)}min`,
+                reason: filterReason,
+                savings: 'Geocoding call avoided (1-2 seconds + API quota saved)'
+            });
+        }
+
+        // ============================================
+        // STEP 7: SOCKET.IO EMIT (ALWAYS RUNS)
+        // ============================================
         if (device_id && latitude && longitude) {
             const io = req.app.get('io');
             if (io) {
@@ -406,8 +511,8 @@ export const createLocation = async (req: AuthRequest, res: Response) => {
                     serial_number,
                     latitude,
                     longitude,
-                    street_name: finalStreet,
-                    city_name: finalCity,
+                    street_name: finalStreet || 'Updating...',
+                    city_name: finalCity || '...',
                     place_name: finalPlace,
                     context_tag: finalContext,
                     timestamp: timestamp || new Date().toISOString(),
@@ -416,13 +521,39 @@ export const createLocation = async (req: AuthRequest, res: Response) => {
                     poi_distance_km,
                     poi_distance_m,
                     poi_lat,
-                    poi_lon
+                    poi_lon,
+                    _is_saved: shouldSave,
+                    _filter_reason: filterReason
                 });
-                console.log(`📡 Emitting location_update for device ${device_id}`);
+                console.log(`📡 Emitted location_update for device ${device_id}`);
             }
         }
+
+        // ============================================
+        // STEP 8: RETURN RESPONSE
+        // ============================================
+        return res.status(201).json({
+            message: shouldSave ? 'Location saved' : 'Location received (not saved)',
+            log_id: insertId,
+            saved: shouldSave,
+            device_id,
+            latitude,
+            longitude,
+            _debug: {
+                shouldSave,
+                distanceMoved_m: `${distanceMoved_m.toFixed(1)}m`,
+                minutesSinceLast: `${minutesSinceLast.toFixed(2)}min`,
+                reason: filterReason,
+                geocodingSkipped: !shouldSave
+            }
+        });
+
     } catch (error) {
-        res.status(500).json({ message: 'Database error', error });
+        console.error('[createLocation Error]', error);
+        return res.status(500).json({
+            message: 'Database error',
+            error: error instanceof Error ? error.message : 'Unknown error'
+        });
     }
 };
 

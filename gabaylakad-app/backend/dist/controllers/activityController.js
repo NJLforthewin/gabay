@@ -14,6 +14,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createActivityLog = exports.getActivityLogs = void 0;
 const db_1 = __importDefault(require("../../db/db"));
+const smartFilters_1 = require("../utils/smartFilters");
 const getActivityLogs = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     console.log('==============================');
     console.log('[ACTIVITY ENDPOINT HIT]', {
@@ -71,47 +72,75 @@ const createActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, functi
     try {
         const { device_id, event_type, payload } = req.body;
         if (!device_id || !event_type) {
-            return res.status(400).json({ success: false, message: 'Missing required fields: device_id, event_type' });
+            return res.status(400).json({
+                success: false,
+                message: 'Missing required fields: device_id, event_type'
+            });
         }
         const [deviceRows] = yield db_1.default.query('SELECT serial_number FROM device WHERE device_id = ?', [device_id]);
         const serial_number = deviceRows && deviceRows.length > 0 ? deviceRows[0].serial_number : null;
-        const activityData = {
+        // ✅ SMART FILTER: Debounce duplicate events
+        const { shouldSave, reason, lastEventTime } = yield (0, smartFilters_1.shouldSaveActivity)(device_id, event_type, db_1.default);
+        console.log('[Activity Smart Filter]', {
             device_id,
-            serial_number: serial_number || null,
             event_type,
-            payload: typeof payload === 'string' ? payload : JSON.stringify(payload || {}),
-            timestamp: new Date()
-        };
-        const [result] = yield db_1.default.query('INSERT INTO activity_log SET ?', [activityData]);
-        const insertResult = result;
-        const activityId = insertResult.insertId;
-        let parsedPayload = {};
-        try {
-            parsedPayload = activityData.payload ? JSON.parse(activityData.payload) : {};
-        }
-        catch (e) {
-            parsedPayload = {};
-        }
+            shouldSave,
+            reason,
+            lastEventTime
+        });
+        // ✅ ALWAYS emit socket event (real-time dashboard needs to know)
         const io = req.app.get('io');
         if (io) {
+            let parsedPayload = {};
+            try {
+                parsedPayload = typeof payload === 'string' ? JSON.parse(payload) : (payload || {});
+            }
+            catch (e) {
+                parsedPayload = {};
+            }
             io.emit('sensor_log', {
-                id: activityId,
+                id: undefined,
                 device_id,
                 serial_number: serial_number || null,
                 event_type,
                 details: JSON.stringify(parsedPayload),
-                timestamp: activityData.timestamp.toISOString()
+                timestamp: new Date().toISOString()
             });
-            console.log(`📊 Emitting sensor_log for device ${device_id}, type: ${event_type}`);
+            console.log(`📡 Activity event emitted for device ${device_id}, type: ${event_type}`);
+        }
+        // ✅ CONDITIONALLY save to database
+        let activityId = null;
+        if (shouldSave) {
+            const activityData = {
+                device_id,
+                serial_number: serial_number || null,
+                event_type,
+                payload: typeof payload === 'string' ? payload : JSON.stringify(payload || {}),
+                timestamp: new Date()
+            };
+            const [result] = yield db_1.default.query('INSERT INTO activity_log SET ?', [activityData]);
+            activityId = result.insertId;
+            console.log(`✅ Activity saved: device ${device_id}, event: ${event_type}`);
+        }
+        else {
+            console.log(`⏩ Activity skipped (debounced): ${reason}`);
+        }
+        let parsedPayload = {};
+        try {
+            parsedPayload = typeof payload === 'string' ? JSON.parse(payload) : (payload || {});
+        }
+        catch (e) {
+            parsedPayload = {};
         }
         res.status(201).json({
             success: true,
+            message: shouldSave ? 'Activity logged' : 'Activity received (not logged - debounced)',
             id: activityId,
             device_id,
             serial_number: serial_number || null,
             event_type,
             payload: parsedPayload,
-            timestamp: activityData.timestamp.toISOString()
+            timestamp: new Date().toISOString()
         });
     }
     catch (error) {

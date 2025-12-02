@@ -5,7 +5,8 @@ import {
   getBatteryById,
   createBattery,
   updateBattery,
-  deleteBattery
+  deleteBattery,
+  logBatteryStatus
 } from '../controllers/batteryController';
 
 const router = Router();
@@ -15,5 +16,8 @@ router.get('/:id', authenticateToken, getBatteryById);
 router.post('/', authenticateToken, createBattery);
 router.put('/:id', authenticateToken, updateBattery);
 router.delete('/:id', authenticateToken, deleteBattery);
+
+// ✅ OPTION A: New dedicated endpoint for Arduino/ESP32 device battery logging (no auth)
+router.post('/status/log', logBatteryStatus);
 
 export default router;

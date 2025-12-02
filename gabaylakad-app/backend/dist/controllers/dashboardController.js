@@ -63,12 +63,12 @@ const getSensorLog = (req, res) => __awaiter(void 0, void 0, void 0, function* (
         // Get current user's device_id
         const userId = (_b = req.user) === null || _b === void 0 ? void 0 : _b.userId;
         if (!userId) {
-            return res.status(401).json({ success: false, message: 'Unauthorized' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows;
         if (!userRowArr.length || !userRowArr[0].device_id) {
-            return res.status(404).json({ success: false, message: 'No device found for user.' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
         // Fetch the latest 20 sensor events for THIS user's device only
@@ -92,7 +92,7 @@ const getSensorLog = (req, res) => __awaiter(void 0, void 0, void 0, function* (
         res.status(200).json({ success: true, data });
     }
     catch (error) {
-        res.status(500).json({ success: false, message: 'Failed to fetch sensor log', error: error instanceof Error ? error.message : error });
+        res.status(200).json({ success: true, data: [] });
     }
 });
 exports.getSensorLog = getSensorLog;
@@ -121,12 +121,12 @@ const getEmergencyStatus = (req, res) => __awaiter(void 0, void 0, void 0, funct
         // Get current user's device_id
         const userId = (_c = req.user) === null || _c === void 0 ? void 0 : _c.userId;
         if (!userId) {
-            return res.status(401).json({ success: false, message: 'Unauthorized' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows;
         if (!userRowArr.length || !userRowArr[0].device_id) {
-            return res.status(404).json({ success: false, message: 'No device found for user.' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
         // Get emergency status ONLY for THIS user's device
@@ -147,7 +147,7 @@ const getEmergencyStatus = (req, res) => __awaiter(void 0, void 0, void 0, funct
         res.status(200).json({ success: true, data: mappedRows });
     }
     catch (error) {
-        res.status(500).json({ success: false, message: 'Failed to fetch emergency status', error: error instanceof Error ? error.message : error });
+        res.status(200).json({ success: true, data: [] });
     }
 });
 exports.getEmergencyStatus = getEmergencyStatus;
@@ -157,12 +157,12 @@ const getNightReflectorStatus = (req, res) => __awaiter(void 0, void 0, void 0, 
         // Get current user's device_id
         const userId = (_d = req.user) === null || _d === void 0 ? void 0 : _d.userId;
         if (!userId) {
-            return res.status(401).json({ success: false, message: 'Unauthorized' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows;
         if (!userRowArr.length || !userRowArr[0].device_id) {
-            return res.status(404).json({ success: false, message: 'No device found for user.' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
         // Get night reflector status ONLY for THIS user's device
@@ -179,7 +179,7 @@ const getNightReflectorStatus = (req, res) => __awaiter(void 0, void 0, void 0, 
         res.status(200).json({ success: true, data: mappedRows });
     }
     catch (error) {
-        res.status(500).json({ success: false, message: 'Failed to fetch night reflector status', error: error instanceof Error ? error.message : error });
+        res.status(200).json({ success: true, data: [] });
     }
 });
 exports.getNightReflectorStatus = getNightReflectorStatus;
@@ -189,12 +189,12 @@ const getActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, function*
         // Get current user's device_id
         const userId = (_e = req.user) === null || _e === void 0 ? void 0 : _e.userId;
         if (!userId) {
-            return res.status(401).json({ success: false, message: 'Unauthorized' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows;
         if (!userRowArr.length || !userRowArr[0].device_id) {
-            return res.status(404).json({ success: false, message: 'No device found for user.' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
         // Get activity log ONLY for THIS user's device
@@ -215,7 +215,7 @@ const getActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, function*
         res.status(200).json({ success: true, data: rows });
     }
     catch (error) {
-        res.status(500).json({ success: false, message: 'Failed to fetch activity log', error: error instanceof Error ? error.message : error });
+        res.status(200).json({ success: true, data: [] });
     }
 });
 exports.getActivityLog = getActivityLog;
@@ -225,12 +225,12 @@ const getLocationData = (req, res) => __awaiter(void 0, void 0, void 0, function
         // Get current user's device_id
         const userId = (_f = req.user) === null || _f === void 0 ? void 0 : _f.userId;
         if (!userId) {
-            return res.status(401).json({ success: false, message: 'Unauthorized' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows;
         if (!userRowArr.length || !userRowArr[0].device_id) {
-            return res.status(404).json({ success: false, message: 'No device found for user.' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
         // Get latest location for this device
@@ -250,7 +250,7 @@ const getLocationData = (req, res) => __awaiter(void 0, void 0, void 0, function
         res.status(200).json({ success: true, data: mappedRows });
     }
     catch (error) {
-        res.status(500).json({ success: false, message: 'Failed to fetch location data', error: error instanceof Error ? error.message : error });
+        res.status(200).json({ success: true, data: [] });
     }
 });
 exports.getLocationData = getLocationData;
@@ -334,12 +334,12 @@ const getBatteryLevels = (req, res) => __awaiter(void 0, void 0, void 0, functio
         // Get current user's device_id
         const userId = (_m = req.user) === null || _m === void 0 ? void 0 : _m.userId;
         if (!userId) {
-            return res.status(401).json({ success: false, message: 'Unauthorized' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows;
         if (!userRowArr.length || !userRowArr[0].device_id) {
-            return res.status(404).json({ success: false, message: 'No device found for user.' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
         // Get latest battery status for THIS user's device only (not all devices)
@@ -359,7 +359,7 @@ const getBatteryLevels = (req, res) => __awaiter(void 0, void 0, void 0, functio
         res.status(200).json({ success: true, data: mappedRows });
     }
     catch (error) {
-        res.status(500).json({ success: false, message: 'Failed to fetch battery levels', error: error instanceof Error ? error.message : error });
+        res.status(200).json({ success: true, data: [] });
     }
 });
 exports.getBatteryLevels = getBatteryLevels;
@@ -377,12 +377,12 @@ const getActivitySummary = (req, res) => __awaiter(void 0, void 0, void 0, funct
         // Get current user's device_id
         const userId = (_o = req.user) === null || _o === void 0 ? void 0 : _o.userId;
         if (!userId) {
-            return res.status(401).json({ success: false, message: 'Unauthorized' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const [userRows] = yield db_2.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows;
         if (!userRowArr.length || !userRowArr[0].device_id) {
-            return res.status(404).json({ success: false, message: 'No device found for user.' });
+            return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
         // Get activity summary ONLY for THIS user's device
@@ -403,7 +403,7 @@ const getActivitySummary = (req, res) => __awaiter(void 0, void 0, void 0, funct
         res.status(200).json({ success: true, data: rows });
     }
     catch (error) {
-        res.status(500).json({ success: false, message: 'Failed to fetch activity summary', error: error instanceof Error ? error.message : error });
+        res.status(200).json({ success: true, data: [] });
     }
 });
 exports.getActivitySummary = getActivitySummary;

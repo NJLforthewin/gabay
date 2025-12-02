@@ -9,4 +9,6 @@ router.get('/:id', authMiddleware_1.authenticateToken, batteryController_1.getBa
 router.post('/', authMiddleware_1.authenticateToken, batteryController_1.createBattery);
 router.put('/:id', authMiddleware_1.authenticateToken, batteryController_1.updateBattery);
 router.delete('/:id', authMiddleware_1.authenticateToken, batteryController_1.deleteBattery);
+// ✅ OPTION A: New dedicated endpoint for Arduino/ESP32 device battery logging (no auth)
+router.post('/status/log', batteryController_1.logBatteryStatus);
 exports.default = router;
