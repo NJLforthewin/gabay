@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Box,
   Paper,
-  Stack,
-  Divider,
+  Divider
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import MobileHeaderCard from '../components/DashboardComp/DashboardCardMobile/MobileHeaderCard';
