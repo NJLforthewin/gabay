@@ -135,16 +135,25 @@ export const dashboard = async (req: AuthRequest, res: Response) => {
 
 export const getUserProfile = async (req: AuthRequest, res: Response) => {
   const userId = req.user?.userId;
+  const userEmail = req.user?.email;
+  
   if (!userId) {
+    console.log(`[PROFILE-API] ❌ GET PROFILE | Unauthorized | No userId in token | Email: ${userEmail}`);
     return res.status(401).json({ message: 'Unauthorized' });
   }
+  
+  console.log(`[PROFILE-API] 🔍 GET PROFILE | UserId: ${userId} | Email: ${userEmail} | Starting database lookup...`);
+  
   try {
     const result = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
   const userRows = Array.isArray(result.rows) ? (result.rows as any[]) : [];
   const user = userRows[0] || null;
+    
     if (!user) {
+      console.log(`[PROFILE-API] ❌ USER NOT FOUND | UserId: ${userId} | Email: ${userEmail}`);
       return res.status(404).json({ message: 'User not found' });
     }
+    
     // Always attach device serial number from device table
     let serial_number = null;
     if (user && user.device_id) {
@@ -152,12 +161,16 @@ export const getUserProfile = async (req: AuthRequest, res: Response) => {
       const deviceRows = Array.isArray(deviceRes.rows) ? (deviceRes.rows as any[]) : [];
       serial_number = deviceRows[0]?.serial_number || null;
     }
+    
+    console.log(`[PROFILE-API] ✓ SUCCESS | UserId: ${userId} | Email: ${userEmail} | Name: ${user.first_name} ${user.last_name} | Serial: ${serial_number}`);
+    
     res.json({
       ...user,
       serial_number,
       password_changed_at: user.password_changed_at || null
     });
   } catch (error) {
+    console.error(`[PROFILE-API] ❌ DATABASE ERROR | UserId: ${userId} | Email: ${userEmail} | Error:`, error);
     res.status(500).json({ message: 'Database error', error });
   }
 };

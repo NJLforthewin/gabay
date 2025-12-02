@@ -15,8 +15,11 @@ export const authenticateToken = async (
 ) => {
     const rawAuthHeader = req.headers["authorization"];
     const token = rawAuthHeader?.split(" ")[1];
+    const requestPath = req.path;
+    const requestMethod = req.method;
 
     if (!token) {
+        console.log(`[AUTH-MIDDLEWARE] ❌ NO TOKEN | ${requestMethod} ${requestPath} | IP: ${req.ip}`);
         return res
             .status(401)
             .json({ message: "Unauthorized: No token provided" });
@@ -45,12 +48,14 @@ export const authenticateToken = async (
 
     jwt.verify(token, secretKey, (err: any, user: any) => {
         if (err) {
+            console.log(`[AUTH-MIDDLEWARE] ❌ TOKEN INVALID | ${requestMethod} ${requestPath} | Error: ${err.message} | IP: ${req.ip}`);
             return res.status(403).json({
                 message: "Unauthorized: Invalid or expired token"
             });
         }
 
         req.user = user;
+        console.log(`[AUTH-MIDDLEWARE] ✓ TOKEN VALID | ${requestMethod} ${requestPath} | UserId: ${user.userId} | Email: ${user.email} | IP: ${req.ip}`);
 
         const newToken = jwt.sign(
             { userId: user.userId, email: user.email },

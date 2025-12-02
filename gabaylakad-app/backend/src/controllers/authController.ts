@@ -115,8 +115,11 @@ function generateRefreshToken() {
 
 export const login = async (req: Request, res: Response) => {
     const { email, password } = req.body;
+    console.log(`[LOGIN] 🔐 LOGIN ATTEMPT | Email: ${email} | IP: ${req.ip}`);
+    
     if (!email || !password) {
         const msg = 'Missing email or password';
+        console.log(`[LOGIN] ❌ MISSING FIELDS | Email: ${email} | Has Password: ${!!password}`);
         res.setHeader('X-Login-Error', msg);
         return res.status(400).json({ message: 'Please fill in all fields' });
     }
@@ -126,17 +129,20 @@ export const login = async (req: Request, res: Response) => {
         const user = rows[0] as any;
         if (!user) {
             const msg = 'User not found';
+            console.log(`[LOGIN] ❌ USER NOT FOUND | Email: ${email}`);
             res.setHeader('X-Login-Error', msg);
             return res.status(404).json({ message: 'User not found!' });
         }
         if (!user.is_verified) {
             const msg = 'User email not verified';
+            console.log(`[LOGIN] ❌ EMAIL NOT VERIFIED | UserId: ${user.user_id} | Email: ${email}`);
             res.setHeader('X-Login-Error', msg);
             return res.status(401).json({ message: 'Please verify your email before logging in.', token: null });
         }
         const isPasswordValid = await bcrypt.compare(password, user.password);
         if (!isPasswordValid) {
             const msg = 'Invalid credentials';
+            console.log(`[LOGIN] ❌ INVALID PASSWORD | UserId: ${user.user_id} | Email: ${email}`);
             res.setHeader('X-Login-Error', msg);
             return res.status(401).json({ message: 'Incorrect password!', token: null });
         }
@@ -176,6 +182,7 @@ export const login = async (req: Request, res: Response) => {
         await query('UPDATE user SET refresh_token = ? WHERE user_id = ?', [refreshToken, user.user_id]);
         const hashedRefresh = hashRefreshToken(refreshToken);
         await setSession(`refresh:${hashedRefresh}`, String(user.user_id), 30 * 24 * 60 * 60); // 30 days
+        console.log(`[LOGIN] ✓ SUCCESS | UserId: ${user.user_id} | Email: ${email} | Device: ${deviceSerial || 'NONE'} | Token expires in 10m`);
         res.setHeader('X-Login-Info', '[LOGIN] JWT token generated');
         return res.status(200).json({ 
             message: 'Login successful!', 
