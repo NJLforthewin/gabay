@@ -73,24 +73,22 @@ const getSensorLog = (req, res) => __awaiter(void 0, void 0, void 0, function* (
         const deviceId = userRowArr[0].device_id;
         // Fetch the latest 20 sensor events for THIS user's device only
         const [rows] = yield db_2.default.query(`
-            SELECT al.id, al.device_id, d.serial_number, al.event_type, al.payload, al.timestamp
-            FROM activity_log al
-            JOIN device d ON al.device_id = d.device_id
-            WHERE al.device_id = ?
-            ORDER BY al.timestamp DESC
+            SELECT sl.sens_log_id as id, sl.device_id, d.serial_number, sl.sensor_type, sl.sensor_value, sl.timestamp
+            FROM sensor_log sl
+            JOIN device d ON sl.device_id = d.device_id
+            WHERE sl.device_id = ?
+            ORDER BY sl.timestamp DESC
             LIMIT 20
         `, [deviceId]);
-        // Parse payload JSON and flatten for frontend
-        const data = rows.map(row => {
-            let payload = {};
-            try {
-                payload = row.payload ? JSON.parse(row.payload) : {};
-            }
-            catch (e) {
-                payload = {};
-            }
-            return Object.assign(Object.assign({ id: row.id, device_id: row.device_id, serial_number: row.serial_number, event_type: row.event_type }, payload), { timestamp: row.timestamp });
-        });
+        // Format response
+        const data = rows.map(row => ({
+            id: row.id,
+            device_id: row.device_id,
+            serial_number: row.serial_number,
+            sensor_type: row.sensor_type,
+            sensor_value: row.sensor_value,
+            timestamp: row.timestamp
+        }));
         res.status(200).json({ success: true, data });
     }
     catch (error) {
@@ -261,14 +259,22 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
     var _g, _h, _j, _k;
     const deviceId = req.params.id;
     try {
-        const [rows] = yield db_2.default.query(`SELECT * FROM dashboard_latest WHERE device_id = ? LIMIT 1`, [deviceId]);
-        const result = rows;
-        if (!result || result.length === 0) {
+        // Get device basic info
+        const [deviceRows] = yield db_2.default.query(`SELECT d.device_id, d.serial_number FROM device d WHERE d.device_id = ? LIMIT 1`, [deviceId]);
+        const deviceResult = deviceRows;
+        if (!deviceResult || deviceResult.length === 0) {
             return res.status(404).json({ error: 'Device not found' });
         }
-        // Explicitly include contextual fields in response
-        const device = result[0];
-        res.status(200).json(Object.assign(Object.assign({}, device), { street_name: (_g = device.street_name) !== null && _g !== void 0 ? _g : null, place_name: (_h = device.place_name) !== null && _h !== void 0 ? _h : null, context_tag: (_j = device.context_tag) !== null && _j !== void 0 ? _j : null, city_name: (_k = device.city_name) !== null && _k !== void 0 ? _k : null }));
+        const device = deviceResult[0];
+        // Get device status
+        const [statusRows] = yield db_2.default.query(`SELECT * FROM device_status WHERE device_id = ? LIMIT 1`, [deviceId]);
+        const status = statusRows[0] || {};
+        // Get latest location
+        const [locationRows] = yield db_2.default.query(`SELECT latitude, longitude, altitude, speed, heading, accuracy, signal_strength, 
+                    street_name, place_name, context_tag, city_name, timestamp 
+             FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`, [deviceId]);
+        const location = locationRows[0] || {};
+        res.status(200).json(Object.assign(Object.assign(Object.assign(Object.assign({}, device), status), location), { street_name: (_g = location.street_name) !== null && _g !== void 0 ? _g : null, place_name: (_h = location.place_name) !== null && _h !== void 0 ? _h : null, context_tag: (_j = location.context_tag) !== null && _j !== void 0 ? _j : null, city_name: (_k = location.city_name) !== null && _k !== void 0 ? _k : null }));
     }
     catch (error) {
         console.error('[Device Info Error]', error);
@@ -305,15 +311,15 @@ const getDashboardData = (req, res) => __awaiter(void 0, void 0, void 0, functio
                 }
             }
         }
-        // Get dashboard data ONLY for the current user's device (not all devices)
-        let rows = [];
+        // Get basic dashboard data from device_status table instead of non-existent view
+        let dashboardData = [];
         if (deviceId) {
-            const [dashboardRows] = yield db_2.default.query('SELECT * FROM dashboard_latest WHERE device_id = ? LIMIT 1', [deviceId]);
-            rows = Array.isArray(dashboardRows) ? dashboardRows : [];
+            const [statusRows] = yield db_2.default.query('SELECT * FROM device_status WHERE device_id = ? LIMIT 1', [deviceId]);
+            dashboardData = Array.isArray(statusRows) ? statusRows : [];
         }
         res.status(200).json({
             user,
-            data: rows
+            data: dashboardData
         });
     }
     catch (error) {

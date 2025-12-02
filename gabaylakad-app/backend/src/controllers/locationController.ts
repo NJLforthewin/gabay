@@ -10,19 +10,33 @@ export const getDeviceInfoById = async (req: AuthRequest, res: Response) => {
         return res.status(400).json({ error: 'Missing deviceId parameter' });
     }
     try {
-        // Always join device table to get serial_number
-        const [rows]: [any[], any] = await pool.query(
-            `SELECT dl.*, d.serial_number
-             FROM dashboard_latest dl
-             LEFT JOIN device d ON dl.device_id = d.device_id
-             WHERE dl.device_id = ?
+        // Get device basic info
+        const [deviceRows] = await pool.query(
+            `SELECT d.device_id, d.serial_number FROM device d
+             WHERE d.device_id = ?
              LIMIT 1`,
             [deviceId]
         );
-        if (!rows || rows.length === 0) {
+        
+        if (!deviceRows || (deviceRows as any[]).length === 0) {
             return res.status(404).json({ error: 'Device not found' });
         }
-        const device = rows[0];
+        
+        const device = (deviceRows as any[])[0];
+        
+        // Get device status
+        try {
+            const [statusRows] = await pool.query(
+                `SELECT * FROM device_status WHERE device_id = ? LIMIT 1`,
+                [deviceId]
+            );
+            if (statusRows && (statusRows as any[]).length > 0) {
+                Object.assign(device, (statusRows as any[])[0]);
+            }
+        } catch (statusErr) {
+            console.error('[getDeviceInfoById - status fetch error]', statusErr);
+        }
+        
         // Also attempt to fetch latest location entry for this device (if any)
         try {
             const [locRows]: [any[], any] = await pool.query(
@@ -34,7 +48,7 @@ export const getDeviceInfoById = async (req: AuthRequest, res: Response) => {
                 // Merge location fields into device response where appropriate
                 device.latitude = loc.latitude ?? device.latitude ?? null;
                 device.longitude = loc.longitude ?? device.longitude ?? null;
-                device.location_timestamp = loc.timestamp ?? loc.location_timestamp ?? device.location_timestamp ?? null;
+                device.location_timestamp = loc.timestamp ?? device.location_timestamp ?? null;
                 device.street_name = loc.street_name ?? device.street_name ?? null;
                 device.city_name = loc.city_name ?? device.city_name ?? null;
                 device.place_name = loc.place_name ?? device.place_name ?? null;
@@ -50,20 +64,14 @@ export const getDeviceInfoById = async (req: AuthRequest, res: Response) => {
             console.error('[getDeviceInfoById - location fetch error]', locErr);
             // continue without location data
         }
-        let serial_number = device.serial_number ?? null;
-        if (!serial_number && device.device_id) {
-            const [devRows]: [any[], any] = await pool.query('SELECT serial_number FROM device WHERE device_id = ?', [device.device_id]);
-            if (devRows && devRows.length > 0) {
-                serial_number = devRows[0].serial_number ?? null;
-            }
-        }
+        
         res.status(200).json({
             ...device,
             street_name: device.street_name ?? null,
             place_name: device.place_name ?? null,
             context_tag: device.context_tag ?? null,
             city_name: device.city_name ?? null,
-            serial_number: serial_number
+            serial_number: device.serial_number ?? null
         });
     } catch (error) {
         console.error('[getDeviceInfoById Error]', error);
@@ -134,35 +142,55 @@ export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
             return res.status(404).json({ message: 'No device found for user' });
         }
         const deviceId = userRows[0].device_id;
-            // Always join device table to get serial_number
-            const [rows]: [any[], any] = await pool.query(
-                `SELECT dl.*, d.serial_number
-                 FROM dashboard_latest dl
-                 LEFT JOIN device d ON dl.device_id = d.device_id
-                 WHERE dl.device_id = ?
-                 LIMIT 1`,
+        
+        // Get device basic info
+        const [deviceRows] = await pool.query(
+            `SELECT d.device_id, d.serial_number FROM device d WHERE d.device_id = ? LIMIT 1`,
+            [deviceId]
+        );
+        
+        if (!deviceRows || (deviceRows as any[]).length === 0) {
+            return res.status(404).json({ error: 'Device not found' });
+        }
+        
+        const device = (deviceRows as any[])[0];
+        
+        // Get device status
+        try {
+            const [statusRows] = await pool.query(
+                `SELECT * FROM device_status WHERE device_id = ? LIMIT 1`,
                 [deviceId]
             );
-            if (!rows || rows.length === 0) {
-                return res.status(404).json({ error: 'Device not found' });
+            if (statusRows && (statusRows as any[]).length > 0) {
+                Object.assign(device, (statusRows as any[])[0]);
             }
-            const device = rows[0];
-            // If serial_number is missing, fetch from device table
-            let serial_number = device.serial_number ?? null;
-            if (!serial_number && device.device_id) {
-                const [devRows]: [any[], any] = await pool.query('SELECT serial_number FROM device WHERE device_id = ?', [device.device_id]);
-                if (devRows && devRows.length > 0) {
-                    serial_number = devRows[0].serial_number ?? null;
-                }
+        } catch (statusErr) {
+            console.error('[getDeviceInfo - status fetch error]', statusErr);
+        }
+        
+        // Get latest location
+        try {
+            const [locRows] = await pool.query(
+                `SELECT latitude, longitude, altitude, speed, heading, accuracy, signal_strength, 
+                        street_name, place_name, context_tag, city_name, timestamp 
+                 FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`,
+                [deviceId]
+            );
+            if (locRows && (locRows as any[]).length > 0) {
+                Object.assign(device, (locRows as any[])[0]);
             }
-            res.status(200).json({
-                ...device,
-                street_name: device.street_name ?? null,
-                place_name: device.place_name ?? null,
-                context_tag: device.context_tag ?? null,
-                city_name: device.city_name ?? null,
-                serial_number: serial_number
-            });
+        } catch (locErr) {
+            console.error('[getDeviceInfo - location fetch error]', locErr);
+        }
+        
+        res.status(200).json({
+            ...device,
+            street_name: device.street_name ?? null,
+            place_name: device.place_name ?? null,
+            context_tag: device.context_tag ?? null,
+            city_name: device.city_name ?? null,
+            serial_number: device.serial_number ?? null
+        });
     } catch (error) {
         console.error('[getDeviceInfo Error]', error);
         return res.status(500).json({ message: 'Failed to fetch device info' });

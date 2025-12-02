@@ -294,22 +294,42 @@ export const getLocationData = async (req: AuthRequest, res: Response) => {
 export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
     const deviceId = req.params.id;
     try {
-        const [rows] = await pool.query(
-            `SELECT * FROM dashboard_latest WHERE device_id = ? LIMIT 1`,
+        // Get device basic info
+        const [deviceRows] = await pool.query(
+            `SELECT d.device_id, d.serial_number FROM device d WHERE d.device_id = ? LIMIT 1`,
             [deviceId]
         );
-        const result = rows as any[];
-        if (!result || result.length === 0) {
+        const deviceResult = deviceRows as any[];
+        if (!deviceResult || deviceResult.length === 0) {
             return res.status(404).json({ error: 'Device not found' });
         }
-        // Explicitly include contextual fields in response
-        const device = result[0];
+        
+        const device = deviceResult[0];
+        
+        // Get device status
+        const [statusRows] = await pool.query(
+            `SELECT * FROM device_status WHERE device_id = ? LIMIT 1`,
+            [deviceId]
+        );
+        const status = (statusRows as any[])[0] || {};
+        
+        // Get latest location
+        const [locationRows] = await pool.query(
+            `SELECT latitude, longitude, altitude, speed, heading, accuracy, signal_strength, 
+                    street_name, place_name, context_tag, city_name, timestamp 
+             FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`,
+            [deviceId]
+        );
+        const location = (locationRows as any[])[0] || {};
+        
         res.status(200).json({
             ...device,
-            street_name: device.street_name ?? null,
-            place_name: device.place_name ?? null,
-            context_tag: device.context_tag ?? null,
-            city_name: device.city_name ?? null
+            ...status,
+            ...location,
+            street_name: location.street_name ?? null,
+            place_name: location.place_name ?? null,
+            context_tag: location.context_tag ?? null,
+            city_name: location.city_name ?? null
         });
     } catch (error) {
         console.error('[Device Info Error]', error);
@@ -345,19 +365,19 @@ export const getDashboardData = async (req: AuthRequest, res: Response) => {
             }
         }
         
-        // Get dashboard data ONLY for the current user's device (not all devices)
-        let rows: any[] = [];
+        // Get basic dashboard data from device_status table instead of non-existent view
+        let dashboardData = [];
         if (deviceId) {
-            const [dashboardRows] = await pool.query(
-                'SELECT * FROM dashboard_latest WHERE device_id = ? LIMIT 1',
+            const [statusRows] = await pool.query(
+                'SELECT * FROM device_status WHERE device_id = ? LIMIT 1',
                 [deviceId]
             );
-            rows = Array.isArray(dashboardRows) ? (dashboardRows as any[]) : [];
+            dashboardData = Array.isArray(statusRows) ? (statusRows as any[]) : [];
         }
 
         res.status(200).json({
             user,
-            data: rows
+            data: dashboardData
         });
     } catch (error) {
         console.error('[Dashboard SQL Error]', error);

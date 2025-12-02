@@ -24,6 +24,8 @@ function blacklistToken(token, secretKey) {
     var _a, _b;
     return __awaiter(this, void 0, void 0, function* () {
         try {
+            if (!redisClient_1.default)
+                return; // Redis not available
             // Decode token to get expiry
             const decoded = jsonwebtoken_1.default.decode(token);
             if (!decoded || !decoded.exp)
@@ -51,6 +53,8 @@ function setSession(key, value, ttlSeconds) {
     var _a, _b;
     return __awaiter(this, void 0, void 0, function* () {
         try {
+            if (!redisClient_1.default)
+                return; // Redis not available
             yield redisClient_1.default.set(`sess:${key}`, value, { EX: ttlSeconds });
         }
         catch (err) {
@@ -71,6 +75,8 @@ function getSession(key) {
     var _a, _b;
     return __awaiter(this, void 0, void 0, function* () {
         try {
+            if (!redisClient_1.default)
+                return null; // Redis not available
             const session = yield redisClient_1.default.get(`sess:${key}`);
             return session;
         }
@@ -92,6 +98,8 @@ function setCache(key, value, ttlSeconds) {
     var _a, _b;
     return __awaiter(this, void 0, void 0, function* () {
         try {
+            if (!redisClient_1.default)
+                return; // Redis not available
             yield redisClient_1.default.set(`cache:${key}`, value, { EX: ttlSeconds });
         }
         catch (err) {
@@ -112,6 +120,8 @@ function getCache(key) {
     var _a, _b;
     return __awaiter(this, void 0, void 0, function* () {
         try {
+            if (!redisClient_1.default)
+                return null; // Redis not available
             const cached = yield redisClient_1.default.get(`cache:${key}`);
             return cached;
         }
@@ -133,6 +143,8 @@ function deleteSession(key) {
     var _a, _b;
     return __awaiter(this, void 0, void 0, function* () {
         try {
+            if (!redisClient_1.default)
+                return; // Redis not available
             yield redisClient_1.default.del(`sess:${key}`);
         }
         catch (err) {
@@ -153,6 +165,8 @@ function deleteCache(key) {
     var _a, _b;
     return __awaiter(this, void 0, void 0, function* () {
         try {
+            if (!redisClient_1.default)
+                return; // Redis not available
             yield redisClient_1.default.del(`cache:${key}`);
         }
         catch (err) {

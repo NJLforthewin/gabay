@@ -61,9 +61,10 @@ const DashboardActivityLogCard: React.FC = () => {
     };
 
     fetchData();
-    const interval = setInterval(() => fetchData(true), 5000);
+    // Poll every 60 seconds instead of 5 seconds to reduce server load
+    const interval = setInterval(() => fetchData(true), 60000);
     return () => { mounted = false; clearInterval(interval); };
-  }, [logs]);
+  }, []);
 
   // Skeleton List
   const LogSkeleton = () => (

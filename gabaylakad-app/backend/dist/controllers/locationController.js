@@ -16,22 +16,30 @@ exports.deleteLocation = exports.updateLocation = exports.createLocation = expor
 const db_1 = __importDefault(require("../../db/db"));
 const reverseGeocode_1 = require("../utils/reverseGeocode");
 const getDeviceInfoById = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6;
     const { deviceId } = req.params;
     if (!deviceId) {
         return res.status(400).json({ error: 'Missing deviceId parameter' });
     }
     try {
-        // Always join device table to get serial_number
-        const [rows] = yield db_1.default.query(`SELECT dl.*, d.serial_number
-             FROM dashboard_latest dl
-             LEFT JOIN device d ON dl.device_id = d.device_id
-             WHERE dl.device_id = ?
+        // Get device basic info
+        const [deviceRows] = yield db_1.default.query(`SELECT d.device_id, d.serial_number FROM device d
+             WHERE d.device_id = ?
              LIMIT 1`, [deviceId]);
-        if (!rows || rows.length === 0) {
+        if (!deviceRows || deviceRows.length === 0) {
             return res.status(404).json({ error: 'Device not found' });
         }
-        const device = rows[0];
+        const device = deviceRows[0];
+        // Get device status
+        try {
+            const [statusRows] = yield db_1.default.query(`SELECT * FROM device_status WHERE device_id = ? LIMIT 1`, [deviceId]);
+            if (statusRows && statusRows.length > 0) {
+                Object.assign(device, statusRows[0]);
+            }
+        }
+        catch (statusErr) {
+            console.error('[getDeviceInfoById - status fetch error]', statusErr);
+        }
         // Also attempt to fetch latest location entry for this device (if any)
         try {
             const [locRows] = yield db_1.default.query(`SELECT * FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`, [deviceId]);
@@ -40,31 +48,24 @@ const getDeviceInfoById = (req, res) => __awaiter(void 0, void 0, void 0, functi
                 // Merge location fields into device response where appropriate
                 device.latitude = (_b = (_a = loc.latitude) !== null && _a !== void 0 ? _a : device.latitude) !== null && _b !== void 0 ? _b : null;
                 device.longitude = (_d = (_c = loc.longitude) !== null && _c !== void 0 ? _c : device.longitude) !== null && _d !== void 0 ? _d : null;
-                device.location_timestamp = (_g = (_f = (_e = loc.timestamp) !== null && _e !== void 0 ? _e : loc.location_timestamp) !== null && _f !== void 0 ? _f : device.location_timestamp) !== null && _g !== void 0 ? _g : null;
-                device.street_name = (_j = (_h = loc.street_name) !== null && _h !== void 0 ? _h : device.street_name) !== null && _j !== void 0 ? _j : null;
-                device.city_name = (_l = (_k = loc.city_name) !== null && _k !== void 0 ? _k : device.city_name) !== null && _l !== void 0 ? _l : null;
-                device.place_name = (_o = (_m = loc.place_name) !== null && _m !== void 0 ? _m : device.place_name) !== null && _o !== void 0 ? _o : null;
-                device.context_tag = (_q = (_p = loc.context_tag) !== null && _p !== void 0 ? _p : device.context_tag) !== null && _q !== void 0 ? _q : null;
-                device.poi_name = (_s = (_r = loc.poi_name) !== null && _r !== void 0 ? _r : device.poi_name) !== null && _s !== void 0 ? _s : null;
-                device.poi_type = (_u = (_t = loc.poi_type) !== null && _t !== void 0 ? _t : device.poi_type) !== null && _u !== void 0 ? _u : null;
-                device.poi_lat = (_w = (_v = loc.poi_lat) !== null && _v !== void 0 ? _v : device.poi_lat) !== null && _w !== void 0 ? _w : null;
-                device.poi_lon = (_y = (_x = loc.poi_lon) !== null && _x !== void 0 ? _x : device.poi_lon) !== null && _y !== void 0 ? _y : null;
-                device.poi_distance_km = (_0 = (_z = loc.poi_distance_km) !== null && _z !== void 0 ? _z : device.poi_distance_km) !== null && _0 !== void 0 ? _0 : null;
-                device.poi_distance_m = (_2 = (_1 = loc.poi_distance_m) !== null && _1 !== void 0 ? _1 : device.poi_distance_m) !== null && _2 !== void 0 ? _2 : null;
+                device.location_timestamp = (_f = (_e = loc.timestamp) !== null && _e !== void 0 ? _e : device.location_timestamp) !== null && _f !== void 0 ? _f : null;
+                device.street_name = (_h = (_g = loc.street_name) !== null && _g !== void 0 ? _g : device.street_name) !== null && _h !== void 0 ? _h : null;
+                device.city_name = (_k = (_j = loc.city_name) !== null && _j !== void 0 ? _j : device.city_name) !== null && _k !== void 0 ? _k : null;
+                device.place_name = (_m = (_l = loc.place_name) !== null && _l !== void 0 ? _l : device.place_name) !== null && _m !== void 0 ? _m : null;
+                device.context_tag = (_p = (_o = loc.context_tag) !== null && _o !== void 0 ? _o : device.context_tag) !== null && _p !== void 0 ? _p : null;
+                device.poi_name = (_r = (_q = loc.poi_name) !== null && _q !== void 0 ? _q : device.poi_name) !== null && _r !== void 0 ? _r : null;
+                device.poi_type = (_t = (_s = loc.poi_type) !== null && _s !== void 0 ? _s : device.poi_type) !== null && _t !== void 0 ? _t : null;
+                device.poi_lat = (_v = (_u = loc.poi_lat) !== null && _u !== void 0 ? _u : device.poi_lat) !== null && _v !== void 0 ? _v : null;
+                device.poi_lon = (_x = (_w = loc.poi_lon) !== null && _w !== void 0 ? _w : device.poi_lon) !== null && _x !== void 0 ? _x : null;
+                device.poi_distance_km = (_z = (_y = loc.poi_distance_km) !== null && _y !== void 0 ? _y : device.poi_distance_km) !== null && _z !== void 0 ? _z : null;
+                device.poi_distance_m = (_1 = (_0 = loc.poi_distance_m) !== null && _0 !== void 0 ? _0 : device.poi_distance_m) !== null && _1 !== void 0 ? _1 : null;
             }
         }
         catch (locErr) {
             console.error('[getDeviceInfoById - location fetch error]', locErr);
             // continue without location data
         }
-        let serial_number = (_3 = device.serial_number) !== null && _3 !== void 0 ? _3 : null;
-        if (!serial_number && device.device_id) {
-            const [devRows] = yield db_1.default.query('SELECT serial_number FROM device WHERE device_id = ?', [device.device_id]);
-            if (devRows && devRows.length > 0) {
-                serial_number = (_4 = devRows[0].serial_number) !== null && _4 !== void 0 ? _4 : null;
-            }
-        }
-        res.status(200).json(Object.assign(Object.assign({}, device), { street_name: (_5 = device.street_name) !== null && _5 !== void 0 ? _5 : null, place_name: (_6 = device.place_name) !== null && _6 !== void 0 ? _6 : null, context_tag: (_7 = device.context_tag) !== null && _7 !== void 0 ? _7 : null, city_name: (_8 = device.city_name) !== null && _8 !== void 0 ? _8 : null, serial_number: serial_number }));
+        res.status(200).json(Object.assign(Object.assign({}, device), { street_name: (_2 = device.street_name) !== null && _2 !== void 0 ? _2 : null, place_name: (_3 = device.place_name) !== null && _3 !== void 0 ? _3 : null, context_tag: (_4 = device.context_tag) !== null && _4 !== void 0 ? _4 : null, city_name: (_5 = device.city_name) !== null && _5 !== void 0 ? _5 : null, serial_number: (_6 = device.serial_number) !== null && _6 !== void 0 ? _6 : null }));
     }
     catch (error) {
         console.error('[getDeviceInfoById Error]', error);
@@ -127,8 +128,8 @@ const getLocationLogs = (req, res) => __awaiter(void 0, void 0, void 0, function
 exports.getLocationLogs = getLocationLogs;
 // Get latest device info including POI fields
 const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _9, _10, _11, _12, _13, _14, _15;
-    const userId = (_9 = req.user) === null || _9 === void 0 ? void 0 : _9.userId;
+    var _7, _8, _9, _10, _11, _12;
+    const userId = (_7 = req.user) === null || _7 === void 0 ? void 0 : _7.userId;
     if (!userId) {
         return res.status(401).json({ message: 'Unauthorized: No userId in token' });
     }
@@ -139,25 +140,35 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
             return res.status(404).json({ message: 'No device found for user' });
         }
         const deviceId = userRows[0].device_id;
-        // Always join device table to get serial_number
-        const [rows] = yield db_1.default.query(`SELECT dl.*, d.serial_number
-                 FROM dashboard_latest dl
-                 LEFT JOIN device d ON dl.device_id = d.device_id
-                 WHERE dl.device_id = ?
-                 LIMIT 1`, [deviceId]);
-        if (!rows || rows.length === 0) {
+        // Get device basic info
+        const [deviceRows] = yield db_1.default.query(`SELECT d.device_id, d.serial_number FROM device d WHERE d.device_id = ? LIMIT 1`, [deviceId]);
+        if (!deviceRows || deviceRows.length === 0) {
             return res.status(404).json({ error: 'Device not found' });
         }
-        const device = rows[0];
-        // If serial_number is missing, fetch from device table
-        let serial_number = (_10 = device.serial_number) !== null && _10 !== void 0 ? _10 : null;
-        if (!serial_number && device.device_id) {
-            const [devRows] = yield db_1.default.query('SELECT serial_number FROM device WHERE device_id = ?', [device.device_id]);
-            if (devRows && devRows.length > 0) {
-                serial_number = (_11 = devRows[0].serial_number) !== null && _11 !== void 0 ? _11 : null;
+        const device = deviceRows[0];
+        // Get device status
+        try {
+            const [statusRows] = yield db_1.default.query(`SELECT * FROM device_status WHERE device_id = ? LIMIT 1`, [deviceId]);
+            if (statusRows && statusRows.length > 0) {
+                Object.assign(device, statusRows[0]);
             }
         }
-        res.status(200).json(Object.assign(Object.assign({}, device), { street_name: (_12 = device.street_name) !== null && _12 !== void 0 ? _12 : null, place_name: (_13 = device.place_name) !== null && _13 !== void 0 ? _13 : null, context_tag: (_14 = device.context_tag) !== null && _14 !== void 0 ? _14 : null, city_name: (_15 = device.city_name) !== null && _15 !== void 0 ? _15 : null, serial_number: serial_number }));
+        catch (statusErr) {
+            console.error('[getDeviceInfo - status fetch error]', statusErr);
+        }
+        // Get latest location
+        try {
+            const [locRows] = yield db_1.default.query(`SELECT latitude, longitude, altitude, speed, heading, accuracy, signal_strength, 
+                        street_name, place_name, context_tag, city_name, timestamp 
+                 FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`, [deviceId]);
+            if (locRows && locRows.length > 0) {
+                Object.assign(device, locRows[0]);
+            }
+        }
+        catch (locErr) {
+            console.error('[getDeviceInfo - location fetch error]', locErr);
+        }
+        res.status(200).json(Object.assign(Object.assign({}, device), { street_name: (_8 = device.street_name) !== null && _8 !== void 0 ? _8 : null, place_name: (_9 = device.place_name) !== null && _9 !== void 0 ? _9 : null, context_tag: (_10 = device.context_tag) !== null && _10 !== void 0 ? _10 : null, city_name: (_11 = device.city_name) !== null && _11 !== void 0 ? _11 : null, serial_number: (_12 = device.serial_number) !== null && _12 !== void 0 ? _12 : null }));
     }
     catch (error) {
         console.error('[getDeviceInfo Error]', error);
@@ -166,8 +177,8 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
 });
 exports.getDeviceInfo = getDeviceInfo;
 const getLocationHistory = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _16;
-    const userId = (_16 = req.user) === null || _16 === void 0 ? void 0 : _16.userId;
+    var _13;
+    const userId = (_13 = req.user) === null || _13 === void 0 ? void 0 : _13.userId;
     if (!userId) {
         return res.status(401).json({ success: false, message: 'Unauthorized: No userId in token' });
     }
@@ -235,7 +246,7 @@ const getLocationById = (req, res) => __awaiter(void 0, void 0, void 0, function
 });
 exports.getLocationById = getLocationById;
 const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _17;
+    var _14;
     try {
         // Accept and validate contextual fields for location tracking
         const { device_id, latitude, longitude, altitude, speed, heading, accuracy, signal_strength, street_name, city_name, place_name, context_tag, timestamp } = req.body;
@@ -247,7 +258,7 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
         try {
             const [deviceRows] = yield db_1.default.query('SELECT serial_number FROM device WHERE device_id = ?', [device_id]);
             if (deviceRows && deviceRows.length > 0) {
-                serial_number = (_17 = deviceRows[0].serial_number) !== null && _17 !== void 0 ? _17 : null;
+                serial_number = (_14 = deviceRows[0].serial_number) !== null && _14 !== void 0 ? _14 : null;
             }
             else {
                 serial_number = null;
