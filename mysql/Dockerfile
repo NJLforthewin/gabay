@@ -1,10 +1,10 @@
 FROM mysql:8.0
 
-# Set root password and initial database
-ENV MYSQL_ROOT_PASSWORD=supersecret123
-ENV MYSQL_DATABASE=gabaydb
-ENV MYSQL_USER=gabayuser
-ENV MYSQL_PASSWORD=gabaypass123
+# Set root password and initial database (production credentials)
+ENV MYSQL_ROOT_PASSWORD=F7p|CEkY*bgh
+ENV MYSQL_DATABASE=u875409848_sancija
+ENV MYSQL_USER=u875409848_sancija
+ENV MYSQL_PASSWORD=F7p|CEkY*bgh
 
 # Expose MySQL port
 EXPOSE 3306
