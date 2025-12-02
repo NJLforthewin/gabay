@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useContext, useRef } from 'react';
+import React, { useState, useEffect, useContext, useRef, useMemo } from 'react';
 import DashboardMobile from './DashboardMobile';
 import DashboardLocationCard from '../components/DashboardComp/DashboardCard/DashboardLocationCard';
 import DesktopHeaderTour from '../components/TourComp/DesktopHeaderTour';
@@ -171,9 +171,10 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
   // Poll every 60 seconds instead of 5 seconds to reduce server load
   usePolling(fetchData, 60000);
 
-
   const [lastSerial, setLastSerial] = useState<string>('');
-  const user = contextUser || data?.user || {};
+  
+  // Memoize user to prevent unnecessary re-renders and fix ESLint warning
+  const user = useMemo(() => contextUser || data?.user || {}, [contextUser, data?.user]);
   
   // Debug logging
   useEffect(() => {
