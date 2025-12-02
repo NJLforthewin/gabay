@@ -3,8 +3,9 @@ services:
   - type: web
     name: gabaylakad-backend
     runtime: node
-    buildCommand: cd gabaylakad-app/backend && npm install && npm run build
-    startCommand: cd gabaylakad-app/backend && npm start
+    rootDir: gabaylakad-app/backend
+    buildCommand: npm install && npm run build
+    startCommand: npm start
     envVars:
       - key: NODE_ENV
         value: production
