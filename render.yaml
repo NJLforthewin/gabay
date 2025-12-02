@@ -1,0 +1,50 @@
+services:
+  # Backend Service
+  - type: web
+    name: gabaylakad-backend
+    runtime: node
+    buildCommand: cd gabaylakad-app/backend && npm install && npm run build
+    startCommand: cd gabaylakad-app/backend && npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_HOST
+        value: srv1631.hstgr.io
+      - key: DB_USER
+        value: u875409848_sancija
+      - key: DB_PASSWORD
+        value: F7p|CEkY*bgh
+      - key: DB_NAME
+        value: u875409848_sancija
+      - key: DB_PORT
+        value: "3306"
+      - key: PORT
+        value: "5000"
+      - key: JWT_SECRET
+        value: b69b913baf970afca35d6e6ac9279e136af7857dc3311613b486d9ad36f4b96a
+      - key: FRONTEND_ORIGIN
+        value: https://gabaylakad.netlify.app
+      - key: FRONTEND_URL
+        value: https://gabaylakad.netlify.app
+      - key: REDIS_URL
+        value: redis://red-d4m3ecili9vc73eja690:5mJffLbNWSruRzRracvzJYzEbq1lyaYh@red-d4m3ecili9vc73eja690:6379
+      - key: REDIS_HOST
+        value: red-d4m3ecili9vc73eja690
+      - key: REDIS_PORT
+        value: "6379"
+      - key: REDIS_PASSWORD
+        value: 5mJffLbNWSruRzRracvzJYzEbq1lyaYh
+
+  # MySQL Service
+  - type: docker
+    name: gabaylakad-mysql
+    dockerfilePath: ./mysql/Dockerfile
+    envVars:
+      - key: MYSQL_ROOT_PASSWORD
+        value: F7p|CEkY*bgh
+      - key: MYSQL_DATABASE
+        value: u875409848_sancija
+      - key: MYSQL_USER
+        value: u875409848_sancija
+      - key: MYSQL_PASSWORD
+        value: F7p|CEkY*bgh
