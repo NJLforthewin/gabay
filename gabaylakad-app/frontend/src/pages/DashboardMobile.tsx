@@ -21,6 +21,12 @@ interface DashboardMobileProps {
 
 const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
   const safeUser = user || {};
+  
+  // Construct display name from available fields
+  const displayName = safeUser?.blind_full_name 
+    ? safeUser.blind_full_name 
+    : (safeUser?.first_name || '') + (safeUser?.last_name ? ` ${safeUser.last_name}` : '');
+  
   const [lastSerial, setLastSerial] = useState<string>(() => sessionStorage.getItem('lastSerial') || '');
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
@@ -40,7 +46,7 @@ const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
     }
   }, [safeUser?.serial_number, lastSerial]);
   const isOnline = safeUser?.isOnline;
-  const initials = (safeUser?.blind_full_name || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
+  const initials = (displayName || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
 
   return (
   <Box sx={{ flex: 1, overflowY: 'auto', p: 2, bgcolor: isDark ? '#000000' : '#F2F2F7' }}>

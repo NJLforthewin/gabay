@@ -174,6 +174,23 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
 
   const [lastSerial, setLastSerial] = useState<string>('');
   const user = contextUser || data?.user || {};
+  
+  // Debug logging
+  useEffect(() => {
+    console.log('[Dashboard] User data:', {
+      contextUser: contextUser?.first_name,
+      dataUser: data?.user?.first_name,
+      finalUser: user?.first_name,
+      blindFullName: user?.blind_full_name,
+      serialNumber: user?.serial_number
+    });
+  }, [user, contextUser, data]);
+  
+  // Construct display name from available fields
+  const displayName = user?.blind_full_name 
+    ? user.blind_full_name 
+    : (user?.first_name || '') + (user?.last_name ? ` ${user.last_name}` : '');
+  
   useEffect(() => {
     // Try to get serial from user data first, then from storage
     const userSerial = user?.serial_number;
@@ -193,7 +210,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
   if (responsiveLayout === 'mobile') {
     return <DashboardMobile user={user} data={data} />;
   }
-  const initials = (user?.blind_full_name || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
+  const initials = (displayName || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
   const isOnline = user?.device_active;
 
   // Get serial from multiple sources with priority
@@ -217,7 +234,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
         <div ref={headerRef} id="dashboard-header-card">
           <DashboardHeaderCard
             initials={initials}
-            blindFullName={user?.blind_full_name || 'Name pending'}
+            blindFullName={displayName || 'Name pending'}
             impairmentLevel={user?.impairment_level || '-'}
             serial={serialToShow}
             isOnline={isOnline}

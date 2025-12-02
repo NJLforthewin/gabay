@@ -12,24 +12,30 @@ const MainLayout: React.FC = () => {
     async function fetchUser() {
       // Check both sessionStorage and localStorage for token
       const token = sessionStorage.getItem('accessToken') || localStorage.getItem('accessToken');
+      console.log('[MainLayout] Token found:', !!token);
       if (!token) {
+        console.log('[MainLayout] No token, user set to null');
         setUser(null);
         return;
       }
       try {
+        console.log('[MainLayout] Fetching user profile...');
         const res = await fetchWithAuth('/api/profile');
         if (res.ok) {
           const data = await res.json();
+          console.log('[MainLayout] Profile loaded successfully:', data.first_name, data.last_name);
           setUser(data);
         } else if (res.status === 401 || res.status === 403) {
+          console.log('[MainLayout] Got 401/403, tokens invalid');
           // Token refresh should be handled in fetchWithAuth
           // If we still get 401/403, tokens are truly invalid
           setUser(null);
         } else {
+          console.log('[MainLayout] Got unexpected status:', res.status);
           setUser(null);
         }
       } catch (error) {
-        console.error('Failed to fetch user:', error);
+        console.error('[MainLayout] Failed to fetch user:', error);
         setUser(null);
       }
     }
