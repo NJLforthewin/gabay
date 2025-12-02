@@ -8,6 +8,7 @@ import jwt from 'jsonwebtoken';
  */
 export async function blacklistToken(token: string, secretKey: string) {
   try {
+    if (!redisClient) return; // Redis not available
     // Decode token to get expiry
     const decoded: any = jwt.decode(token);
     if (!decoded || !decoded.exp) throw new Error('Invalid token');
@@ -30,6 +31,7 @@ export async function blacklistToken(token: string, secretKey: string) {
  */
 export async function setSession(key: string, value: string, ttlSeconds: number) {
   try {
+    if (!redisClient) return; // Redis not available
     await redisClient.set(`sess:${key}`, value, { EX: ttlSeconds });
   } catch (err: any) {
     // Silently fail if Redis is unavailable - sessions won't be cached but app continues
@@ -46,6 +48,7 @@ export async function setSession(key: string, value: string, ttlSeconds: number)
  */
 export async function getSession(key: string) {
   try {
+    if (!redisClient) return null; // Redis not available
     const session = await redisClient.get(`sess:${key}`);
     return session;
   } catch (err: any) {
@@ -63,6 +66,7 @@ export async function getSession(key: string) {
  */
 export async function setCache(key: string, value: string, ttlSeconds: number) {
   try {
+    if (!redisClient) return; // Redis not available
     await redisClient.set(`cache:${key}`, value, { EX: ttlSeconds });
   } catch (err: any) {
     // Silently fail if Redis is unavailable - data won't be cached but app continues
@@ -79,6 +83,7 @@ export async function setCache(key: string, value: string, ttlSeconds: number) {
  */
 export async function getCache(key: string) {
   try {
+    if (!redisClient) return null; // Redis not available
     const cached = await redisClient.get(`cache:${key}`);
     return cached;
   } catch (err: any) {
@@ -96,6 +101,7 @@ export async function getCache(key: string) {
  */
 export async function deleteSession(key: string) {
   try {
+    if (!redisClient) return; // Redis not available
     await redisClient.del(`sess:${key}`);
   } catch (err: any) {
     // Silently fail if Redis is unavailable
@@ -112,6 +118,7 @@ export async function deleteSession(key: string) {
  */
 export async function deleteCache(key: string) {
   try {
+    if (!redisClient) return; // Redis not available
     await redisClient.del(`cache:${key}`);
   } catch (err: any) {
     // Silently fail if Redis is unavailable
