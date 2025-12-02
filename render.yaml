@@ -9,7 +9,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: DB_HOST
-        value: srv1631.hstgr.io
+        value: 153.92.15.31
       - key: DB_USER
         value: u875409848_sancija
       - key: DB_PASSWORD
