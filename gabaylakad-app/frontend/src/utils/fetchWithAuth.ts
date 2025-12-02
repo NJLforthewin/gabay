@@ -6,6 +6,12 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
   const refreshToken = sessionStorage.getItem('refreshToken') || localStorage.getItem('refreshToken');
   const isSessionStorage = !!sessionStorage.getItem('accessToken');
   
+  // Prepend backend URL if input is a relative path
+  const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+  const fullUrl = typeof input === 'string' && input.startsWith('/') 
+    ? `${backendUrl}${input}` 
+    : input;
+  
   if (!init.headers) init.headers = {};
   if (token) {
     (init.headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
@@ -13,7 +19,7 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
   
   let response: Response;
   try {
-    response = await fetch(input, init);
+    response = await fetch(fullUrl, init);
   } catch (err) {
     // Network error
     throw new Error('Network error. Please check your connection.');
@@ -32,7 +38,7 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
   
   // Handle 401/403 - Try to refresh token and retry
   if ((response.status === 401 || response.status === 403) && refreshToken && token) {
-    console.log(`[fetchWithAuth] 🔄 TOKEN REFRESH ATTEMPT | Status: ${response.status} | Endpoint: ${input}`);
+    console.log(`[fetchWithAuth] 🔄 TOKEN REFRESH ATTEMPT | Status: ${response.status} | Endpoint: ${fullUrl}`);
     try {
       const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
       const refreshRes = await fetch(`${backendUrl}/api/auth/refresh-token`, {
@@ -62,8 +68,8 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
         (init.headers as Record<string, string>)["Authorization"] = `Bearer ${newAccessToken}`;
         
         try {
-          console.log(`[fetchWithAuth] 🔄 RETRYING REQUEST | Endpoint: ${input}`);
-          response = await fetch(input, init);
+          console.log(`[fetchWithAuth] 🔄 RETRYING REQUEST | Endpoint: ${fullUrl}`);
+          response = await fetch(fullUrl, init);
           console.log(`[fetchWithAuth] ✓ RETRY SUCCESS | Status: ${response.status}`);
           
           // Check for another refreshed token in retry response
