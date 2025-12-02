@@ -49,8 +49,16 @@ const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
   const initials = (displayName || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
 
   return (
-  <Box sx={{ flex: 1, overflowY: 'auto', p: 2, bgcolor: isDark ? '#000000' : '#F2F2F7' }}>
-    <main>
+  <Box sx={{ 
+    display: 'flex', 
+    flexDirection: 'column', 
+    height: '100%', 
+    overflow: 'hidden', 
+    p: 1.5, 
+    bgcolor: isDark ? '#000000' : '#F2F2F7',
+    gap: 1.5
+  }}>
+    <main style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
       <MobileHeaderCard
         initials={initials}
         isOnline={isOnline}
@@ -62,55 +70,66 @@ const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
           || '--'}
       />
 
-        <Divider sx={{ my: 3 }} />
+        <Divider sx={{ my: 1 }} />
 
-        {/* ----- FIX: Replaced Grid with Stack ----- */}
-        {/* Cards Stack - 2 columns */}
-        <Stack spacing={2}>
-          {/* Row 1 */}
-          <Stack direction="row" spacing={2} sx={{ width: '100%' }}>
-            <Box sx={{ width: '50%', minWidth: 0 }}>
-              <Paper elevation={2} sx={{ height: 180, minHeight: 180, maxHeight: 180, overflow: 'hidden', borderRadius: 3, display: 'flex', flexDirection: 'column' }}>
-                {/* Removed deviceId prop, only use serialNumber */}
-                  <DashboardLocationCard serialNumber={safeUser?.serial_number 
-                    || lastSerial 
-                    || sessionStorage.getItem('deviceSerial')
-                    || localStorage.getItem('deviceSerial')
-                    || sessionStorage.getItem('lastSerial')
-                    || ''} />
-              </Paper>
-            </Box>
-            <Box sx={{ width: '50%', minWidth: 0 }}>
-              <Paper elevation={2} sx={{ height: 180, minHeight: 180, maxHeight: 180, overflow: 'hidden', borderRadius: 3, display: 'flex', flexDirection: 'column' }}>
-                <DashboardBatteryCard />
-              </Paper>
-            </Box>
-          </Stack>
-          {/* Row 2 */}
-          <Stack direction="row" spacing={2} sx={{ width: '100%' }}>
-            <Box sx={{ width: '50%', minWidth: 0 }}>
-              <Paper elevation={2} sx={{ height: 180, minHeight: 180, maxHeight: 180, overflow: 'hidden', borderRadius: 3, display: 'flex', flexDirection: 'column' }}>
-                <DashboardActivityCard />
-              </Paper>
-            </Box>
-            <Box sx={{ width: '50%', minWidth: 0 }}>
-              <Paper elevation={2} sx={{ height: 180, minHeight: 180, maxHeight: 180, overflow: 'hidden', borderRadius: 3, display: 'flex', flexDirection: 'column' }}>
-                <DashboardEmergencyCard />
-              </Paper>
-            </Box>
-          </Stack>
-          {/* Row 3 (Full width) */}
-          <Box sx={{ width: '100%', minWidth: 0 }}>
-            <Paper elevation={2} sx={{ height: 180, minHeight: 180, maxHeight: 180, overflow: 'hidden', borderRadius: 3, display: 'flex', flexDirection: 'column' }}>
+        {/* Cards Container - 2-Column Grid */}
+        <Box sx={{ 
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, 1fr)',
+          gap: 1.5,
+          flex: '1 1 auto',
+          minHeight: 0,
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          pr: 0.5,
+          alignContent: 'start'
+        }}>
+          {/* Card 1: Location */}
+          <Box sx={{ minWidth: 0, height: 'auto' }}>
+            <Paper elevation={2} sx={{ borderRadius: 3, display: 'flex', flexDirection: 'column', minHeight: '140px' }}>
+              <DashboardLocationCard serialNumber={safeUser?.serial_number 
+                || lastSerial 
+                || sessionStorage.getItem('deviceSerial')
+                || localStorage.getItem('deviceSerial')
+                || sessionStorage.getItem('lastSerial')
+                || ''} />
+            </Paper>
+          </Box>
+
+          {/* Card 2: Battery */}
+          <Box sx={{ minWidth: 0, height: 'auto' }}>
+            <Paper elevation={2} sx={{ borderRadius: 3, display: 'flex', flexDirection: 'column', minHeight: '140px' }}>
+              <DashboardBatteryCard />
+            </Paper>
+          </Box>
+
+          {/* Card 3: Activity */}
+          <Box sx={{ minWidth: 0, height: 'auto' }}>
+            <Paper elevation={2} sx={{ borderRadius: 3, display: 'flex', flexDirection: 'column', minHeight: '140px' }}>
+              <DashboardActivityCard />
+            </Paper>
+          </Box>
+
+          {/* Card 4: Emergency */}
+          <Box sx={{ minWidth: 0, height: 'auto' }}>
+            <Paper elevation={2} sx={{ borderRadius: 3, display: 'flex', flexDirection: 'column', minHeight: '140px' }}>
+              <DashboardEmergencyCard />
+            </Paper>
+          </Box>
+
+          {/* Card 5: Night Reflector (Full Width) */}
+          <Box sx={{ minWidth: 0, gridColumn: '1 / -1', height: 'auto' }}>
+            <Paper elevation={2} sx={{ borderRadius: 3, display: 'flex', flexDirection: 'column', minHeight: '140px' }}>
               <DashboardNightReflectorCard />
             </Paper>
           </Box>
-        </Stack>
-        {/* ----- END FIX ----- */}
 
-        {/* Activity Log */}
-        <Box sx={{ mt: 2 }}>
-          <DashboardActivityLogCard />
+          {/* Card 6: Activity Log (Full Width) */}
+          <Box sx={{ minWidth: 0, gridColumn: '1 / -1', height: 'auto' }}>
+            <Paper elevation={2} sx={{ borderRadius: 3, display: 'flex', flexDirection: 'column', minHeight: '180px' }}>
+              <DashboardActivityLogCard />
+            </Paper>
+          </Box>
         </Box>
       </main>
     </Box>

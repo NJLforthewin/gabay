@@ -12,6 +12,11 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
     ? `${backendUrl}${input}` 
     : input;
   
+  // Debug: Log the URL transformation
+  if (typeof input === 'string' && input.startsWith('/')) {
+    console.log(`[fetchWithAuth] URL TRANSFORMATION: "${input}" → "${fullUrl}"`);
+  }
+  
   if (!init.headers) init.headers = {};
   if (token) {
     (init.headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;

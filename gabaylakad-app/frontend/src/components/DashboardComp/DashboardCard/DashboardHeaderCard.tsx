@@ -57,25 +57,45 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
   // --- COMPONENTS ---
 
   const SkeletonLoader = () => (
-    <Stack 
-      direction={{ xs: 'column', md: 'row' }} 
-      alignItems="center" 
-      spacing={3} 
-      sx={{ width: '100%' }}
+    <Box
+      sx={{ 
+        display: 'flex', 
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: { xs: 1.5, sm: 2, md: 3 },
+        width: '100%' 
+      }}
     >
-      <Skeleton variant="circular" width={100} height={100} />
-      <Stack spacing={1} sx={{ flexGrow: 1, alignItems: { xs: 'center', md: 'flex-start' }, width: '100%' }}>
-         <Skeleton variant="text" width={200} height={40} />
-         <Stack direction="row" spacing={1}>
-            <Skeleton variant="rounded" width={100} height={24} />
-            <Skeleton variant="rounded" width={120} height={24} />
-         </Stack>
-      </Stack>
-      <Stack alignItems={{ xs: 'center', md: 'flex-end' }} spacing={1}>
-         <Skeleton variant="rounded" width={90} height={32} />
-         <Skeleton variant="text" width={120} height={20} />
-      </Stack>
-    </Stack>
+      {/* Avatar Skeleton */}
+      <Skeleton 
+        variant="circular" 
+        sx={{ 
+          width: { xs: 70, sm: 80, md: 90 },
+          height: { xs: 70, sm: 80, md: 90 },
+          flexShrink: 0 
+        }}
+      />
+      
+      {/* User Info Skeleton */}
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Stack spacing={0.5}>
+          <Skeleton variant="text" width="80%" height={28} />
+          <Box sx={{ display: 'flex', gap: 0.8, flexWrap: 'wrap' }}>
+            <Skeleton variant="rounded" width={100} height={28} />
+            <Skeleton variant="rounded" width={120} height={28} />
+          </Box>
+        </Stack>
+      </Box>
+
+      {/* Status Skeleton */}
+      <Box sx={{ flexShrink: 0, minWidth: '120px' }}>
+        <Stack spacing={0.3} alignItems="flex-end">
+          <Skeleton variant="rounded" width={110} height={32} />
+          <Skeleton variant="text" width={100} height={16} />
+        </Stack>
+      </Box>
+    </Box>
   );
 
   return (
@@ -83,18 +103,18 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
       ref={headerRef}
       elevation={0}
       sx={{
-        p: { xs: 3, md: 4 },
-        borderRadius: '28px', // iOS rounded corners
+        p: { xs: 1.5, sm: 2, md: 3 },
+        borderRadius: '20px',
         display: 'flex',
-        flexDirection: { xs: 'column', md: 'row' },
+        flexDirection: 'row',
         alignItems: 'center',
-        gap: 3,
+        justifyContent: 'space-between',
+        gap: { xs: 1.5, sm: 2, md: 3 },
         bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
         color: 'text.primary',
-        // iOS Diffused Shadow or subtle border in dark mode
         boxShadow: isDark ? 'none' : '0 12px 40px rgba(0, 0, 0, 0.04)',
         border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
-        mb: 3,
+        mb: 2,
         position: 'relative',
         overflow: 'hidden',
       }}
@@ -116,17 +136,18 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease: "easeOut" }}
-            style={{ display: 'flex', flexDirection: 'inherit', alignItems: 'center', gap: '24px', width: '100%' }}
+            style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: '16px', width: '100%' }}
           >
             {/* 1. AVATAR */}
             <Avatar
               sx={{
-                width: { xs: 80, md: 100 },
-                height: { xs: 80, md: 100 },
-                fontSize: { xs: '2rem', md: '2.5rem' },
+                width: { xs: 70, sm: 80, md: 90 },
+                height: { xs: 70, sm: 80, md: 90 },
+                fontSize: { xs: '1.8rem', sm: '2rem', md: '2.2rem' },
                 background: AVATAR_GRADIENT,
                 color: '#FFF',
                 fontWeight: 600,
+                flexShrink: 0,
                 boxShadow: `0 8px 24px ${isDark ? 'rgba(10, 132, 255, 0.3)' : 'rgba(0, 122, 255, 0.25)'}`,
               }}
             >
@@ -134,15 +155,15 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
             </Avatar>
 
             {/* 2. USER INFO */}
-            <Stack spacing={1} sx={{ flexGrow: 1, alignItems: { xs: 'center', sm: 'flex-start' } }}>
+            <Stack spacing={0.5} sx={{ flex: 1, alignItems: 'flex-start', minWidth: 0 }}>
               <Typography 
-                variant="h4" 
+                variant="h6" 
                 fontWeight={800} 
                 noWrap 
                 sx={{ 
-                  textAlign: { xs: 'center', sm: 'left' },
                   letterSpacing: '-0.02em',
-                  color: isDark ? '#FFF' : '#1C1C1E'
+                  color: isDark ? '#FFF' : '#1C1C1E',
+                  fontSize: { xs: '1rem', sm: '1.1rem', md: '1.25rem' }
                 }}
               >
                 {blindFullName}
@@ -150,57 +171,80 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
 
               <Stack 
                 direction="row" 
-                spacing={1} 
+                spacing={0.8} 
                 alignItems="center" 
-                flexWrap="wrap"
-                justifyContent={{ xs: 'center', sm: 'flex-start' }}
+                sx={{ width: '100%', flexWrap: 'wrap', gap: '0.5rem' }}
               >
                 {/* Impairment Badge */}
                 <Box sx={{ 
-                  display: 'flex', alignItems: 'center', gap: 0.5,
-                  px: 1.5, py: 0.5, borderRadius: '12px',
-                  bgcolor: isDark ? 'rgba(255,255,255,0.1)' : '#F2F2F7',
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  gap: 0.4,
+                  px: 1, 
+                  py: 0.4, 
+                  borderRadius: '10px',
+                  bgcolor: isDark ? 'rgba(255,255,255,0.08)' : '#F2F2F7',
                   color: isDark ? '#AEAEB2' : '#636366',
-                  border: '1px solid transparent'
+                  border: '1px solid transparent',
+                  whiteSpace: 'nowrap',
+                  fontSize: '0.7rem'
                 }}>
-                  <VisibilityIcon sx={{ fontSize: 14 }} />
-                  <Typography variant="caption" fontWeight={600}>{impairmentLevel}</Typography>
+                  <VisibilityIcon sx={{ fontSize: 12 }} />
+                  <Typography variant="caption" fontWeight={600} sx={{ fontSize: '0.7rem' }}>{impairmentLevel}</Typography>
                 </Box>
 
                 {/* Device Serial Badge */}
                 <Box sx={{ 
-                  display: 'flex', alignItems: 'center', gap: 0.5,
-                  px: 1.5, py: 0.5, borderRadius: '12px',
-                  bgcolor: isDark ? 'rgba(10, 132, 255, 0.15)' : '#F0F6FF',
-                  color: '#007AFF'
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  gap: 0.4,
+                  px: 1, 
+                  py: 0.4, 
+                  borderRadius: '10px',
+                  bgcolor: isDark ? 'rgba(10, 132, 255, 0.12)' : '#F0F6FF',
+                  color: isDark ? '#0A84FF' : '#007AFF',
+                  border: isDark ? '1px solid rgba(10, 132, 255, 0.2)' : '1px solid rgba(0, 122, 255, 0.1)',
+                  whiteSpace: 'nowrap',
+                  fontSize: '0.7rem'
                 }}>
-                  <SensorsIcon sx={{ fontSize: 14 }} />
-                  <Typography variant="caption" fontWeight={600}>#{serial}</Typography>
+                  <SensorsIcon sx={{ fontSize: 12 }} />
+                  <Typography variant="caption" fontWeight={600} sx={{ fontSize: '0.7rem' }}>#{serial}</Typography>
                 </Box>
               </Stack>
             </Stack>
 
             {/* 3. STATUS INDICATOR */}
             <Stack 
-              alignItems={{ xs: 'center', sm: 'flex-end' }} 
-              spacing={0.5} 
-              sx={{ ml: { sm: 3 }, minWidth: '130px' }}
+              alignItems="flex-end" 
+              spacing={0.3} 
+              sx={{ flexShrink: 0, minWidth: '120px' }}
             >
               <Box sx={{ 
-                display: 'flex', alignItems: 'center', gap: 1,
-                px: 2, py: 0.8, borderRadius: '20px',
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: 0.6,
+                px: 1.5, 
+                py: 0.6, 
+                borderRadius: '18px',
                 bgcolor: STATUS_BG,
                 color: STATUS_TEXT,
                 backdropFilter: 'blur(8px)',
-                mb: 0.5
               }}>
-                <FiberManualRecordIcon sx={{ fontSize: 12 }} />
-                <Typography variant="body2" fontWeight={700}>
+                <FiberManualRecordIcon sx={{ fontSize: 9 }} />
+                <Typography variant="caption" fontWeight={700} sx={{ fontSize: '0.65rem' }}>
                   {isOnline ? t('dashboard.online') : t('dashboard.offline')}
                 </Typography>
               </Box>
               
-              <Typography variant="caption" sx={{ color: isDark ? '#8E8E93' : '#86868B', fontWeight: 500 }}>
+              <Typography 
+                variant="caption" 
+                sx={{ 
+                  color: isDark ? '#8E8E93' : '#86868B', 
+                  fontWeight: 500,
+                  fontSize: '0.65rem',
+                  textAlign: 'right'
+                }}
+              >
                 {t('dashboard.lastSync')}: {lastSync}
               </Typography>
             </Stack>

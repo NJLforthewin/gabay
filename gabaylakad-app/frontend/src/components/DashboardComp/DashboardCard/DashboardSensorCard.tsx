@@ -27,9 +27,25 @@ const DashboardSensorCard: React.FC = () => {
   const [logs, setLogs] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [windowSize, setWindowSize] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1000,
+    height: typeof window !== 'undefined' ? window.innerHeight : 951
+  }));
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 600;
+  const isMobile = windowSize.width <= 600;
+  const isTablet = windowSize.width > 600 && windowSize.width < 1000;
+
+  useEffect(() => {
+    const handleResize = () => {
+      setWindowSize({
+        width: window.innerWidth,
+        height: window.innerHeight
+      });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -94,7 +110,7 @@ const DashboardSensorCard: React.FC = () => {
   const SkeletonList = () => (
     <Box>
       {[1,2,3].map(i => (
-        <Skeleton key={i} variant="rectangular" height={60} sx={{ mb: 1, borderRadius: '12px' }} />
+        <Skeleton key={i} variant="rectangular" height={120.5} sx={{ mb: 1, borderRadius: '12px' }} />
       ))}
     </Box>
   );
@@ -130,12 +146,29 @@ const DashboardSensorCard: React.FC = () => {
         {loading && !logs && !refreshing ? (
           <SkeletonList />
         ) : relevantLogs.length > 0 ? (
-            isMobile ? (
-               <Box sx={{ overflowY: 'auto', maxHeight: 300 }}>
-                  <List sx={{ p: 0 }}>{relevantLogs.map(renderLogItem)}</List>
+            isMobile || isTablet ? (
+               <Box sx={{ 
+                 overflowY: 'auto',
+                 maxHeight: isMobile ? '250px' : `${Math.max(200, windowSize.height - 450)}px`,
+                 flex: isTablet ? 1 : '0 1 auto',
+                 '&::-webkit-scrollbar': {
+                   width: '6px'
+                 },
+                 '&::-webkit-scrollbar-track': {
+                   background: 'transparent'
+                 },
+                 '&::-webkit-scrollbar-thumb': {
+                   background: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.1)',
+                   borderRadius: '3px',
+                   '&:hover': {
+                     background: isDark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.2)'
+                   }
+                 }
+               }}>
+                  <List sx={{ p: 0 }}>{relevantLogs.slice(0, isMobile ? 5 : 8).map(renderLogItem)}</List>
                </Box>
             ) : (
-               <Scrollbar style={{ width: '100%', height: '100%' }}>
+               <Scrollbar style={{ width: '100%', height: '100%', flex: '1' }}>
                   <List sx={{ p: 0 }}>{relevantLogs.map(renderLogItem)}</List>
                </Scrollbar>
             )

@@ -40,31 +40,27 @@ function useResponsiveLayout() {
     // Initialize based on actual window size immediately
     if (typeof window !== 'undefined') {
       const width = window.innerWidth;
-      const devicePixelRatio = window.devicePixelRatio || 1;
-      const effectiveWidth = width / devicePixelRatio;
-      console.log('[useResponsiveLayout] Zoom level:', (devicePixelRatio * 100).toFixed(0) + '%', 'Effective width:', effectiveWidth.toFixed(0) + 'px');
+      console.log('[useResponsiveLayout] Initial width:', width + 'px');
       
-      if (width <= 600) return 'mobile'; // Mobile screens <= 600px
-      if (devicePixelRatio <= 1.25 && width >= 1000) return 'desktop-full'; // ≤125% zoom AND ≥1000px: 5 cards + sensor
-      return 'responsive'; // Otherwise: cards wrap, no sensor
+      if (width < 700) return 'mobile'; // Mobile screens < 700px
+      if (width < 1400) return 'tablet-mobile'; // Tablet/responsive: 700px - 1399px (3-row structure)
+      return 'desktop-full'; // Desktop ≥ 1400px: 5 cards in row + sensor visible
     }
     return 'desktop-full';
   });
 
   useEffect(() => {
-    // Determine layout based on current screen size and zoom
+    // Determine layout based on current screen size
     const determineLayout = () => {
       const width = window.innerWidth;
-      const devicePixelRatio = window.devicePixelRatio || 1;
-      const effectiveWidth = width / devicePixelRatio;
-      console.log('[useResponsiveLayout] Zoom level:', (devicePixelRatio * 100).toFixed(0) + '%', 'Effective width:', effectiveWidth.toFixed(0) + 'px');
+      console.log('[useResponsiveLayout] Current width:', width + 'px');
       
-      if (width <= 600) {
-        setLayout('mobile'); // Mobile screens <= 600px
-      } else if (devicePixelRatio <= 1.25 && width >= 1000) {
-        setLayout('desktop-full'); // ≤125% zoom AND ≥1000px: 5 cards + sensor
+      if (width < 700) {
+        setLayout('mobile'); // Mobile screens < 700px
+      } else if (width < 1400) {
+        setLayout('tablet-mobile'); // Tablet/responsive: 700px - 1399px (3-row structure)
       } else {
-        setLayout('responsive'); // Otherwise: cards wrap, no sensor
+        setLayout('desktop-full'); // Desktop ≥ 1400px: 5 cards in row + sensor visible
       }
     };
 
@@ -73,11 +69,8 @@ function useResponsiveLayout() {
 
     // Listen for resize events
     window.addEventListener('resize', determineLayout);
-    // Listen for zoom changes (some browsers fire resize on zoom, but this ensures detection)
-    document.addEventListener('fullscreenchange', determineLayout);
     return () => {
       window.removeEventListener('resize', determineLayout);
-      document.removeEventListener('fullscreenchange', determineLayout);
     };
   }, []);
 
@@ -228,10 +221,10 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
       flexDirection: 'column', 
       bgcolor: isDark ? '#000000' : '#F2F2F7',
       height: dashboardHeight, 
-      overflow: 'auto',
+      overflow: 'hidden',
       transition: 'background-color 0.2s ease' // Smooth transition when theme changes
     }}>
-      <Box component="main" sx={{ p: 2, overflow: 'visible', display: 'flex', flexDirection: 'column', flex: responsiveLayout === 'responsive' ? 'auto' : 1 }}>
+      <Box component="main" sx={{ p: 1.5, overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 1, gap: 1.5 }}>
         <div ref={headerRef} id="dashboard-header-card">
           <DashboardHeaderCard
             initials={initials}
@@ -243,19 +236,18 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
             onStartTour={() => setTourStep('header')}
           />
         </div>
-        <Divider sx={{ my: 2 }} />
+        <Divider sx={{ my: 0.5 }} />
         
-        {/* First row of cards - Responsive layout */}
         {/* First row of cards - Responsive wrapping layout */}
         {responsiveLayout === 'desktop-full' ? (
-          // Desktop ≤125% zoom: 5 cards in 1 row (no wrap)
+          // Desktop ≥ 1400px: 5 cards in 1 row (no wrap)
           <Stack 
             direction="row" 
-            spacing={2} 
+            spacing={1.5} 
             sx={{ 
-              mt: 2,
+              mt: 1.5,
               flexWrap: 'nowrap',
-              gap: 2,
+              gap: 1.5,
               overflow: 'visible',
               flex: '0 0 auto',
               width: '100%',
@@ -285,19 +277,100 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
               <DashboardNightReflectorCard />
             </Box>
           </Stack>
-        ) : (
-          // Responsive mode: cards in proper grid with consistent alignment
+        ) : responsiveLayout === 'tablet-mobile' ? (
+          // Tablet/Responsive (1000px - 1399px): 3-row structure
           <Box 
             sx={{ 
-              mt: 2,
+              mt: 1.5,
+              flex: '1 1 auto',
+              width: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.5,
+              overflow: 'hidden',
+              minHeight: 0
+            }}
+          >
+            {/* Row 1: Location | Battery | Activity (3 columns) */}
+            <Box 
+              sx={{ 
+                width: '100%',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: 1.5,
+                flex: '0 0 auto'
+              }}
+            >
+              <Box sx={{ minWidth: 0 }}>
+                <div ref={locationCardRef}>
+                  <DashboardLocationCard serialNumber={user?.serial_number 
+                    || lastSerial 
+                    || sessionStorage.getItem('deviceSerial')
+                    || localStorage.getItem('deviceSerial')
+                    || sessionStorage.getItem('lastSerial')
+                    || ''} />
+                </div>
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <DashboardBatteryCard />
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <DashboardActivityCard />
+              </Box>
+            </Box>
+
+            {/* Row 2: Emergency | Night Reflector (2 columns) */}
+            <Box 
+              sx={{ 
+                width: '100%',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, 1fr)',
+                gap: 1.5,
+                flex: '0 0 auto'
+              }}
+            >
+              <Box sx={{ minWidth: 0 }}>
+                <DashboardEmergencyCard />
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <DashboardNightReflectorCard />
+              </Box>
+            </Box>
+
+            {/* Row 3: Recent Activity | Sensor Log (50/50) - Fills remaining space */}
+            <Box 
+              sx={{ 
+                width: '100%',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, 1fr)',
+                gap: 1.5,
+                flex: '1 1 auto',
+                minHeight: 0,
+                overflow: 'hidden'
+              }}
+            >
+              <Box sx={{ minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
+                <DashboardActivityLogCard />
+              </Box>
+              <Box sx={{ minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
+                <DashboardSensorCard />
+              </Box>
+            </Box>
+          </Box>
+        ) : (
+          // Mobile (≤ 999px): Mobile-like 2-column grid, NO sensor logs
+          <Box 
+            sx={{ 
+              mt: 1.5,
               flex: '0 0 auto',
               width: '100%',
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-              gap: 2,
+              gridTemplateColumns: 'repeat(2, 1fr)',
+              gap: 1.5,
               overflow: 'visible'
             }}
           >
+            {/* Row 1: Location | Battery */}
             <Box sx={{ minWidth: 0 }}>
               <div ref={locationCardRef}>
                 <DashboardLocationCard serialNumber={user?.serial_number 
@@ -311,12 +384,14 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
             <Box sx={{ minWidth: 0 }}>
               <DashboardBatteryCard />
             </Box>
+            {/* Row 2: Activity | Emergency */}
             <Box sx={{ minWidth: 0 }}>
               <DashboardActivityCard />
             </Box>
             <Box sx={{ minWidth: 0 }}>
               <DashboardEmergencyCard />
             </Box>
+            {/* Row 3: Night Reflector (Full width) */}
             <Box sx={{ minWidth: 0, gridColumn: '1 / -1' }}>
               <DashboardNightReflectorCard />
             </Box>
@@ -324,27 +399,33 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
         )}
 
 
-        {/* Second row - Activity Log (always shown) and Sensor (only on desktop-full) */}
-        <Stack 
-          direction="row" 
-          spacing={2} 
-          sx={{ 
-            mt: 2,
-            flex: 1,
-            minHeight: 0,
-            gap: 2,
-            overflow: 'hidden'
-          }}
-        >
-          <Box sx={{ flex: (responsiveLayout === 'desktop-full') ? 1 : '1 1 100%', minWidth: 0 }}>
-            <DashboardActivityLogCard />
-          </Box>
-          {responsiveLayout === 'desktop-full' && (
-            <Box sx={{ flex: 1, minWidth: 0 }}>
+        {/* Activity Log for Desktop-Full only */}
+        {responsiveLayout === 'desktop-full' && (
+          <Stack 
+            direction="row" 
+            spacing={1.5} 
+            sx={{ 
+              mt: 1.5,
+              flex: 1,
+              minHeight: 0,
+              gap: 1.5,
+              overflow: 'hidden',
+              flexWrap: 'nowrap'
+            }}
+          >
+            <Box sx={{ 
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              overflow: 'hidden'
+            }}>
+              <DashboardActivityLogCard />
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
               <DashboardSensorCard />
             </Box>
-          )}
-        </Stack>
+          </Stack>
+        )}
 
         <DesktopHeaderTour
           open={tourStep === 'header'}

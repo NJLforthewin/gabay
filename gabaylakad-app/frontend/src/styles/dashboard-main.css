@@ -1374,3 +1374,145 @@ html, body {
   }
 }
 
+/* ========================================
+ * TABLET/TWEENER BREAKPOINT: 600px - 1000px
+ * Responsive scroll and card handling
+ * ======================================== */
+@media (min-width: 601px) and (max-width: 999px) {
+  /* Improved card grid for tablet viewports */
+  .MuiBox-root[style*="display: grid"] {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
+    gap: 16px !important;
+  }
+
+  /* Activity Log Card - Better scroll handling */
+  [class*="ActivityLogCard"],
+  .MuiPaper-root[style*="flex-direction: column"] {
+    min-height: 200px;
+    max-height: 400px;
+  }
+
+  /* Scrollable containers - smooth scrolling with proper track */
+  .MuiBox-root[style*="overflow-y: auto"],
+  .MuiBox-root[style*="overflowY: auto"],
+  [class*="Scrollbar"] {
+    scroll-behavior: smooth;
+  }
+
+  /* Smooth scrollbar styling for Firefox and Webkit */
+  .MuiBox-root[style*="overflow-y: auto"]::-webkit-scrollbar,
+  .MuiBox-root[style*="overflowY: auto"]::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .MuiBox-root[style*="overflow-y: auto"]::-webkit-scrollbar-track,
+  .MuiBox-root[style*="overflowY: auto"]::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .MuiBox-root[style*="overflow-y: auto"]::-webkit-scrollbar-thumb,
+  .MuiBox-root[style*="overflowY: auto"]::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 3px;
+  }
+
+  .MuiBox-root[style*="overflow-y: auto"]::-webkit-scrollbar-thumb:hover,
+  .MuiBox-root[style*="overflowY: auto"]::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 0, 0, 0.4);
+  }
+
+  /* Dark mode scrollbar */
+  html[data-theme="dark"] .MuiBox-root[style*="overflow-y: auto"]::-webkit-scrollbar-thumb,
+  html[data-theme="dark"] .MuiBox-root[style*="overflowY: auto"]::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  html[data-theme="dark"] .MuiBox-root[style*="overflow-y: auto"]::-webkit-scrollbar-thumb:hover,
+  html[data-theme="dark"] .MuiBox-root[style*="overflowY: auto"]::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.4);
+  }
+
+  /* Firefox scrollbar color */
+  .MuiBox-root[style*="overflow-y: auto"],
+  .MuiBox-root[style*="overflowY: auto"] {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+  }
+
+  html[data-theme="dark"] .MuiBox-root[style*="overflow-y: auto"],
+  html[data-theme="dark"] .MuiBox-root[style*="overflowY: auto"] {
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  }
+
+  /* Reduce padding on dashboard container for tablet */
+  .dashboard-container {
+    padding: 1rem 0.5rem;
+  }
+
+  /* Stack direction wrap for tablet */
+  .MuiStack-root {
+    flex-wrap: wrap;
+  }
+}
+
+/* ========================================
+ * SMALL TABLET: Exactly at 1000px - 951px
+ * Critical breakpoint with special handling
+ * ======================================== */
+@media (width: 1000px) and (height: 951px) {
+  /* Force proper flex layout */
+  .MuiBox-root[role="main"],
+  [class*="Dashboard"] > .MuiBox-root {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+
+  /* Card containers - ensure proper overflow handling */
+  [class*="Card"] {
+    max-height: none;
+    overflow: visible;
+  }
+
+  /* Scroll containers - precise height management */
+  .MuiBox-root[style*="overflow-y"] {
+    max-height: 300px;
+    scroll-padding-top: 10px;
+  }
+
+  /* Second row - Activity Log + Sensor */
+  .MuiStack-root[style*="flex: 1"] {
+    flex: 1 1 auto;
+    min-height: 200px;
+    max-height: calc(100vh - 500px);
+  }
+}
+
+/* ========================================
+ * RANGE: 900px - 1000px
+ * Fine-tuning for near-desktop viewports
+ * ======================================== */
+@media (min-width: 900px) and (max-width: 1000px) {
+  /* Ensure no overflow issues in this range */
+  .MuiBox-root[style*="display: grid"] {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+
+  /* Stack layout for dual-column cards */
+  .MuiStack-root[style*="direction: row"] {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  /* Activity log + sensor row */
+  .MuiStack-root[style*="flex: 1"] .MuiBox-root {
+    flex: 1 1 100%;
+  }
+
+  /* Prevent horizontal scrolling */
+  html, body {
+    overflow-x: hidden;
+  }
+}
+
