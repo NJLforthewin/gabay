@@ -17,8 +17,7 @@ import {
   Box,
   Stack,
   Divider,
-  useTheme,
-  useMediaQuery,
+  useTheme
 } from '@mui/material';
 interface DashboardProps {
   sidebarExpanded: boolean;
