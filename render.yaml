@@ -9,7 +9,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: DB_HOST
-        value: 153.92.15.31
+        value: gabaylakad-mysql
       - key: DB_USER
         value: u875409848_sancija
       - key: DB_PASSWORD
