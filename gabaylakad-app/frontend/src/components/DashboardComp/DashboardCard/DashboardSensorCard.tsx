@@ -69,7 +69,6 @@ const DashboardSensorCard: React.FC = () => {
     // Poll every 60 seconds instead of 5 seconds to reduce server load
     const interval = setInterval(() => fetchData(true), 60000);
     return () => { mounted = false; clearInterval(interval); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const renderLogItem = (log: any, idx: number) => {
@@ -196,7 +195,7 @@ const DashboardSensorCard: React.FC = () => {
         </Typography>
       </Stack>
 
-      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', transition: 'all 0.2s ease-in-out' }}>
+      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', transition: 'all 0.2s ease-in-out', display: 'flex', flexDirection: 'column' }}>
         {loading && !logs && !refreshing ? (
           <SkeletonList />
         ) : relevantLogs.length > 0 ? (
@@ -222,9 +221,11 @@ const DashboardSensorCard: React.FC = () => {
                   <List sx={{ p: 0 }}>{relevantLogs.slice(0, isMobile ? 5 : 8).map(renderLogItem)}</List>
                </Box>
             ) : (
-               <Scrollbar style={{ width: '100%', height: '100%', flex: '1' }}>
-                  <List sx={{ p: 0 }}>{relevantLogs.map(renderLogItem)}</List>
-               </Scrollbar>
+               <Box sx={{ flex: 1, minHeight: 0, width: '100%' }}>
+                  <Scrollbar style={{ width: '100%', height: '100%' }}>
+                     <List sx={{ p: 0 }}>{relevantLogs.map(renderLogItem)}</List>
+                  </Scrollbar>
+               </Box>
             )
          ) : (
             <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2 }}>

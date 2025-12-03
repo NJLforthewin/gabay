@@ -9,14 +9,12 @@ const fetchEmergency = async () => {
   try {
     const res = await fetchWithAuth('/api/dashboard/emergency');
     if (!res.ok) {
-      if (res.status === 404) {
-        return { data: [] }; // No device - return empty data
-      }
+      if (res.status === 404) return { data: [] };
       throw new Error(`HTTP ${res.status}`);
     }
     return await res.json();
   } catch (error) {
-    return { data: [] }; // Return empty data on error
+    return { data: [] };
   }
 };
 
@@ -32,16 +30,12 @@ const DashboardEmergencyCard: React.FC = () => {
   useEffect(() => {
     let mounted = true;
     const fetchData = async (isBackground = false) => {
-      if (isBackground) setRefreshing(true);
-      else setLoading(true);
+      if (isBackground) setRefreshing(true); else setLoading(true);
       try {
         const res = await fetchEmergency();
         if (mounted && res) setData(res);
       } finally {
-        if (mounted) {
-          setLoading(false);
-          setRefreshing(false);
-        }
+        if (mounted) { setLoading(false); setRefreshing(false); }
       }
     };
     fetchData();
@@ -50,9 +44,11 @@ const DashboardEmergencyCard: React.FC = () => {
   }, []);
 
   const emer = Array.isArray(data?.data) ? data.data[0] : Array.isArray(data) ? data[0] : data;
-  const status = !loading && emer ? (emer.alert_type || emer.status) : 'Unknown';
-  const trigger = !loading && emer ? emer.trigger_type : '-';
-  const isAlert = status && status.toLowerCase() !== 'safe' && status.toLowerCase() !== 'ready' && status !== 'Unknown';
+  const rawStatus = emer ? (emer.alert_type || emer.status) : null;
+  const trigger = emer ? emer.trigger_type : null;
+  
+  const status = rawStatus ? String(rawStatus) : null;
+  const isAlert = status && status.toLowerCase() !== 'safe' && status.toLowerCase() !== 'ready' && status.toLowerCase() !== 'unknown';
 
   const LoadingSkeleton = () => (
     <Box>
@@ -66,45 +62,17 @@ const DashboardEmergencyCard: React.FC = () => {
       <Paper
         elevation={0}
         sx={{
-          p: 2.5,
-          borderRadius: '24px',
-          height: '100%',
-          minHeight: 180,
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          // Dynamic Background based on Alert Status
-          bgcolor: isAlert 
-             ? (isDark ? alpha(COLOR, 0.15) : '#FFEFEE') 
-             : (isDark ? '#1C1C1E' : '#FFFFFF'),
-          border: isAlert 
-             ? `1px solid ${COLOR}` 
-             : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)'),
-          position: 'relative',
-          overflow: 'hidden'
+          p: 2.5, borderRadius: '24px', height: '100%', minHeight: 180, display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+          background: isAlert ? (isDark ? alpha(COLOR, 0.15) : '#FFEFEE') : (isDark ? '#1C1C1E' : '#FFFFFF'),
+          border: isAlert ? `1px solid ${COLOR}` : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)'),
+          position: 'relative', overflow: 'hidden'
         }}
       >
         {refreshing && (
-          <Box 
-            sx={{ 
-              position: 'absolute', top: 0, left: 0, width: '100%', height: 2, 
-              background: `linear-gradient(90deg, transparent, ${theme.palette.primary.main}, transparent)`,
-              animation: 'loadingScan 1.5s infinite linear',
-              '@keyframes loadingScan': {
-                '0%': { transform: 'translateX(-100%)' },
-                '100%': { transform: 'translateX(100%)' }
-              }
-            }} 
-          />
+          <Box sx={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 2, background: `linear-gradient(90deg, transparent, ${theme.palette.primary.main}, transparent)`, animation: 'loadingScan 1.5s infinite linear', '@keyframes loadingScan': { '0%': { transform: 'translateX(-100%)' }, '100%': { transform: 'translateX(100%)' } } }} />
         )}
-        {/* Header with Icon and Label - Always Visible */}
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-          <Box sx={{ 
-            width: 36, height: 36, borderRadius: '10px',
-            background: `linear-gradient(135deg, ${COLOR} 0%, ${alpha(COLOR, 0.7)} 100%)`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: `0 4px 12px ${alpha(COLOR, 0.3)}`
-          }}>
+          <Box sx={{ width: 36, height: 36, borderRadius: '10px', background: `linear-gradient(135deg, ${COLOR} 0%, ${alpha(COLOR, 0.7)} 100%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: `0 4px 12px ${alpha(COLOR, 0.3)}` }}>
             <WarningIcon sx={{ color: 'white', fontSize: 20 }} />
           </Box>
           <Typography variant="caption" fontWeight={700} sx={{ color: isAlert ? COLOR : (isDark ? '#8E8E93' : '#C7C7CC'), letterSpacing: 1 }}>
@@ -112,21 +80,32 @@ const DashboardEmergencyCard: React.FC = () => {
           </Typography>
         </Stack>
 
-        {/* Content Area - Animated */}
         {loading && !refreshing ? (
           <LoadingSkeleton />
         ) : (
-          <Box sx={{ transition: 'all 0.2s ease-in-out' }}>
-            <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5}>
-              {t('dashboard.status')}
+          <Box sx={{ display: 'flex', flexDirection: 'column',  transition: 'all 0.2s ease-in-out' }}>
+            <Box sx={{ minHeight: 20, mb: 0.75, overflow: 'hidden' }}>
+              <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} sx={{ textTransform: 'uppercase', display: 'block', lineHeight: 1 }}>
+                {t('dashboard.status')}
+              </Typography>
+            </Box>
+
+            <Typography variant="h6" fontWeight={800} sx={{ 
+              color: status === null ? (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)') : (isAlert ? COLOR : (isDark ? '#FFF' : '#1C1C1E')),
+              textTransform: 'capitalize', lineHeight: 1.2, 
+              overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2
+            }}>
+              {status === null ? 'Syncing...' : status}
             </Typography>
-             <Typography variant="h5" fontWeight={800} sx={{ color: isAlert ? COLOR : (isDark ? '#FFF' : '#1C1C1E'), textTransform: 'uppercase' }}>
-                {status}
-             </Typography>
-             <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 0.5, fontWeight: 500 }}>
-                {t('dashboard.checked')}: {trigger}
-             </Typography>
-           </Box>
+
+            <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden' }}>
+              <Typography variant="caption" sx={{ 
+                color: isDark ? '#8E8E93' : '#A9A9AE', fontWeight: 400, lineHeight: 1, overflow: 'hidden', textOverflow: 'ellipsis'
+              }}>
+                {trigger !== null && trigger !== undefined ? `${t('dashboard.checked')}: ${trigger}` : (emer?.last_updated || emer?.timestamp ? `${t('dashboard.lastUpdated')}: ${emer.last_updated || emer.timestamp}` : 'Waiting for device...')}
+              </Typography>
+            </Box>
+          </Box>
         )}
       </Paper>
     </DashboardCardBoundary>

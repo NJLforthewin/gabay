@@ -9,14 +9,12 @@ const fetchNightReflector = async () => {
   try {
     const res = await fetchWithAuth('/api/dashboard/nightreflector');
     if (!res.ok) {
-      if (res.status === 404) {
-        return { data: [] }; // No device - return empty data
-      }
+      if (res.status === 404) return { data: [] };
       throw new Error(`HTTP ${res.status}`);
     }
     return await res.json();
   } catch (error) {
-    return { data: [] }; // Return empty data on error
+    return { data: [] };
   }
 };
 
@@ -32,16 +30,12 @@ const DashboardNightReflectorCard: React.FC = () => {
   useEffect(() => {
     let mounted = true;
     const fetchData = async (isBackground = false) => {
-      if (isBackground) setRefreshing(true);
-      else setLoading(true);
+      if (isBackground) setRefreshing(true); else setLoading(true);
       try {
         const res = await fetchNightReflector();
         if (mounted && res) setData(res);
       } finally {
-        if (mounted) {
-          setLoading(false);
-          setRefreshing(false);
-        }
+        if (mounted) { setLoading(false); setRefreshing(false); }
       }
     };
     fetchData();
@@ -50,8 +44,10 @@ const DashboardNightReflectorCard: React.FC = () => {
   }, []);
 
   const refl = Array.isArray(data?.data) ? data.data[0] : Array.isArray(data) ? data[0] : data;
-  const rawStatus = refl?.status || refl?.reflector_status;
-  let statusLabel = 'Unknown';
+  const rawStatus = refl ? (refl.status || refl.reflector_status) : null;
+  const lastChecked = refl ? refl.last_checked : null;
+  
+  let statusLabel = null;
   if (rawStatus) {
      const s = String(rawStatus).toLowerCase();
      if (s === 'on' || s === 'active') statusLabel = 'On';
@@ -59,7 +55,6 @@ const DashboardNightReflectorCard: React.FC = () => {
      else statusLabel = String(rawStatus);
   }
   const isOn = statusLabel === 'On';
-  const lastChecked = refl?.last_checked || '-';
 
   const LoadingSkeleton = () => (
     <Box>
@@ -73,44 +68,18 @@ const DashboardNightReflectorCard: React.FC = () => {
       <Paper
         elevation={0}
         sx={{
-          p: 2.5,
-          borderRadius: '24px',
-          height: '100%',
-          minHeight: 180,
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          // Ambient glow if ON
-          background: isOn 
-             ? (isDark ? `linear-gradient(180deg, #1C1C1E 0%, ${alpha(COLOR, 0.2)} 100%)` : `linear-gradient(180deg, #FFFFFF 0%, ${alpha(COLOR, 0.05)} 100%)`)
-             : (isDark ? '#1C1C1E' : '#FFFFFF'),
+          p: 2.5, borderRadius: '24px', height: '100%', minHeight: 180, display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+          background: isOn ? (isDark ? `linear-gradient(180deg, #1C1C1E 0%, ${alpha(COLOR, 0.2)} 100%)` : `linear-gradient(180deg, #FFFFFF 0%, ${alpha(COLOR, 0.05)} 100%)`) : (isDark ? '#1C1C1E' : '#FFFFFF'),
           border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
           boxShadow: isOn && !isDark ? `0 8px 24px ${alpha(COLOR, 0.15)}` : 'none',
-          position: 'relative',
-          overflow: 'hidden'
+          position: 'relative', overflow: 'hidden'
         }}
       >
         {refreshing && (
-          <Box 
-            sx={{ 
-              position: 'absolute', top: 0, left: 0, width: '100%', height: 2, 
-              background: `linear-gradient(90deg, transparent, ${theme.palette.primary.main}, transparent)`,
-              animation: 'loadingScan 1.5s infinite linear',
-              '@keyframes loadingScan': {
-                '0%': { transform: 'translateX(-100%)' },
-                '100%': { transform: 'translateX(100%)' }
-              }
-            }} 
-          />
+          <Box sx={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 2, background: `linear-gradient(90deg, transparent, ${theme.palette.primary.main}, transparent)`, animation: 'loadingScan 1.5s infinite linear', '@keyframes loadingScan': { '0%': { transform: 'translateX(-100%)' }, '100%': { transform: 'translateX(100%)' } } }} />
         )}
-        {/* Header with Icon and Label - Always Visible */}
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-          <Box sx={{ 
-            width: 36, height: 36, borderRadius: '10px',
-            background: `linear-gradient(135deg, ${COLOR} 0%, ${alpha(COLOR, 0.7)} 100%)`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: `0 4px 12px ${alpha(COLOR, 0.3)}`
-          }}>
+          <Box sx={{ width: 36, height: 36, borderRadius: '10px', background: `linear-gradient(135deg, ${COLOR} 0%, ${alpha(COLOR, 0.7)} 100%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: `0 4px 12px ${alpha(COLOR, 0.3)}` }}>
             <HighlightIcon sx={{ color: 'white', fontSize: 20 }} />
           </Box>
           <Typography variant="caption" fontWeight={700} sx={{ color: isDark ? '#8E8E93' : '#C7C7CC', letterSpacing: 1 }}>
@@ -118,21 +87,31 @@ const DashboardNightReflectorCard: React.FC = () => {
           </Typography>
         </Stack>
 
-        {/* Content Area - Animated */}
         {loading && !refreshing ? (
           <LoadingSkeleton />
         ) : (
-          <Box sx={{ transition: 'all 0.2s ease-in-out' }}>
-            <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5} sx={{ textTransform: 'uppercase' }}>
-              {t('dashboard.mode')}
+          <Box sx={{ display: 'flex', flexDirection: 'column', transition: 'all 0.2s ease-in-out' }}>
+            <Box sx={{ minHeight: 20, mb: 0.75, overflow: 'hidden' }}>
+              <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} sx={{ textTransform: 'uppercase', display: 'block', lineHeight: 1 }}>
+                {t('dashboard.mode')}
+              </Typography>
+            </Box>
+
+            <Typography variant="h6" fontWeight={800} sx={{ 
+              color: statusLabel === null ? (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)') : (isOn ? COLOR : (isDark ? '#FFF' : '#1C1C1E')),
+              lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2
+            }}>
+              {statusLabel === null ? 'Syncing...' : statusLabel}
             </Typography>
-             <Typography variant="h5" fontWeight={800} sx={{ color: isOn ? COLOR : (isDark ? '#FFF' : '#1C1C1E') }}>
-               {statusLabel}
-             </Typography>
-             <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 0.5, fontWeight: 500 }}>
-               {t('dashboard.checked')}: {lastChecked}
-             </Typography>
-           </Box>
+
+            <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden' }}>
+              <Typography variant="caption" sx={{ 
+                color: isDark ? '#8E8E93' : '#A9A9AE', fontWeight: 400, lineHeight: 1, overflow: 'hidden', textOverflow: 'ellipsis'
+              }}>
+                {lastChecked !== null && lastChecked !== undefined ? `${t('dashboard.checked')}: ${lastChecked}` : (refl?.last_updated || refl?.timestamp ? `${t('dashboard.lastUpdated')}: ${refl.last_updated || refl.timestamp}` : 'Waiting for device...')}
+              </Typography>
+            </Box>
+          </Box>
         )}
       </Paper>
     </DashboardCardBoundary>

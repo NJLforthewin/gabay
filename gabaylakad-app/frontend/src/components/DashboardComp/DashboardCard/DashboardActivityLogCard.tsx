@@ -80,7 +80,6 @@ const DashboardActivityLogCard: React.FC = () => {
     // Poll every 60 seconds instead of 5 seconds to reduce server load
     const interval = setInterval(() => fetchData(true), 60000);
     return () => { mounted = false; clearInterval(interval); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Skeleton List - Responsive to container height
@@ -244,9 +243,11 @@ const DashboardActivityLogCard: React.FC = () => {
                   </List>
                </Box>
              ) : (
-               <Scrollbar style={{ width: '100%', height: '100%', flex: '1' }}>
-                  <List sx={{ p: 0 }}>{logs.map(renderLogItem)}</List>
-               </Scrollbar>
+               <Box sx={{ flex: 1, minHeight: 0, width: '100%' }}>
+                  <Scrollbar style={{ width: '100%', height: '100%' }}>
+                     <List sx={{ p: 0 }}>{logs.map(renderLogItem)}</List>
+                  </Scrollbar>
+               </Box>
              )
           ) : (
              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 4 }}>

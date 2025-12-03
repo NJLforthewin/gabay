@@ -61,8 +61,11 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
       return null;
   }, [socketLocation, data]);
 
-  const street = info?.street_name || 'Unknown St';
-  const place = info?.place_name || 'Unknown Place';
+  // State-aware rendering logic
+  const hasValidData = info && (info.street_name || info.place_name);
+  const street = hasValidData ? info.street_name : null;
+  const place = hasValidData ? info.place_name : null;
+  const isStale = !hasValidData && !loading;
 
   const LoadingSkeleton = () => (
     <Box>
@@ -117,21 +120,41 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
           </Typography>
         </Stack>
 
-        {/* Content Area - Animated */}
+        {/* Content Area - 3-Slot Layout */}
         {loading && !info && !refreshing ? (
           <LoadingSkeleton />
         ) : (
-          <Box sx={{ transition: 'all 0.2s ease-in-out' }}>
-            <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} display="block" mb={0.5} sx={{ textTransform: 'uppercase' }}>
-              {t('dashboard.currentlyAt')}
+          <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', transition: 'all 0.2s ease-in-out' }}>
+            {/* SLOT A: Top Label (Fixed min-height) */}
+            <Box sx={{ minHeight: 20, mb: 0.75, overflow: 'hidden' }}>
+              <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} sx={{ textTransform: 'uppercase', display: 'block', lineHeight: 1 }}>
+                {t('dashboard.currentlyAt')}
+              </Typography>
+            </Box>
+
+            {/* SLOT B: Main Value */}
+            <Typography variant="h6" fontWeight={800} sx={{ 
+              color: isStale ? (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)') : (isDark ? '#FFF' : '#1C1C1E'),
+              lineHeight: 1.2,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              display: '-webkit-box',
+              WebkitLineClamp: 2
+            }}>
+              {isStale ? 'Syncing...' : (street || 'Syncing...')}
             </Typography>
-             <Typography variant="h6" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', lineHeight: 1.2 }}>
-               {street}
-             </Typography>
-             <Typography variant="body2" sx={{ color: isDark ? '#AEAEB2' : '#8E8E93', mt: 0.5, fontWeight: 500 }}>
-               {place}
-             </Typography>
-           </Box>
+
+            {/* SLOT C: Footer (Fixed min-height reserve) */}
+            <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden' }}>
+              <Typography variant="body2" sx={{ 
+                color: isStale ? (isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)') : (isDark ? '#AEAEB2' : '#8E8E93'),
+                fontWeight: 500,
+                lineHeight: 1
+              }}>
+                {place || (isStale ? 'Waiting for GPS...' : '')}
+              </Typography>
+            </Box>
+          </Box>
         )}
       </Paper>
     </DashboardCardBoundary>
