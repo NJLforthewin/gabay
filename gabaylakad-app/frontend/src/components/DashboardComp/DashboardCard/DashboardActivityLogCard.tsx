@@ -29,8 +29,8 @@ const DashboardActivityLogCard: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   
-  // DYNAMIC CALCULATION STATE
-  const [skeletonCount, setSkeletonCount] = useState(0);
+  // FIX 1: Start with 20 items to ensure full look immediately
+  const [skeletonCount, setSkeletonCount] = useState(20);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [windowSize, setWindowSize] = useState(() => ({
@@ -48,30 +48,27 @@ const DashboardActivityLogCard: React.FC = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // --- THE FIX: DYNAMICALLY CALCULATE SKELETON COUNT ---
+  // DYNAMIC CALCULATION
   useEffect(() => {
-    const calculateSkeletons = () => {
+    const updateCount = () => {
       if (containerRef.current) {
         const height = containerRef.current.clientHeight;
-        const ITEM_HEIGHT_PX = 72; // Approximate height of one list item
-        const count = Math.ceil(height / ITEM_HEIGHT_PX) + 1;
-        setSkeletonCount(count);
+        if (height > 0) {
+            // FIX 2: Min 8 items
+            const count = Math.max(8, Math.ceil(height / 72) + 2);
+            setSkeletonCount(count);
+        }
       }
     };
 
-    calculateSkeletons();
-
-    const observer = new ResizeObserver(() => {
-      calculateSkeletons();
-    });
-
-    if (containerRef.current) {
-      observer.observe(containerRef.current);
-    }
+    updateCount();
+    const observer = new ResizeObserver(updateCount);
+    if (containerRef.current) observer.observe(containerRef.current);
 
     return () => observer.disconnect();
   }, []);
 
+  // FETCH DATA
   useEffect(() => {
     let mounted = true;
     const fetchData = async (isBackground = false) => {
@@ -162,14 +159,14 @@ const DashboardActivityLogCard: React.FC = () => {
         <Box ref={containerRef} sx={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}>
           
           {isLoadingState ? (
-             // LOADING STATE: Fill parent with dynamically calculated skeletons
+             // LOADING STATE: Full height, hidden overflow
              <Box sx={{ flex: 1, width: '100%', height: '100%', overflow: 'hidden' }}>
                  <List sx={{ p: 0 }}>
                     {renderSkeletons()}
                  </List>
              </Box>
           ) : shouldUseNativeScroll ? (
-             // DATA STATE: Mobile
+             // DATA: Mobile
              <Box sx={{ 
                overflowY: 'auto', maxHeight: mobileHeight, flex: isTablet ? 1 : '0 1 auto', height: '100%',
                '&::-webkit-scrollbar': { width: '6px' },
@@ -183,7 +180,7 @@ const DashboardActivityLogCard: React.FC = () => {
                 </List>
              </Box>
           ) : (
-             // DATA STATE: Desktop
+             // DATA: Desktop
              <Box sx={{ width: '100%', height: '100%' }}>
                 <Scrollbar style={{ width: '100%', height: '100%' }}>
                    <List sx={{ p: 0 }}>

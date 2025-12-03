@@ -26,11 +26,10 @@ const DashboardSensorCard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   
-  // DYNAMIC CALCULATION STATE
-  const [skeletonCount, setSkeletonCount] = useState(0); 
+  // FIX 1: Start with 20 items so it looks full immediately (before calculation)
+  const [skeletonCount, setSkeletonCount] = useState(20);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Layout Detection
   const [windowSize, setWindowSize] = useState(() => ({
     width: typeof window !== 'undefined' ? window.innerWidth : 1000,
     height: typeof window !== 'undefined' ? window.innerHeight : 951
@@ -46,33 +45,27 @@ const DashboardSensorCard: React.FC = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // --- THE FIX: DYNAMICALLY CALCULATE SKELETON COUNT ---
+  // DYNAMIC CALCULATION: Runs on mount and resize
   useEffect(() => {
-    const calculateSkeletons = () => {
+    const updateCount = () => {
       if (containerRef.current) {
         const height = containerRef.current.clientHeight;
-        const ITEM_HEIGHT_PX = 72; // Approximate height of one list item (including margins)
-        // Dynamically math out exactly how many fit
-        const count = Math.ceil(height / ITEM_HEIGHT_PX) + 1; 
-        setSkeletonCount(count);
+        if (height > 0) {
+            // FIX 2: Ensure at least 8 items are shown even if height reads small
+            const count = Math.max(8, Math.ceil(height / 72) + 2);
+            setSkeletonCount(count);
+        }
       }
     };
 
-    // Calculate immediately
-    calculateSkeletons();
-
-    // Recalculate on any size change (Zoom, Resize, etc.)
-    const observer = new ResizeObserver(() => {
-      calculateSkeletons();
-    });
-
-    if (containerRef.current) {
-      observer.observe(containerRef.current);
-    }
+    updateCount();
+    const observer = new ResizeObserver(updateCount);
+    if (containerRef.current) observer.observe(containerRef.current);
 
     return () => observer.disconnect();
   }, []);
 
+  // DATA FETCHING
   useEffect(() => {
     let mounted = true;
     const fetchData = async (isBackground = false) => {
@@ -90,7 +83,7 @@ const DashboardSensorCard: React.FC = () => {
     fetchData();
     const interval = setInterval(() => fetchData(true), 60000);
     return () => { mounted = false; clearInterval(interval); };
-  }, []);
+  }, []); // Linter note: "logs" is NOT used here, so dependency array is empty.
 
   const relevantLogs = logs?.filter(l => ['obstacle', 'vibration', 'button_press'].includes(l.event_type)) || [];
 
@@ -124,15 +117,7 @@ const DashboardSensorCard: React.FC = () => {
     }
 
     return (
-      <ListItem
-        key={idx}
-        sx={{
-          bgcolor: isDark ? 'rgba(255,255,255,0.05)' : '#F2F2F7',
-          borderRadius: '12px',
-          mb: 1,
-          borderLeft: `4px solid ${borderColor}`
-        }}
-      >
+      <ListItem key={idx} sx={{ bgcolor: isDark ? 'rgba(255,255,255,0.05)' : '#F2F2F7', borderRadius: '12px', mb: 1, borderLeft: `4px solid ${borderColor}` }}>
         <ListItemIcon sx={{ minWidth: 36 }}>{icon}</ListItemIcon>
         <ListItemText 
           primary={<Typography variant="body2" fontWeight={600} color={isDark ? '#FFF' : '#000'}>{text}</Typography>}
@@ -163,18 +148,17 @@ const DashboardSensorCard: React.FC = () => {
         <Typography variant="h6" fontWeight="600" color={isDark ? '#FFF' : 'text.secondary'}>{t('dashboard.sensorLog')}</Typography>
       </Stack>
 
-      {/* Main Content Area - Attach REF here to measure actual pixels */}
       <Box ref={containerRef} sx={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}>
         
         {isLoadingState ? (
-             // LOADING STATE: No scrollbars, just fill the space with calculated skeletons
+             // LOADING STATE: Fill parent (height 100%) and hide overflow.
              <Box sx={{ flex: 1, width: '100%', height: '100%', overflow: 'hidden' }}>
                  <List sx={{ p: 0 }}>
                     {renderSkeletons()}
                  </List>
              </Box>
         ) : shouldUseNativeScroll ? (
-           // DATA STATE (Mobile/Tablet)
+           // DATA: Mobile
            <Box sx={{ 
              overflowY: 'auto', maxHeight: mobileHeight, flex: isTablet ? 1 : '0 1 auto', height: '100%',
              '&::-webkit-scrollbar': { width: '6px' },
@@ -188,7 +172,7 @@ const DashboardSensorCard: React.FC = () => {
               </List>
            </Box>
         ) : (
-           // DATA STATE (Desktop)
+           // DATA: Desktop
            <Box sx={{ width: '100%', height: '100%' }}>
               <Scrollbar style={{ width: '100%', height: '100%' }}>
                  <List sx={{ p: 0 }}>
