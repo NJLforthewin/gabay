@@ -10,14 +10,12 @@ const fetchLocation = async () => {
   try {
     const res = await fetchWithAuth('/api/dashboard/location');
     if (!res.ok) {
-      if (res.status === 404) {
-        return { data: [] }; // No device - return empty data
-      }
+      if (res.status === 404) return { data: [] };
       throw new Error(`HTTP ${res.status}`);
     }
     return await res.json();
   } catch (error) {
-    return { data: [] }; // Return empty data on error
+    return { data: [] };
   }
 };
 
@@ -34,8 +32,7 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
   useEffect(() => {
     let mounted = true;
     const fetchData = async (isBackground = false) => {
-      if (isBackground) setRefreshing(true);
-      else setLoading(true);
+      if (isBackground) setRefreshing(true); else setLoading(true);
       try {
         const res = await fetchLocation();
         if (mounted && res) {
@@ -43,10 +40,7 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
             if (deviceData) setData(deviceData);
         }
       } finally {
-        if (mounted) {
-          setLoading(false);
-          setRefreshing(false);
-        }
+        if (mounted) { setLoading(false); setRefreshing(false); }
       }
     };
     fetchData();
@@ -55,24 +49,15 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
   }, [serialNumber]);
 
   const info = useMemo(() => {
-      // Merge logic (Socket priority > API)
       if (socketLocation) return { ...socketLocation, street_name: socketLocation.street_name, place_name: socketLocation.place_name };
       if (data) return { ...data, street_name: data.street_name, place_name: data.place_name };
       return null;
   }, [socketLocation, data]);
 
-  // State-aware rendering logic
   const hasValidData = info && (info.street_name || info.place_name);
   const street = hasValidData ? info.street_name : null;
   const place = hasValidData ? info.place_name : null;
   const isStale = !hasValidData && !loading;
-
-  const LoadingSkeleton = () => (
-    <Box>
-      <Skeleton variant="text" width="85%" height={28} sx={{ mb: 1 }} />
-      <Skeleton variant="text" width="65%" height={20} />
-    </Box>
-  );
 
   return (
     <DashboardCardBoundary>
@@ -81,8 +66,7 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
         sx={{ 
           p: 2.5, 
           borderRadius: '24px', 
-          height: '100%', 
-          minHeight: 180, 
+          minHeight: 180, // Removed height: 100%
           display: 'flex', 
           flexDirection: 'column', 
           justifyContent: 'space-between',
@@ -93,26 +77,11 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
         }}
       >
         {refreshing && (
-          <Box 
-            sx={{ 
-              position: 'absolute', top: 0, left: 0, width: '100%', height: 2, 
-              background: `linear-gradient(90deg, transparent, ${theme.palette.primary.main}, transparent)`,
-              animation: 'loadingScan 1.5s infinite linear',
-              '@keyframes loadingScan': {
-                '0%': { transform: 'translateX(-100%)' },
-                '100%': { transform: 'translateX(100%)' }
-              }
-            }} 
-          />
+          <Box sx={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 2, background: `linear-gradient(90deg, transparent, ${theme.palette.primary.main}, transparent)`, animation: 'loadingScan 1.5s infinite linear', '@keyframes loadingScan': { '0%': { transform: 'translateX(-100%)' }, '100%': { transform: 'translateX(100%)' } } }} />
         )}
-        {/* Header with Icon and Label - Always Visible */}
+        
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-          <Box sx={{ 
-            width: 36, height: 36, borderRadius: '10px',
-            background: `linear-gradient(135deg, ${COLOR} 0%, ${alpha(COLOR, 0.7)} 100%)`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: `0 4px 12px ${alpha(COLOR, 0.3)}`
-          }}>
+          <Box sx={{ width: 36, height: 36, borderRadius: '10px', background: `linear-gradient(135deg, ${COLOR} 0%, ${alpha(COLOR, 0.7)} 100%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: `0 4px 12px ${alpha(COLOR, 0.3)}` }}>
             <LocationOnIcon sx={{ color: 'white', fontSize: 20 }} />
           </Box>
           <Typography variant="caption" fontWeight={700} sx={{ color: isDark ? '#8E8E93' : '#C7C7CC', letterSpacing: 1 }}>
@@ -120,42 +89,35 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
           </Typography>
         </Stack>
 
-        {/* Content Area - 3-Slot Layout */}
-        {loading && !info && !refreshing ? (
-          <LoadingSkeleton />
-        ) : (
-          <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', transition: 'all 0.2s ease-in-out' }}>
-            {/* SLOT A: Top Label (Fixed min-height) */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', transition: 'all 0.2s ease-in-out' }}>
+            
+            {/* Slot A: LABEL (Always Visible) */}
             <Box sx={{ minHeight: 20, mb: 0.75, overflow: 'hidden' }}>
               <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} sx={{ textTransform: 'uppercase', display: 'block', lineHeight: 1 }}>
                 {t('dashboard.currentlyAt')}
               </Typography>
             </Box>
 
-            {/* SLOT B: Main Value */}
+            {/* Slot B: VALUE (Skeleton inside) */}
             <Typography variant="h6" fontWeight={800} sx={{ 
               color: isStale ? (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)') : (isDark ? '#FFF' : '#1C1C1E'),
               lineHeight: 1.2,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              display: '-webkit-box',
-              WebkitLineClamp: 2
+              overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2,
+              minHeight: '29px' // Force exact height
             }}>
-              {isStale ? 'Syncing...' : (street || 'Syncing...')}
+              {loading && !refreshing ? <Skeleton width="60%" /> : (isStale ? 'Location Unavailable' : (street || 'Location Unavailable'))}
             </Typography>
 
-            {/* SLOT C: Footer (Fixed min-height reserve) */}
+            {/* Slot C: FOOTER (Skeleton inside) */}
             <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden' }}>
               <Typography variant="body2" sx={{ 
                 color: isStale ? (isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)') : (isDark ? '#AEAEB2' : '#8E8E93'),
-                fontWeight: 500,
-                lineHeight: 1
+                fontWeight: 500, lineHeight: 1, display: 'flex', alignItems: 'center'
               }}>
-                {place || (isStale ? 'Waiting for GPS...' : '')}
+                {loading && !refreshing ? <Skeleton width="80%" /> : (place || (isStale ? 'Waiting for GPS...' : ''))}
               </Typography>
             </Box>
-          </Box>
-        )}
+        </Box>
       </Paper>
     </DashboardCardBoundary>
   );

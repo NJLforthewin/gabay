@@ -50,19 +50,16 @@ const DashboardEmergencyCard: React.FC = () => {
   const status = rawStatus ? String(rawStatus) : null;
   const isAlert = status && status.toLowerCase() !== 'safe' && status.toLowerCase() !== 'ready' && status.toLowerCase() !== 'unknown';
 
-  const LoadingSkeleton = () => (
-    <Box>
-      <Skeleton variant="text" width={120} height={36} />
-      <Skeleton variant="text" width={140} height={20} sx={{ mt: 1 }} />
-    </Box>
-  );
-
   return (
     <DashboardCardBoundary>
       <Paper
         elevation={0}
         sx={{
-          p: 2.5, borderRadius: '24px', height: '100%', minHeight: 180, display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+          p: 2.5, borderRadius: '24px', 
+          minHeight: 180, // Removed height: 100%
+          display: 'flex', 
+          flexDirection: 'column', 
+          justifyContent: 'space-between',
           background: isAlert ? (isDark ? alpha(COLOR, 0.15) : '#FFEFEE') : (isDark ? '#1C1C1E' : '#FFFFFF'),
           border: isAlert ? `1px solid ${COLOR}` : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)'),
           position: 'relative', overflow: 'hidden'
@@ -80,33 +77,34 @@ const DashboardEmergencyCard: React.FC = () => {
           </Typography>
         </Stack>
 
-        {loading && !refreshing ? (
-          <LoadingSkeleton />
-        ) : (
-          <Box sx={{ display: 'flex', flexDirection: 'column',  transition: 'all 0.2s ease-in-out' }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', transition: 'all 0.2s ease-in-out' }}>
+            
+            {/* Slot A: LABEL (Always Visible) */}
             <Box sx={{ minHeight: 20, mb: 0.75, overflow: 'hidden' }}>
               <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} sx={{ textTransform: 'uppercase', display: 'block', lineHeight: 1 }}>
                 {t('dashboard.status')}
               </Typography>
             </Box>
 
+            {/* Slot B: VALUE (Skeleton inside) */}
             <Typography variant="h6" fontWeight={800} sx={{ 
               color: status === null ? (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)') : (isAlert ? COLOR : (isDark ? '#FFF' : '#1C1C1E')),
               textTransform: 'capitalize', lineHeight: 1.2, 
-              overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2
+              overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2,
+              minHeight: '29px'
             }}>
-              {status === null ? 'Syncing...' : status}
+              {loading && !refreshing ? <Skeleton width="50%" /> : (status === null ? 'System Ready' : status)}
             </Typography>
 
+            {/* Slot C: FOOTER (Skeleton inside) */}
             <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden' }}>
               <Typography variant="caption" sx={{ 
-                color: isDark ? '#8E8E93' : '#A9A9AE', fontWeight: 400, lineHeight: 1, overflow: 'hidden', textOverflow: 'ellipsis'
+                color: isDark ? '#8E8E93' : '#A9A9AE', fontWeight: 400, lineHeight: 1, overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center'
               }}>
-                {trigger !== null && trigger !== undefined ? `${t('dashboard.checked')}: ${trigger}` : (emer?.last_updated || emer?.timestamp ? `${t('dashboard.lastUpdated')}: ${emer.last_updated || emer.timestamp}` : 'Waiting for device...')}
+                {loading && !refreshing ? <Skeleton width="70%" /> : (trigger !== null && trigger !== undefined ? `${t('dashboard.checked')}: ${trigger}` : (emer?.last_updated || emer?.timestamp ? `${t('dashboard.lastUpdated')}: ${emer.last_updated || emer.timestamp}` : 'No data'))}
               </Typography>
             </Box>
-          </Box>
-        )}
+        </Box>
       </Paper>
     </DashboardCardBoundary>
   );

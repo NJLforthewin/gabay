@@ -6,9 +6,10 @@ interface MobileHeaderCardProps {
   initials: string;
   isOnline: boolean;
   serial: string;
+  blindFullName?: string;
 }
 
-const MobileHeaderCard: React.FC<MobileHeaderCardProps> = ({ initials, isOnline, serial }) => {
+const MobileHeaderCard: React.FC<MobileHeaderCardProps> = ({ initials, isOnline, serial, blindFullName = 'Patient' }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
@@ -45,7 +46,7 @@ const MobileHeaderCard: React.FC<MobileHeaderCardProps> = ({ initials, isOnline,
 
       <Stack spacing={0.5} alignItems="center">
         <Typography variant="h6" fontWeight={700} sx={{ color: isDark ? '#FFF' : '#1C1C1E' }}>
-          Smart Cane
+          {blindFullName}
         </Typography>
         
         <Stack direction="row" spacing={1} alignItems="center">

@@ -54,22 +54,16 @@ const DashboardActivityCard: React.FC = () => {
   const activity = rawActivity ? rawActivity : null;
   const steps = act?.payload?.steps !== undefined && act?.payload?.steps !== null ? act.payload.steps : null;
 
-  const LoadingSkeleton = () => (
-    <Box>
-      <Skeleton variant="text" width={140} height={40} sx={{ mb: 1 }} />
-      <Stack direction="row" alignItems="baseline" spacing={0.5} mt={1}>
-        <Skeleton variant="text" width={50} height={28} />
-        <Skeleton variant="text" width={100} height={16} />
-      </Stack>
-    </Box>
-  );
-
   return (
     <DashboardCardBoundary>
       <Paper 
         elevation={0}
         sx={{ 
-          p: 2.5, borderRadius: '24px', height: '100%', minHeight: 180, display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+          p: 2.5, borderRadius: '24px', 
+          minHeight: 180, // Removed height: 100%
+          display: 'flex', 
+          flexDirection: 'column', 
+          justifyContent: 'space-between',
           bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
           border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
           boxShadow: isDark ? 'none' : '0 8px 24px rgba(0,0,0,0.04)',
@@ -89,39 +83,41 @@ const DashboardActivityCard: React.FC = () => {
           </Typography>
         </Stack>
 
-        {loading && !refreshing ? (
-          <LoadingSkeleton />
-        ) : error ? (
-          <Typography color="error" variant="body2">{error}</Typography>
-        ) : (
-          <Box sx={{ display: 'flex', flexDirection: 'column',  transition: 'all 0.2s ease-in-out' }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', transition: 'all 0.2s ease-in-out' }}>
             
+            {/* Slot A: LABEL (Always Visible) */}
             <Box sx={{ minHeight: 20, mb: 0.75, overflow: 'hidden' }}>
               <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} sx={{ textTransform: 'uppercase', display: 'block', lineHeight: 1 }}>
                 {t('dashboard.status')}
               </Typography>
             </Box>
 
+            {/* Slot B: VALUE (Skeleton inside) */}
             <Typography variant="h6" fontWeight={800} sx={{ 
               color: activity === null ? (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)') : (isDark ? '#FFF' : '#1C1C1E'),
               textTransform: 'capitalize', lineHeight: 1.2, 
-              overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2
+              overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2,
+              minHeight: '29px'
             }}>
-              {activity === null ? 'Syncing...' : activity}
+              {loading && !refreshing ? <Skeleton width="60%" /> : (activity === null ? 'Syncing...' : activity)}
             </Typography>
 
-            <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden' }}>
-              <Stack direction="row" alignItems="baseline" spacing={0.5}>
-                <Typography variant="h6" fontWeight={700} sx={{ color: '#FF9500', lineHeight: 1 }}>
-                  {steps !== null ? steps : '--'}
-                </Typography>
-                <Typography variant="caption" fontWeight={600} color={isDark ? '#AEAEB2' : '#8E8E93'} sx={{ lineHeight: 1 }}>
-                  {t('dashboard.stepsToday')}
-                </Typography>
-              </Stack>
+            {/* Slot C: FOOTER (Skeleton inside) */}
+            <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
+              {loading && !refreshing ? (
+                <Skeleton width="90%" />
+              ) : (
+                <Stack direction="row" alignItems="baseline" spacing={0.5}>
+                  <Typography variant="h6" fontWeight={700} sx={{ color: '#FF9500', lineHeight: 1 }}>
+                    {steps !== null ? steps : '--'}
+                  </Typography>
+                  <Typography variant="caption" fontWeight={600} color={isDark ? '#AEAEB2' : '#8E8E93'} sx={{ lineHeight: 1 }}>
+                    {t('dashboard.stepsToday')}
+                  </Typography>
+                </Stack>
+              )}
             </Box>
-          </Box>
-        )}
+        </Box>
       </Paper>
     </DashboardCardBoundary>
   );

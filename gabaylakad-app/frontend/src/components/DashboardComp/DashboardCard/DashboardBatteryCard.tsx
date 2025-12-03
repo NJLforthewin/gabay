@@ -54,19 +54,16 @@ const DashboardBatteryCard: React.FC = () => {
   if (validLevel && validLevel < 20) COLOR = '#FF3B30';
   else if (validLevel && validLevel < 50) COLOR = '#FF9500';
 
-  const LoadingSkeleton = () => (
-    <Box>
-      <Skeleton variant="text" width="70%" height={48} sx={{ mb: 1 }} />
-      <Skeleton variant="text" width="60%" height={20} />
-    </Box>
-  );
-
   return (
     <DashboardCardBoundary>
       <Paper
         elevation={0}
         sx={{
-          p: 2.5, borderRadius: '24px', height: '100%', minHeight: 180, display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+          p: 2.5, borderRadius: '24px', 
+          minHeight: 180, // Removed height: 100%
+          display: 'flex', 
+          flexDirection: 'column', 
+          justifyContent: 'space-between',
           bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
           border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)',
           position: 'relative', overflow: 'hidden'
@@ -84,33 +81,34 @@ const DashboardBatteryCard: React.FC = () => {
           </Typography>
         </Stack>
 
-        {loading && !refreshing ? (
-          <LoadingSkeleton />
-        ) : (
-          <Box sx={{ display: 'flex', flexDirection: 'column',  transition: 'all 0.2s ease-in-out' }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', transition: 'all 0.2s ease-in-out' }}>
+            
+            {/* Slot A: LABEL (Always Visible) */}
             <Box sx={{ minHeight: 20, mb: 0.75, overflow: 'hidden' }}>
               <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} sx={{ textTransform: 'uppercase', display: 'block', lineHeight: 1 }}>
-                {t('STATUS')}
+                {t('dashboard.level')}
               </Typography>
             </Box>
 
+            {/* Slot B: VALUE (Skeleton inside) */}
             <Typography variant="h6" fontWeight={800} sx={{ 
               color: hasNoData ? (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)') : (isDark ? '#FFF' : '#1C1C1E'),
-              lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2
+              lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2,
+              minHeight: '29px'
             }}>
-              {validLevel !== null ? `${validLevel}%` : 'Syncing...'}
+              {loading && !refreshing ? <Skeleton width="40%" /> : (validLevel !== null ? `${validLevel}%` : 'Syncing...')}
             </Typography>
 
+            {/* Slot C: FOOTER (Skeleton inside) */}
             <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden' }}>
               <Typography variant="body2" sx={{ 
                 color: hasNoData ? (isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)') : (isDark ? '#AEAEB2' : '#8E8E93'),
-                fontWeight: 500, lineHeight: 1
+                fontWeight: 500, lineHeight: 1, display: 'flex', alignItems: 'center'
               }}>
-                {validLevel !== null ? t('dashboard.lastUpdatedJustNow') : 'Waiting for device...'}
+                {loading && !refreshing ? <Skeleton width="80%" /> : (validLevel !== null ? t('dashboard.lastUpdatedJustNow') : 'Waiting for device...')}
               </Typography>
             </Box>
-          </Box>
-        )}
+        </Box>
       </Paper>
     </DashboardCardBoundary>
   );
