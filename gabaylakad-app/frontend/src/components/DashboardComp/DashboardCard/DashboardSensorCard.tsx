@@ -7,23 +7,6 @@ import PhonelinkRingIcon from '@mui/icons-material/PhonelinkRing';
 import { Scrollbar } from 'react-scrollbars-custom';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
 
-// --- STYLES ---
-const scrollbarStyles = {
-  scrollbarWidth: 'thin',
-  '&::-webkit-scrollbar': { width: '8px' },
-  '&::-webkit-scrollbar-track': { background: 'transparent' },
-  '&::-webkit-scrollbar-thumb': { background: 'rgba(0,0,0,0.2)', borderRadius: '4px' },
-  '&::-webkit-scrollbar-thumb:hover': { background: 'rgba(0,0,0,0.3)' },
-};
-
-const scrollbarStylesDark = {
-  scrollbarWidth: 'thin',
-  '&::-webkit-scrollbar': { width: '8px' },
-  '&::-webkit-scrollbar-track': { background: 'transparent' },
-  '&::-webkit-scrollbar-thumb': { background: 'rgba(255,255,255,0.2)', borderRadius: '4px' },
-  '&::-webkit-scrollbar-thumb:hover': { background: 'rgba(255,255,255,0.3)' },
-};
-
 const fetchSensorData = async () => {
   try {
     const res = await fetchWithAuth('/api/dashboard/sensor');
