@@ -5,9 +5,11 @@ import {
   List,
   ListItem,
   ListItemText,
-  CircularProgress,
   Box,
   ListItemIcon,
+  Skeleton,
+  useTheme,
+  alpha,
 } from '@mui/material';
 import { useLanguage } from '../../context/LanguageContext';
 import FavoriteIcon from '@mui/icons-material/Favorite';
@@ -20,6 +22,23 @@ interface SensorLogProps {
 
 const SensorLog: React.FC<SensorLogProps> = ({ logs, loading }) => {
   const { t } = useLanguage();
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  
+  // Skeleton List (matching Recent Activity shimmer)
+  const LogSkeleton = () => (
+    <List>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <ListItem key={i} sx={{ mb: 1.5, p: 0 }}>
+           <Skeleton variant="circular" width={40} height={40} sx={{ mr: 2 }} />
+           <Box flex={1}>
+             <Skeleton variant="text" width="50%" height={24} />
+             <Skeleton variant="text" width="50%" height={20} />
+           </Box>
+        </ListItem>
+      ))}
+    </List>
+  );
   
   // Render log item for new smart cane sensor events
   const renderLogItem = (log: any, idx: number) => {
@@ -88,9 +107,7 @@ const SensorLog: React.FC<SensorLogProps> = ({ logs, loading }) => {
       </Typography>
       <Scrollbar style={{ width: '100%', flex: 1, height: '100%', position: 'relative' }}>
         {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 80 }}>
-            <CircularProgress />
-          </Box>
+          <LogSkeleton />
         ) : filteredLogs.length > 0 ? (
           <List sx={{ p: 0 }}>
             {filteredLogs.map(renderLogItem)}

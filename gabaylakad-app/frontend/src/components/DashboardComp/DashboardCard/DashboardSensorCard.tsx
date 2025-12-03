@@ -107,13 +107,67 @@ const DashboardSensorCard: React.FC = () => {
     );
   };
 
-  const SkeletonList = () => (
-    <Box>
-      {[1,2,3].map(i => (
-        <Skeleton key={i} variant="rectangular" height={120.5} sx={{ mb: 1, borderRadius: '12px' }} />
-      ))}
-    </Box>
-  );
+  // Skeleton List - Responsive to container height
+  const SkeletonList = () => {
+    // Show 8 skeleton items that will fill the space nicely
+    const itemCount = isMobile ? 5 : isTablet ? 8 : 8;
+    
+    const skeletonList = (
+      <List sx={{ p: 0 }}>
+        {Array.from({ length: itemCount }).map((_, i) => (
+          <ListItem 
+            key={i} 
+            sx={{ 
+              mb: 1,
+              display: 'flex',
+              alignItems: 'flex-start',
+              width: '100%'
+            }}
+          >
+             <Skeleton variant="circular" width={40} height={40} sx={{ mr: 2, flexShrink: 0 }} />
+             <Box sx={{ flex: 1, width: '100%' }}>
+               <Skeleton variant="text" width="100%" height={20} sx={{ mb: 0.5 }} />
+               <Skeleton variant="text" width="70%" height={16} />
+             </Box>
+          </ListItem>
+        ))}
+      </List>
+    );
+
+    // MUST match the content wrapper structure exactly
+    if (isMobile || isTablet) {
+      const maxHeightValue = isMobile ? 250 : Math.max(200, windowSize.height - 450);
+      return (
+        <Box sx={{ 
+          overflowY: 'auto',
+          maxHeight: `${maxHeightValue}px`,
+          flex: isTablet ? 1 : '0 1 auto',
+          '&::-webkit-scrollbar': {
+            width: '6px'
+          },
+          '&::-webkit-scrollbar-track': {
+            background: 'transparent'
+          },
+          '&::-webkit-scrollbar-thumb': {
+            background: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.1)',
+            borderRadius: '3px',
+            '&:hover': {
+              background: isDark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.2)'
+            }
+          }
+        }}>
+          {skeletonList}
+        </Box>
+      );
+    }
+
+    // Desktop: wrap in Scrollbar just like content does
+    return (
+      <Scrollbar style={{ width: '100%', height: '100%', flex: '1' }}>
+        {skeletonList}
+      </Scrollbar>
+    );
+  };
 
   const relevantLogs = logs?.filter(l => ['obstacle', 'vibration', 'button_press'].includes(l.event_type)) || [];
 
