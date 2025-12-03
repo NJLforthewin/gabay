@@ -9,23 +9,6 @@ import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
 import ErrorIcon from '@mui/icons-material/Error';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
 
-// --- STYLES ---
-const scrollbarStyles = {
-  scrollbarWidth: 'thin',
-  '&::-webkit-scrollbar': { width: '8px' },
-  '&::-webkit-scrollbar-track': { background: 'transparent' },
-  '&::-webkit-scrollbar-thumb': { background: 'rgba(0,0,0,0.2)', borderRadius: '4px' },
-  '&::-webkit-scrollbar-thumb:hover': { background: 'rgba(0,0,0,0.3)' },
-};
-
-const scrollbarStylesDark = {
-  scrollbarWidth: 'thin',
-  '&::-webkit-scrollbar': { width: '8px' },
-  '&::-webkit-scrollbar-track': { background: 'transparent' },
-  '&::-webkit-scrollbar-thumb': { background: 'rgba(255,255,255,0.2)', borderRadius: '4px' },
-  '&::-webkit-scrollbar-thumb:hover': { background: 'rgba(255,255,255,0.3)' },
-};
-
 const fetchActivityLog = async () => {
   try {
     const res = await fetchWithAuth('/api/dashboard/activitylog');
