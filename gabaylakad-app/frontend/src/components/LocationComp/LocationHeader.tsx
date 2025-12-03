@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { clearCachedAuth } from '../../utils/cacheLoginHelper';
 
 interface LocationHeaderProps {
   user: any;
@@ -101,7 +102,12 @@ const LocationHeader: React.FC<LocationHeaderProps> = ({ user }) => {
                       <button
                         className="w-full flex items-center border-none rounded-lg px-4 py-3 text-base font-medium gap-3 transition-colors focus:outline-none"
                         aria-label="Logout"
-                        onClick={() => { setUserMenuOpen(false); sessionStorage.clear(); window.location.href = '/login'; }}
+                        onClick={() => { 
+                          setUserMenuOpen(false);
+                          clearCachedAuth();
+                          console.log('[LocationHeader] Logging out user');
+                          window.location.href = '/login';
+                        }}
                         style={{ background: 'var(--bg)', color: '#e74c3c' }}
                       >
                         <i className="fas fa-sign-out-alt text-lg w-6" aria-hidden style={{ color: '#e74c3c' }}></i>

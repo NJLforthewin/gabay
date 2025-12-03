@@ -105,7 +105,7 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
               overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2,
               minHeight: '29px' // Force exact height
             }}>
-              {loading && !refreshing ? <Skeleton width="60%" /> : (isStale ? 'Location Unavailable' : (street || 'Location Unavailable'))}
+              {loading && !refreshing ? <Skeleton width="60%" /> : (isStale ? 'Syncing...' : (street || 'Syncing...'))}
             </Typography>
 
             {/* Slot C: FOOTER (Skeleton inside) */}

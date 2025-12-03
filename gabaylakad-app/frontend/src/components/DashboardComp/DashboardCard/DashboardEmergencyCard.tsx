@@ -93,7 +93,7 @@ const DashboardEmergencyCard: React.FC = () => {
               overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2,
               minHeight: '29px'
             }}>
-              {loading && !refreshing ? <Skeleton width="50%" /> : (status === null ? 'System Ready' : status)}
+              {loading && !refreshing ? <Skeleton width="50%" /> : (status === null ? 'Syncing...' : status)}
             </Typography>
 
             {/* Slot C: FOOTER (Skeleton inside) */}
@@ -101,7 +101,7 @@ const DashboardEmergencyCard: React.FC = () => {
               <Typography variant="caption" sx={{ 
                 color: isDark ? '#8E8E93' : '#A9A9AE', fontWeight: 400, lineHeight: 1, overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center'
               }}>
-                {loading && !refreshing ? <Skeleton width="70%" /> : (trigger !== null && trigger !== undefined ? `${t('dashboard.checked')}: ${trigger}` : (emer?.last_updated || emer?.timestamp ? `${t('dashboard.lastUpdated')}: ${emer.last_updated || emer.timestamp}` : 'No data'))}
+                {loading && !refreshing ? <Skeleton width="70%" /> : (trigger !== null && trigger !== undefined ? `${t('dashboard.checked')}: ${trigger}` : (emer?.last_updated || emer?.timestamp ? `${t('dashboard.lastUpdated')}: ${emer.last_updated || emer.timestamp}` : 'Waiting for device...'))}
               </Typography>
             </Box>
         </Box>

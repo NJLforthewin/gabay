@@ -198,7 +198,6 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
         </div>
         <Divider sx={{ my: 0.5 }} />
         
-        {/* === LAYOUT LOGIC START === */}
         {responsiveLayout === 'desktop-full' ? (
           // Desktop ≥ 1400px
           <Stack 
@@ -212,38 +211,29 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
               flex: '0 0 auto',
               width: '100%',
               display: 'flex',
-              alignItems: 'stretch' // FORCE EQUAL HEIGHT
+              alignItems: 'stretch' 
             }}
           >
-            {/* 1. Location (Wrapped with height 100%) */}
             <Box sx={{ flex: '1 1 20%', minWidth: 0 }}>
               <div ref={locationCardRef} style={{ height: '100%' }}>
                 <DashboardLocationCard serialNumber={serialToShow} />
               </div>
             </Box>
-            
-            {/* 2. Battery (Wrapped with height 100%) */}
             <Box sx={{ flex: '1 1 20%', minWidth: 0 }}>
               <div style={{ height: '100%' }}>
                 <DashboardBatteryCard />
               </div>
             </Box>
-
-            {/* 3. Activity (Wrapped with height 100%) */}
             <Box sx={{ flex: '1 1 20%', minWidth: 0 }}>
               <div style={{ height: '100%' }}>
                 <DashboardActivityCard />
               </div>
             </Box>
-
-            {/* 4. Emergency (Wrapped with height 100%) */}
             <Box sx={{ flex: '1 1 20%', minWidth: 0 }}>
               <div style={{ height: '100%' }}>
                 <DashboardEmergencyCard />
               </div>
             </Box>
-
-            {/* 5. Lights (Wrapped with height 100%) */}
             <Box sx={{ flex: '1 1 20%', minWidth: 0 }}>
               <div style={{ height: '100%' }}>
                 <DashboardNightReflectorCard />
@@ -264,6 +254,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
               minHeight: 0
             }}
           >
+            {/* Top Grid */}
             <Box 
               sx={{ 
                 width: '100%',
@@ -274,7 +265,6 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
                 alignItems: 'stretch'
               }}
             >
-              {/* Row 1 Wrappers */}
               <Box sx={{ minWidth: 0 }}>
                 <div ref={locationCardRef} style={{ height: '100%' }}>
                   <DashboardLocationCard serialNumber={serialToShow} />
@@ -292,6 +282,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
               </Box>
             </Box>
 
+            {/* Middle Grid */}
             <Box 
               sx={{ 
                 width: '100%',
@@ -302,7 +293,6 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
                 alignItems: 'stretch'
               }}
             >
-              {/* Row 2 Wrappers */}
               <Box sx={{ minWidth: 0 }}>
                 <div style={{ height: '100%' }}>
                   <DashboardEmergencyCard />
@@ -315,19 +305,20 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
               </Box>
             </Box>
 
-            {/* Row 3 - Logs */}
+            {/* Bottom Grid - FIX: Use gridTemplateRows to force expansion */}
             <Box 
               sx={{ 
                 width: '100%',
                 display: 'grid',
                 gridTemplateColumns: 'repeat(2, 1fr)',
+                // FIX: This forces the row to fill available vertical space
+                gridTemplateRows: '1fr', 
                 gap: 1.5,
                 flex: '1 1 auto',
                 minHeight: 0,
                 overflow: 'hidden'
               }}
             >
-              {/* FIX: Ensure these boxes have height: 100% so ResizeObserver works */}
               <Box sx={{ minWidth: 0, height: '100%', overflow: 'hidden' }}>
                 <DashboardActivityLogCard />
               </Box>
@@ -349,7 +340,6 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
               overflow: 'visible'
             }}
           >
-            {/* Mobile Wrappers */}
             <Box sx={{ minWidth: 0 }}>
               <div ref={locationCardRef} style={{ height: '100%' }}>
                 <DashboardLocationCard serialNumber={serialToShow} />
@@ -377,9 +367,8 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
             </Box>
           </Box>
         )}
-        {/* === LAYOUT LOGIC END === */}
 
-        {/* This block is only for Desktop-Full (the flex 1 auto section at bottom) */}
+        {/* Desktop-Full Bottom Section */}
         {responsiveLayout === 'desktop-full' && (
           <Stack 
             direction="row" 
@@ -393,7 +382,6 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
               flexWrap: 'nowrap'
             }}
           >
-            {/* FIX: Ensure height 100% is passed down */}
             <Box sx={{ flex: 1, minWidth: 0, height: '100%', overflow: 'hidden' }}>
               <DashboardActivityLogCard />
             </Box>

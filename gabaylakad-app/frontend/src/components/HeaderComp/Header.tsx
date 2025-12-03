@@ -16,6 +16,7 @@ import { fetchWithAuth } from '../../utils/fetchWithAuth';
 import { useLanguage } from '../../context/LanguageContext';
 import ProfileDialog from '../ProfileDialog/ProfileDialog';
 import NotificationBell, { EmergencyAlert } from '../DashboardComp/NotificationBell';
+import { clearCachedAuth } from '../../utils/cacheLoginHelper';
 
 function useIsMobile() {
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth <= 600 : false);
@@ -68,8 +69,27 @@ const Header: React.FC<any> = ({ sx, onStartTour, ...otherProps }) => {
   };
   const handleLogout = () => {
     handleMenuClose();
-    sessionStorage.clear();
-    localStorage.clear();
+    console.log('[Header] Logging out user and clearing cache...');
+    
+    // Clear cached auth data using the helper
+    clearCachedAuth();
+    
+    // Notify backend about logout (optional, fire and forget)
+    try {
+      const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+      const refreshToken = localStorage.getItem('refreshToken') || sessionStorage.getItem('refreshToken');
+      if (token && refreshToken) {
+        fetch(`${process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000'}/api/auth/logout`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken })
+        }).catch(() => {}); // Ignore errors
+      }
+    } catch (err) {
+      // Ignore
+    }
+    
+    console.log('[Header] ✓ Cache cleared - redirecting to login');
     navigate('/login');
   };
   const fetchAlerts = async () => {

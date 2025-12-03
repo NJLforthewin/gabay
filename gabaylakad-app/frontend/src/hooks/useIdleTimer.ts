@@ -1,46 +1,23 @@
 import { useEffect, useRef, useCallback } from 'react';
 
-const IDLE_TIMEOUT = 15 * 60 * 1000; // 15 minutes in milliseconds
-const WARNING_TIME = 10 * 60 * 1000; // Show warning at 10 minutes (5 minutes before logout)
+// IDLE TIMER DISABLED - Users will only be logged out on explicit logout
+// The system now uses cached browser login instead of time-based logout
 
 export interface IdleTimerCallbacks {
   onWarning?: () => void;
   onLogout?: () => void;
 }
 
-export const useIdleTimer = (callbacks: IdleTimerCallbacks) => {
-  const idleTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const warningTimerRef = useRef<NodeJS.Timeout | null>(null);
+export const useIdleTimer = (_callbacks: IdleTimerCallbacks) => {
   const lastActivityRef = useRef<number>(Date.now());
-  const hasShownWarningRef = useRef<boolean>(false);
 
   const resetIdleTimer = useCallback(() => {
-    // Clear existing timers
-    if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-    if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
-    
-    // Reset state
+    // No-op: Idle timer is disabled
     lastActivityRef.current = Date.now();
-    hasShownWarningRef.current = false;
+    console.log('[IdleTimer] Idle timer disabled - user remains logged in until explicit logout');
+  }, []);
 
-    // Set warning timer (5 minutes before logout)
-    warningTimerRef.current = setTimeout(() => {
-      if (callbacks.onWarning) {
-        callbacks.onWarning();
-        hasShownWarningRef.current = true;
-      }
-    }, WARNING_TIME);
-
-    // Set logout timer (15 minutes total)
-    idleTimerRef.current = setTimeout(() => {
-      console.log('[IdleTimer] Session timeout - logging out user');
-      if (callbacks.onLogout) {
-        callbacks.onLogout();
-      }
-    }, IDLE_TIMEOUT);
-  }, [callbacks]);
-
-  // Detect user activity
+  // Detect user activity - for tracking only, no logout on inactivity
   useEffect(() => {
     const handleActivity = () => {
       resetIdleTimer();
@@ -52,28 +29,21 @@ export const useIdleTimer = (callbacks: IdleTimerCallbacks) => {
     window.addEventListener('scroll', handleActivity);
     window.addEventListener('touchstart', handleActivity);
 
-    // Initialize timer on mount
-    resetIdleTimer();
-
     return () => {
       window.removeEventListener('mousedown', handleActivity);
       window.removeEventListener('keydown', handleActivity);
       window.removeEventListener('scroll', handleActivity);
       window.removeEventListener('touchstart', handleActivity);
-      
-      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-      if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
     };
   }, [resetIdleTimer]);
 
   return {
     getTimeRemaining: () => {
-      const elapsed = Date.now() - lastActivityRef.current;
-      const remaining = Math.max(0, IDLE_TIMEOUT - elapsed);
+      // Return infinite time (no timeout)
       return {
-        minutes: Math.floor(remaining / 60000),
-        seconds: Math.floor((remaining % 60000) / 1000),
-        total: remaining
+        minutes: 999,
+        seconds: 59,
+        total: Infinity
       };
     },
     extendSession: resetIdleTimer

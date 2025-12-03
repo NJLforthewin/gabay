@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Paper, Stack, Typography, List, ListItem, ListItemText, ListItemIcon, Box, Skeleton, useTheme, alpha } from '@mui/material';
 import { useLanguage } from '../../../context/LanguageContext';
 import SensorsIcon from '@mui/icons-material/Sensors';
 import SettingsInputComponentIcon from '@mui/icons-material/SettingsInputComponent';
 import PhonelinkRingIcon from '@mui/icons-material/PhonelinkRing';
-import { Scrollbar } from 'react-scrollbars-custom';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
 
 const fetchSensorData = async () => {
@@ -25,47 +24,9 @@ const DashboardSensorCard: React.FC = () => {
   const [logs, setLogs] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  
-  // FIX 1: Start with 20 items so it looks full immediately (before calculation)
-  const [skeletonCount, setSkeletonCount] = useState(20);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const [windowSize, setWindowSize] = useState(() => ({
-    width: typeof window !== 'undefined' ? window.innerWidth : 1000,
-    height: typeof window !== 'undefined' ? window.innerHeight : 951
-  }));
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const isMobile = windowSize.width <= 600;
-  const isTablet = windowSize.width > 600 && windowSize.width < 1000;
 
-  useEffect(() => {
-    const handleResize = () => setWindowSize({ width: window.innerWidth, height: window.innerHeight });
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  // DYNAMIC CALCULATION: Runs on mount and resize
-  useEffect(() => {
-    const updateCount = () => {
-      if (containerRef.current) {
-        const height = containerRef.current.clientHeight;
-        if (height > 0) {
-            // FIX 2: Ensure at least 8 items are shown even if height reads small
-            const count = Math.max(8, Math.ceil(height / 72) + 2);
-            setSkeletonCount(count);
-        }
-      }
-    };
-
-    updateCount();
-    const observer = new ResizeObserver(updateCount);
-    if (containerRef.current) observer.observe(containerRef.current);
-
-    return () => observer.disconnect();
-  }, []);
-
-  // DATA FETCHING
   useEffect(() => {
     let mounted = true;
     const fetchData = async (isBackground = false) => {
@@ -83,13 +44,15 @@ const DashboardSensorCard: React.FC = () => {
     fetchData();
     const interval = setInterval(() => fetchData(true), 60000);
     return () => { mounted = false; clearInterval(interval); };
-  }, []); // Linter note: "logs" is NOT used here, so dependency array is empty.
+  }, []);
 
   const relevantLogs = logs?.filter(l => ['obstacle', 'vibration', 'button_press'].includes(l.event_type)) || [];
+  const isLoadingState = loading && !refreshing;
 
+  // Render 20 skeletons to ensure it fills any screen size
   const renderSkeletons = () => (
     <>
-      {Array.from({ length: skeletonCount }).map((_, i) => (
+      {Array.from({ length: 20 }).map((_, i) => (
         <ListItem key={i} sx={{ mb: 1, display: 'flex', alignItems: 'flex-start', width: '100%', px: 0 }}>
              <Skeleton variant="circular" width={40} height={40} sx={{ mr: 2, flexShrink: 0 }} />
              <Box sx={{ flex: 1, width: '100%' }}>
@@ -106,30 +69,16 @@ const DashboardSensorCard: React.FC = () => {
     let borderColor = '#007AFF';
     let text = log.event_type;
     
-    if(log.event_type === 'obstacle') {
-       icon = <SettingsInputComponentIcon sx={{ color: '#FF9500' }} />;
-       borderColor = '#FF9500';
-       text = `Obstacle: ${log.distance ?? '?'}cm`;
-    } else if (log.event_type === 'vibration') {
-       icon = <PhonelinkRingIcon sx={{ color: '#AF52DE' }} />;
-       borderColor = '#AF52DE';
-       text = t('dashboard.vibrationDetected');
-    }
+    if(log.event_type === 'obstacle') { icon = <SettingsInputComponentIcon sx={{ color: '#FF9500' }} />; borderColor = '#FF9500'; text = `Obstacle: ${log.distance ?? '?'}cm`; } 
+    else if (log.event_type === 'vibration') { icon = <PhonelinkRingIcon sx={{ color: '#AF52DE' }} />; borderColor = '#AF52DE'; text = t('dashboard.vibrationDetected'); }
 
     return (
       <ListItem key={idx} sx={{ bgcolor: isDark ? 'rgba(255,255,255,0.05)' : '#F2F2F7', borderRadius: '12px', mb: 1, borderLeft: `4px solid ${borderColor}` }}>
         <ListItemIcon sx={{ minWidth: 36 }}>{icon}</ListItemIcon>
-        <ListItemText 
-          primary={<Typography variant="body2" fontWeight={600} color={isDark ? '#FFF' : '#000'}>{text}</Typography>}
-          secondary={<Typography variant="caption" color="text.secondary">{log.timestamp}</Typography>}
-        />
+        <ListItemText primary={<Typography variant="body2" fontWeight={600} color={isDark ? '#FFF' : '#000'}>{text}</Typography>} secondary={<Typography variant="caption" color="text.secondary">{log.timestamp}</Typography>} />
       </ListItem>
     );
   };
-
-  const shouldUseNativeScroll = isMobile || isTablet;
-  const mobileHeight = isMobile ? '250px' : `${Math.max(200, windowSize.height - 450)}px`;
-  const isLoadingState = loading && !refreshing;
 
   return (
     <Paper
@@ -148,41 +97,33 @@ const DashboardSensorCard: React.FC = () => {
         <Typography variant="h6" fontWeight="600" color={isDark ? '#FFF' : 'text.secondary'}>{t('dashboard.sensorLog')}</Typography>
       </Stack>
 
-      <Box ref={containerRef} sx={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}>
-        
-        {isLoadingState ? (
-             // LOADING STATE: Fill parent (height 100%) and hide overflow.
-             <Box sx={{ flex: 1, width: '100%', height: '100%', overflow: 'hidden' }}>
-                 <List sx={{ p: 0 }}>
-                    {renderSkeletons()}
-                 </List>
-             </Box>
-        ) : shouldUseNativeScroll ? (
-           // DATA: Mobile
-           <Box sx={{ 
-             overflowY: 'auto', maxHeight: mobileHeight, flex: isTablet ? 1 : '0 1 auto', height: '100%',
-             '&::-webkit-scrollbar': { width: '6px' },
-             '&::-webkit-scrollbar-track': { background: 'transparent' },
-             '&::-webkit-scrollbar-thumb': { background: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.1)', borderRadius: '3px' }
-           }}>
-              <List sx={{ p: 0 }}>
-                   {relevantLogs.length > 0 ? relevantLogs.slice(0, isMobile ? 5 : 8).map(renderLogItem) : (
-                     <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2 }}>{t('dashboard.noEventsRecorded')}</Typography>
-                   )}
-              </List>
-           </Box>
-        ) : (
-           // DATA: Desktop
-           <Box sx={{ width: '100%', height: '100%' }}>
-              <Scrollbar style={{ width: '100%', height: '100%' }}>
-                 <List sx={{ p: 0 }}>
-                    {relevantLogs.length > 0 ? relevantLogs.map(renderLogItem) : (
-                         <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2 }}>{t('dashboard.noEventsRecorded')}</Typography>
-                    )}
-                 </List>
-              </Scrollbar>
-           </Box>
-        )}
+      {/* 
+          SINGLE ROBUST CONTAINER 
+          - flex: 1 ensures it fills the remaining height.
+          - overflowY: 'auto' handles scrolling natively for both loading and data states.
+      */}
+      <Box sx={{ 
+        flex: 1, 
+        minHeight: 0, 
+        overflowY: 'auto',
+        // Custom Scrollbar Styling for Webkit (Chrome/Safari)
+        '&::-webkit-scrollbar': { width: '6px' },
+        '&::-webkit-scrollbar-track': { background: 'transparent' },
+        '&::-webkit-scrollbar-thumb': { 
+            background: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.1)', 
+            borderRadius: '3px' 
+        },
+        '&::-webkit-scrollbar-thumb:hover': { 
+            background: isDark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.2)' 
+        }
+      }}>
+         <List sx={{ p: 0 }}>
+            {isLoadingState ? renderSkeletons() : (
+               relevantLogs.length > 0 ? relevantLogs.map(renderLogItem) : (
+                 <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2 }}>{t('dashboard.noEventsRecorded')}</Typography>
+               )
+            )}
+         </List>
       </Box>
     </Paper>
   );

@@ -24,7 +24,6 @@ const DashboardActivityCard: React.FC = () => {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
@@ -36,10 +35,9 @@ const DashboardActivityCard: React.FC = () => {
         const res = await fetchActivity();
         if (mounted) {
           if (res && Object.keys(res).length > 0) setData(res);
-          setError(null);
         }
       } catch (err) {
-        if (mounted && !isBackground) setError(t('dashboard.unavailable'));
+        // Silent error handling
       } finally {
         if (mounted) { setLoading(false); setRefreshing(false); }
       }

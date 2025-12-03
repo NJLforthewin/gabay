@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTheme } from '@mui/material/styles';
 import '../styles/dashboard-main.css';
 import '@fortawesome/fontawesome-free/css/all.min.css';
-// import { UserType } from '../pages/Profile';
+import { clearCachedAuth } from '../../utils/cacheLoginHelper';
 
 const navTabs = [
   { key: 'dashboard', label: 'Dashboard', icon: 'fas fa-home' },
@@ -84,7 +84,12 @@ const LocationHeaderMobile: React.FC<LocationHeaderMobileProps> = ({ user }) => 
                       <button
                         className="w-full flex items-center border-none rounded-lg px-4 py-3 text-base font-medium gap-3 transition-colors focus:outline-none"
                         aria-label="Logout"
-                        onClick={() => { setUserMenuOpen(false); sessionStorage.clear(); navigate('/login'); }}
+                        onClick={() => { 
+                          setUserMenuOpen(false);
+                          clearCachedAuth();
+                          console.log('[LocationHeaderMobile] Logging out user');
+                          navigate('/login');
+                        }}
                         style={{ background: theme.palette.action.selected, color: theme.palette.error.main }}
                       >
                         <i className="fas fa-sign-out-alt text-lg w-6" aria-hidden style={{ color: theme.palette.error.main }}></i>

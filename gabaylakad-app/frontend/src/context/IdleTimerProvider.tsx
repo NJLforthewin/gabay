@@ -1,6 +1,4 @@
-import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import SessionExpiringDialog from '../components/SessionExpiringDialog';
+import React from 'react';
 import { useIdleTimer } from '../hooks/useIdleTimer';
 
 interface IdleTimerProviderProps {
@@ -8,67 +6,24 @@ interface IdleTimerProviderProps {
 }
 
 export const IdleTimerProvider: React.FC<IdleTimerProviderProps> = ({ children }) => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [showWarning, setShowWarning] = useState(false);
-  const [timeRemaining, setTimeRemaining] = useState({ minutes: 5, seconds: 0, total: 300000 });
-
-  // Only enable idle timer for protected routes
-  const isAuthPage = ['/', '/login', '/register', '/forgot-password', '/reset-password', '/verify'].includes(location.pathname);
-
-  const { getTimeRemaining, extendSession } = useIdleTimer({
+  // Idle timer is now disabled - users remain logged in until they explicitly logout
+  // The system uses browser caching for auto-login on same device
+  useIdleTimer({
+    // IDLE TIMER DISABLED - No automatic logout on inactivity
     onWarning: () => {
-      if (!isAuthPage) {
-        setShowWarning(true);
-        // Start updating countdown
-        const interval = setInterval(() => {
-          const remaining = getTimeRemaining();
-          setTimeRemaining(remaining);
-          if (remaining.total <= 0) {
-            clearInterval(interval);
-          }
-        }, 100);
-      }
+      // No warning - user stays logged in
+      console.log('[IdleTimerProvider] Idle timer disabled - no auto-logout');
     },
     onLogout: () => {
-      if (!isAuthPage) {
-        // Clear tokens
-        sessionStorage.removeItem('accessToken');
-        sessionStorage.removeItem('refreshToken');
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        
-        setShowWarning(false);
-        console.log('[IdleTimer] User logged out due to inactivity');
-        navigate('/login');
-      }
+      // No automatic logout
+      console.log('[IdleTimerProvider] Idle timer disabled - no auto-logout');
     }
   });
-
-  const handleExtendSession = () => {
-    setShowWarning(false);
-    extendSession();
-  };
-
-  const handleLogout = () => {
-    setShowWarning(false);
-    // Clear tokens
-    sessionStorage.removeItem('accessToken');
-    sessionStorage.removeItem('refreshToken');
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    navigate('/login');
-  };
 
   return (
     <>
       {children}
-      <SessionExpiringDialog
-        open={showWarning}
-        onExtend={handleExtendSession}
-        onLogout={handleLogout}
-        timeRemaining={timeRemaining}
-      />
+      {/* Session expiring dialog disabled - users stay logged in indefinitely */}
     </>
   );
 };

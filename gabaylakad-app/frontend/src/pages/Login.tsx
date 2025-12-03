@@ -1,10 +1,17 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { UserContext } from './Profile';
 import LoginForm, { LoginFormProps } from '../components/AuthComp/LoginCompDesktopMobile/LoginForm';
 import { AUTH_MESSAGES } from '../constants/authMessages';
 import { lightTheme } from '../theme';
+import { 
+  getCachedAuth, 
+  verifyCachedToken, 
+  clearCachedAuth, 
+  migrateCachedAuthStorage,
+  getCurrentStorageType 
+} from '../utils/cacheLoginHelper';
 
 const Login: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -13,9 +20,79 @@ const Login: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true); // Start as loading to check cache
   const navigate = useNavigate();
   const { setUser } = useContext(UserContext);
+
+  // Check for cached login on component mount
+  useEffect(() => {
+    const checkCachedLogin = async () => {
+      console.log('[Login] 🔍 Checking for cached authentication...');
+      console.log('[Login] localStorage accessToken:', !!localStorage.getItem('accessToken'));
+      console.log('[Login] sessionStorage accessToken:', !!sessionStorage.getItem('accessToken'));
+      
+      try {
+        const cachedAuth = getCachedAuth();
+        
+        if (cachedAuth) {
+          console.log('[Login] ✓ Found cached auth data');
+          console.log('[Login] Cached token (first 20 chars):', cachedAuth.accessToken.substring(0, 20) + '...');
+          setLoading(true);
+          
+          // Verify if the cached token is still valid
+          const isValid = await verifyCachedToken(cachedAuth.accessToken);
+          
+          if (isValid) {
+            console.log('[Login] ✓ Cached token is valid - auto-logging in');
+            setSuccessMsg('Auto-logging in with cached credentials...');
+            
+            try {
+              const { fetchWithAuth } = await import('../utils/fetchWithAuth');
+              const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+              const profileRes = await fetchWithAuth(`${backendUrl}/api/profile`);
+              
+              if (profileRes.ok) {
+                const profileData = await profileRes.json();
+                if (profileData.serial_number) {
+                  const storageType = getCurrentStorageType();
+                  if (storageType === 'localStorage') {
+                    localStorage.setItem('serialNumber', profileData.serial_number);
+                  } else {
+                    sessionStorage.setItem('serialNumber', profileData.serial_number);
+                  }
+                }
+                setUser(profileData);
+              }
+            } catch (profileErr) {
+              console.error('[Login] Error fetching cached profile:', profileErr);
+            }
+            
+            // Auto-redirect after short delay
+            setTimeout(() => {
+              navigate('/dashboard');
+            }, 800);
+            return;
+          } else {
+            console.log('[Login] ✗ Cached token is invalid or expired');
+            // Clear invalid cache
+            clearCachedAuth();
+            setRememberMe(cachedAuth.cached); // Set Remember Me based on storage type
+          }
+        } else {
+          console.log('[Login] ℹ No cached auth found - showing login form');
+          // Check if Remember Me should be pre-checked based on localStorage presence
+          const storageType = getCurrentStorageType();
+          setRememberMe(storageType === 'localStorage');
+        }
+      } catch (error) {
+        console.error('[Login] Error checking cached auth:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    checkCachedLogin();
+  }, [navigate, setUser]);
 
   const handleClickShowPassword = () => setShowPassword((show) => !show);
   const handleMouseDownPassword = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -55,19 +132,23 @@ const Login: React.FC = () => {
       const data = await res.json();
 
       if (res.ok && data.token && data.refreshToken) {
-        // Store tokens FIRST before any authenticated API calls
+        console.log('[Login] ✓ Authentication successful');
+        
+        // Store tokens using the caching helper
+        // This respects the "Remember Me" checkbox
+        migrateCachedAuthStorage(
+          rememberMe,
+          data.token,
+          data.refreshToken,
+          data.userId,
+          data.deviceSerial,
+          data.deviceId
+        );
+        
         if (rememberMe) {
-          localStorage.setItem('accessToken', data.token);
-          localStorage.setItem('refreshToken', data.refreshToken);
-          if (data.deviceSerial) localStorage.setItem('deviceSerial', data.deviceSerial);
-          if (data.deviceId) localStorage.setItem('deviceId', data.deviceId);
-          if (data.userId) localStorage.setItem('userId', data.userId);
+          console.log('[Login] ✓ Tokens cached persistently (Remember Me checked)');
         } else {
-          sessionStorage.setItem('accessToken', data.token);
-          sessionStorage.setItem('refreshToken', data.refreshToken);
-          if (data.deviceSerial) sessionStorage.setItem('deviceSerial', data.deviceSerial);
-          if (data.deviceId) sessionStorage.setItem('deviceId', data.deviceId);
-          if (data.userId) sessionStorage.setItem('userId', data.userId);
+          console.log('[Login] ✓ Tokens stored in session only (Remember Me NOT checked)');
         }
 
         // NOW fetch complete profile with tokens available
