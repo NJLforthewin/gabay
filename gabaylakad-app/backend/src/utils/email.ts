@@ -2,8 +2,8 @@ import nodemailer from 'nodemailer';
 import { emailConfig } from './email.config';
 
 export async function sendResetEmail(to: string, verificationCode: string, type: 'register' | 'reset' = 'register') {
-    // Choose Ethereal for dev, Gmail for prod
-    const transporter = nodemailer.createTransport(emailConfig.ethereal); // Change to gmail for prod
+    // Use Outlook for both dev and prod
+    const transporter = nodemailer.createTransport(emailConfig.outlook);
 
     let subject = 'Account Verification';
     let html = `<b>Your verification code is: ${verificationCode}</b>`;
@@ -30,13 +30,12 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
     }
 
     const info = await transporter.sendMail({
-        from: emailConfig.ethereal.auth.user,
+        from: emailConfig.outlook.auth.user,
         to,
         subject,
         text,
         html,
     });
 
-    // Preview URL for Ethereal
-    return nodemailer.getTestMessageUrl(info);
+    return info.messageId;
 }
