@@ -13,62 +13,30 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendResetEmail = void 0;
-const nodemailer_1 = __importDefault(require("nodemailer"));
-// Helper function to add timeout to promises
-function withTimeout(promise, timeoutMs) {
-    return Promise.race([
-        promise,
-        new Promise((_, reject) => setTimeout(() => reject(new Error(`Email operation timed out after ${timeoutMs}ms`)), timeoutMs))
-    ]);
+const mail_1 = __importDefault(require("@sendgrid/mail"));
+// Initialize SendGrid with API key
+if (process.env.SENDGRID_API_KEY) {
+    mail_1.default.setApiKey(process.env.SENDGRID_API_KEY);
+    console.log('[EMAIL] SendGrid initialized');
 }
-// Initialize transporter once
-let transporter = null;
-function initializeTransporter() {
-    if (transporter)
-        return transporter;
-    console.log('[EMAIL] Initializing transporter');
-    console.log('[EMAIL] HOST:', process.env.EMAIL_HOST || 'smtp.gmail.com');
-    console.log('[EMAIL] PORT:', process.env.EMAIL_PORT || '465');
-    console.log('[EMAIL] USER:', process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com');
-    const transportConfig = {
-        host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-        port: parseInt(process.env.EMAIL_PORT || '465'),
-        secure: process.env.EMAIL_SECURE === 'true' ? true : true,
-        auth: {
-            user: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
-            pass: process.env.EMAIL_PASSWORD || 'srlnrfsgaajdqspt',
-        },
-        // Nodemailer native timeouts (in ms)
-        connectionTimeout: 10000,
-        socketTimeout: 10000,
-        greetingTimeout: 10000,
-        // Connection pooling
-        pool: {
-            maxConnections: 1,
-            maxMessages: 100,
-            rateDelta: 1000,
-            rateLimit: 5 // Max 5 messages per second
-        }
-    };
-    console.log('[EMAIL] Transport config:', {
-        host: transportConfig.host,
-        port: transportConfig.port,
-        secure: transportConfig.secure,
-    });
-    transporter = nodemailer_1.default.createTransport(transportConfig);
-    return transporter;
+else {
+    console.warn('[EMAIL] WARNING: SENDGRID_API_KEY not set - emails will fail');
 }
 function sendResetEmail(to, verificationCode, type = 'register') {
     return __awaiter(this, void 0, void 0, function* () {
-        const transporter = initializeTransporter();
+        if (!process.env.SENDGRID_API_KEY) {
+            console.warn('[EMAIL] SENDGRID_API_KEY not configured - skipping email');
+            return 'sent-pending';
+        }
         let subject = 'Account Verification';
         let html = `<b>Your verification code is: ${verificationCode}</b>`;
         let text = `Your verification code is: ${verificationCode}`;
         if (type === 'register') {
             subject = 'Verify your GabayLakad Account';
             html = `<p>Thank you for registering your device!</p>
-                <p>Your verification code is: <b>${verificationCode}</b></p>`;
-            text = `Thank you for registering your device!\nYour verification code is: ${verificationCode}`;
+                <p>Your verification code is: <b>${verificationCode}</b></p>
+                <p>This code will expire in 24 hours.</p>`;
+            text = `Thank you for registering your device!\nYour verification code is: ${verificationCode}\nThis code will expire in 24 hours.`;
         }
         else if (type === 'reset') {
             // Password reset link
@@ -79,32 +47,33 @@ function sendResetEmail(to, verificationCode, type = 'register') {
             html = `<p>You requested a password reset.</p>
                 <p>Your password reset code is: <b>${verificationCode}</b></p>
                 <p>Or click the link below to reset your password:</p>
-                <a href="${resetUrl}">Reset Password</a>`;
-            text = `You requested a password reset.\nYour password reset code is: ${verificationCode}\nOr visit: ${resetUrl}`;
+                <a href="${resetUrl}">Reset Password</a>
+                <p>This link will expire in 24 hours.</p>`;
+            text = `You requested a password reset.\nYour password reset code is: ${verificationCode}\nOr visit: ${resetUrl}\nThis link will expire in 24 hours.`;
         }
         let lastError = null;
-        const maxRetries = 5; // Increased to 5 retries for flaky connections
+        const maxRetries = 3;
         for (let attempt = 1; attempt <= maxRetries; attempt++) {
             try {
                 console.log(`[EMAIL] Attempt ${attempt}/${maxRetries} - Sending email to: ${to} Type: ${type}`);
-                // Use 45 second timeout (Render is very slow)
-                const info = yield withTimeout(transporter.sendMail({
-                    from: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
+                const msg = {
                     to,
+                    from: process.env.SENDGRID_FROM_EMAIL || 'noreply@gabaylakad.com',
                     subject,
                     text,
                     html,
-                }), 45000 // 45 second timeout per attempt
-                );
-                console.log(`[EMAIL] Successfully sent to ${to} on attempt ${attempt}, MessageId: ${info === null || info === void 0 ? void 0 : info.messageId}`);
-                return (info === null || info === void 0 ? void 0 : info.messageId) || 'sent';
+                };
+                const response = yield mail_1.default.send(msg);
+                console.log(`[EMAIL] Successfully sent to ${to} on attempt ${attempt}`);
+                console.log(`[EMAIL] SendGrid response: ${response[0].statusCode}`);
+                return 'sent';
             }
             catch (error) {
                 lastError = error;
                 const errorMsg = error instanceof Error ? error.message : String(error);
                 console.error(`[EMAIL] Attempt ${attempt} FAILED: ${errorMsg}`);
                 if (attempt < maxRetries) {
-                    // Wait before retrying (exponential backoff: 1s, 2s, 4s, 8s, etc)
+                    // Wait before retrying (exponential backoff)
                     const waitTime = Math.pow(2, attempt - 1) * 1000;
                     console.log(`[EMAIL] Retrying in ${waitTime}ms...`);
                     yield new Promise(resolve => setTimeout(resolve, waitTime));
