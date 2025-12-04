@@ -8,24 +8,22 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendResetEmail = void 0;
-const mail_1 = __importDefault(require("@sendgrid/mail"));
-// Initialize SendGrid with API key
-if (process.env.SENDGRID_API_KEY) {
-    mail_1.default.setApiKey(process.env.SENDGRID_API_KEY);
-    console.log('[EMAIL] SendGrid initialized');
+const resend_1 = require("resend");
+// Initialize Resend with API key
+const resend = new resend_1.Resend(process.env.RESEND_API_KEY);
+if (process.env.RESEND_API_KEY) {
+    console.log('[EMAIL] Resend initialized');
 }
 else {
-    console.warn('[EMAIL] WARNING: SENDGRID_API_KEY not set - emails will fail');
+    console.warn('[EMAIL] WARNING: RESEND_API_KEY not set - emails will fail');
 }
 function sendResetEmail(to, verificationCode, type = 'register') {
+    var _a, _b;
     return __awaiter(this, void 0, void 0, function* () {
-        if (!process.env.SENDGRID_API_KEY) {
-            console.warn('[EMAIL] SENDGRID_API_KEY not configured - skipping email');
+        if (!process.env.RESEND_API_KEY) {
+            console.warn('[EMAIL] RESEND_API_KEY not configured - skipping email');
             return 'sent-pending';
         }
         let subject = 'Account Verification';
@@ -56,17 +54,19 @@ function sendResetEmail(to, verificationCode, type = 'register') {
         for (let attempt = 1; attempt <= maxRetries; attempt++) {
             try {
                 console.log(`[EMAIL] Attempt ${attempt}/${maxRetries} - Sending email to: ${to} Type: ${type}`);
-                const msg = {
+                const response = yield resend.emails.send({
+                    from: process.env.RESEND_FROM_EMAIL || 'noreply@gabaylakad.com',
                     to,
-                    from: process.env.SENDGRID_FROM_EMAIL || 'noreply@gabaylakad.com',
                     subject,
-                    text,
                     html,
-                };
-                const response = yield mail_1.default.send(msg);
+                    text,
+                });
+                if (response.error) {
+                    throw new Error(response.error.message);
+                }
                 console.log(`[EMAIL] Successfully sent to ${to} on attempt ${attempt}`);
-                console.log(`[EMAIL] SendGrid response: ${response[0].statusCode}`);
-                return 'sent';
+                console.log(`[EMAIL] Resend response ID: ${(_a = response.data) === null || _a === void 0 ? void 0 : _a.id}`);
+                return ((_b = response.data) === null || _b === void 0 ? void 0 : _b.id) || 'sent';
             }
             catch (error) {
                 lastError = error;

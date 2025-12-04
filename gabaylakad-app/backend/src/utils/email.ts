@@ -1,16 +1,17 @@
-import sgMail from '@sendgrid/mail';
+import { Resend } from 'resend';
 
-// Initialize SendGrid with API key
-if (process.env.SENDGRID_API_KEY) {
-    sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-    console.log('[EMAIL] SendGrid initialized');
+// Initialize Resend with API key
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+if (process.env.RESEND_API_KEY) {
+    console.log('[EMAIL] Resend initialized');
 } else {
-    console.warn('[EMAIL] WARNING: SENDGRID_API_KEY not set - emails will fail');
+    console.warn('[EMAIL] WARNING: RESEND_API_KEY not set - emails will fail');
 }
 
 export async function sendResetEmail(to: string, verificationCode: string, type: 'register' | 'reset' = 'register') {
-    if (!process.env.SENDGRID_API_KEY) {
-        console.warn('[EMAIL] SENDGRID_API_KEY not configured - skipping email');
+    if (!process.env.RESEND_API_KEY) {
+        console.warn('[EMAIL] RESEND_API_KEY not configured - skipping email');
         return 'sent-pending';
     }
 
@@ -45,19 +46,21 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
         try {
             console.log(`[EMAIL] Attempt ${attempt}/${maxRetries} - Sending email to: ${to} Type: ${type}`);
             
-            const msg = {
+            const response = await resend.emails.send({
+                from: process.env.RESEND_FROM_EMAIL || 'noreply@gabaylakad.com',
                 to,
-                from: process.env.SENDGRID_FROM_EMAIL || 'noreply@gabaylakad.com',
                 subject,
-                text,
                 html,
-            };
+                text,
+            });
 
-            const response = await sgMail.send(msg);
+            if (response.error) {
+                throw new Error(response.error.message);
+            }
             
             console.log(`[EMAIL] Successfully sent to ${to} on attempt ${attempt}`);
-            console.log(`[EMAIL] SendGrid response: ${response[0].statusCode}`);
-            return 'sent';
+            console.log(`[EMAIL] Resend response ID: ${response.data?.id}`);
+            return response.data?.id || 'sent';
             
         } catch (error) {
             lastError = error;
