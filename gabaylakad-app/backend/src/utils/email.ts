@@ -47,7 +47,7 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
             console.log(`[EMAIL] Attempt ${attempt}/${maxRetries} - Sending email to: ${to} Type: ${type}`);
             
             const response = await resend.emails.send({
-                from: process.env.RESEND_FROM_EMAIL || 'noreply@gabaylakad.com',
+                from: process.env.RESEND_FROM_EMAIL || 'noreply@gabaylakad.netlify.app',
                 to,
                 subject,
                 html,

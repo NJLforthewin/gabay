@@ -55,7 +55,7 @@ function sendResetEmail(to, verificationCode, type = 'register') {
             try {
                 console.log(`[EMAIL] Attempt ${attempt}/${maxRetries} - Sending email to: ${to} Type: ${type}`);
                 const response = yield resend.emails.send({
-                    from: process.env.RESEND_FROM_EMAIL || 'noreply@gabaylakad.com',
+                    from: process.env.RESEND_FROM_EMAIL || 'noreply@gabaylakad.netlify.app',
                     to,
                     subject,
                     html,
