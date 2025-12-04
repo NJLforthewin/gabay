@@ -14,8 +14,10 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
         html = `<p>Thank you for registering your device!</p>
                 <p>Your verification code is: <b>${verificationCode}</b></p>`;
         text = `Thank you for registering your device!\nYour verification code is: ${verificationCode}`;
-        // Log the code for testing
-        console.log(`[TEST MODE] Account Verification code for ${to}: ${verificationCode}`);
+        // Log the code only in development mode
+        if (process.env.NODE_ENV !== 'production') {
+            console.log(`[TEST MODE] Account Verification code for ${to}: ${verificationCode}`);
+        }
     } else if (type === 'reset') {
         // Password reset link
         const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';

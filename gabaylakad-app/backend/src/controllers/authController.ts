@@ -115,11 +115,9 @@ function generateRefreshToken() {
 
 export const login = async (req: Request, res: Response) => {
     const { email, password } = req.body;
-    console.log(`[LOGIN] 🔐 LOGIN ATTEMPT | Email: ${email} | IP: ${req.ip}`);
     
     if (!email || !password) {
         const msg = 'Missing email or password';
-        console.log(`[LOGIN] ❌ MISSING FIELDS | Email: ${email} | Has Password: ${!!password}`);
         res.setHeader('X-Login-Error', msg);
         return res.status(400).json({ message: 'Please fill in all fields' });
     }
@@ -129,20 +127,17 @@ export const login = async (req: Request, res: Response) => {
         const user = rows[0] as any;
         if (!user) {
             const msg = 'User not found';
-            console.log(`[LOGIN] ❌ USER NOT FOUND | Email: ${email}`);
             res.setHeader('X-Login-Error', msg);
             return res.status(404).json({ message: 'User not found!' });
         }
         if (!user.is_verified) {
             const msg = 'User email not verified';
-            console.log(`[LOGIN] ❌ EMAIL NOT VERIFIED | UserId: ${user.user_id} | Email: ${email}`);
             res.setHeader('X-Login-Error', msg);
             return res.status(401).json({ message: 'Please verify your email before logging in.', token: null });
         }
         const isPasswordValid = await bcrypt.compare(password, user.password);
         if (!isPasswordValid) {
             const msg = 'Invalid credentials';
-            console.log(`[LOGIN] ❌ INVALID PASSWORD | UserId: ${user.user_id} | Email: ${email}`);
             res.setHeader('X-Login-Error', msg);
             return res.status(401).json({ message: 'Incorrect password!', token: null });
         }
@@ -182,7 +177,6 @@ export const login = async (req: Request, res: Response) => {
         await query('UPDATE user SET refresh_token = ? WHERE user_id = ?', [refreshToken, user.user_id]);
         const hashedRefresh = hashRefreshToken(refreshToken);
         await setSession(`refresh:${hashedRefresh}`, String(user.user_id), 30 * 24 * 60 * 60); // 30 days
-        console.log(`[LOGIN] ✓ SUCCESS | UserId: ${user.user_id} | Email: ${email} | Device: ${deviceSerial || 'NONE'} | Token expires in 10m`);
         res.setHeader('X-Login-Info', '[LOGIN] JWT token generated');
         return res.status(200).json({ 
             message: 'Login successful!', 
@@ -249,7 +243,21 @@ export const register = async (req: Request, res: Response) => {
     if (!firstName || !lastName || !email || !phone_number || !impairment_level || !password || !blind_full_name || !blind_age || !serial_number) {
         return res.status(400).json({ message: 'Please fill in all required fields' });
     }
+
+    // Email format validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!emailRegex.test(normalizedEmail)) {
+        return res.status(400).json({ message: 'Invalid email format.' });
+    }
+
     try {
+        // Check for duplicate email
+        const emailCheckResult = await query('SELECT user_id FROM user WHERE email = ?', [normalizedEmail]);
+        const emailRows = Array.isArray(emailCheckResult.rows) ? emailCheckResult.rows : [];
+        if (emailRows.length > 0) {
+            return res.status(409).json({ message: 'An account with this email already exists.' });
+        }
         const deviceRes = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
         const deviceRows = Array.isArray(deviceRes.rows) ? (deviceRes.rows as any[]) : [];
         let device_id;
@@ -274,7 +282,7 @@ export const register = async (req: Request, res: Response) => {
                 name ?? null,
                 firstName ?? null,
                 lastName ?? null,
-                email ?? null,
+                normalizedEmail ?? null,
                 phone_number ?? null,
                 impairment_level ?? null,
                 device_id ?? null,
@@ -289,8 +297,8 @@ export const register = async (req: Request, res: Response) => {
                 new Date()  
             ]
         );
-        const previewUrl = await sendResetEmail(email, verificationCode);
-        return res.status(201).json({ message: 'Registration initiated. Please check your email for the verification code.', serial_number, device_id, previewUrl });
+        await sendResetEmail(normalizedEmail, verificationCode);
+        return res.status(201).json({ message: 'Registration initiated. Please check your email for the verification code.', serial_number, device_id });
     } catch (error) {
         console.error('Registration error:', error);
         return res.status(500).json({ message: 'Database error occurred', error });
@@ -346,8 +354,8 @@ export const forgotPassword = async (req: Request, res: Response) => {
             return res.status(500).json({ message: 'Internal error: missing parameters for password reset.' });
         }
         await query('UPDATE user SET reset_token = ?, reset_token_expires = ? WHERE user_id = ?', [hashedToken, expires, userId]);
-    const previewUrl = await sendResetEmail(email, rawToken, 'reset');
-        return res.status(200).json({ message: 'If your email exists, you will receive a reset link.', previewUrl });
+    await sendResetEmail(email, rawToken, 'reset');
+        return res.status(200).json({ message: 'If your email exists, you will receive a reset link.' });
     } catch (error) {
         console.error('Forgot password DB error:', error);
         return res.status(500).json({ message: 'Database error occurred', error });
