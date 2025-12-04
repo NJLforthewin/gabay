@@ -6,7 +6,7 @@ export const emailConfig = {
         secure: process.env.EMAIL_SECURE === 'true' ? true : true,
         auth: {
             user: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com', 
-            pass: process.env.EMAIL_PASSWORD || 'srln rfsg aajd qspt', 
+            pass: process.env.EMAIL_PASSWORD || 'srlnrfsgaajdqspt', 
         },
         logger: process.env.NODE_ENV !== 'production',
         debug: process.env.NODE_ENV !== 'production',
@@ -18,7 +18,7 @@ export const emailConfig = {
         secure: true,
         auth: {
             user: 'johnchristiansancija0@gmail.com', 
-            pass: 'srln rfsg aajd qspt', 
+            pass: 'srlnrfsgaajdqspt', 
         },
     },
 };

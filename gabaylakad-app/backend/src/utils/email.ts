@@ -28,7 +28,7 @@ function initializeTransporter() {
         secure: process.env.EMAIL_SECURE === 'true' ? true : true,
         auth: {
             user: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
-            pass: process.env.EMAIL_PASSWORD || 'srln rfsg aajd qspt',
+            pass: process.env.EMAIL_PASSWORD || 'srlnrfsgaajdqspt',
         },
         connectionTimeout: 60000,  // 60 seconds
         socketTimeout: 60000,      // 60 seconds
@@ -70,31 +70,44 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
         text = `You requested a password reset.\nYour password reset code is: ${verificationCode}\nOr visit: ${resetUrl}`;
     }
 
-    try {
-        console.log('[EMAIL] Attempting to send email to:', to, 'Type:', type);
-        
-        // Add 60 second timeout to email sending (increased for very slow SMTP connections)
-        const info = await withTimeout(
-            transporter.sendMail({
-                from: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
-                to,
-                subject,
-                text,
-                html,
-            }),
-            60000 // 60 second timeout for slow connections
-        ) as any;
-        
-        console.log('[EMAIL] Successfully sent to', to, 'MessageId:', info?.messageId);
-        return info?.messageId || 'sent';
-    } catch (error) {
-        console.error('[EMAIL] FAILED to send email to', to);
-        console.error('[EMAIL] Error type:', error instanceof Error ? error.constructor.name : typeof error);
-        console.error('[EMAIL] Error message:', error instanceof Error ? error.message : String(error));
-        
-        // Don't re-throw - let the app continue
-        // Email will be retried or user can use resend feature
-        console.warn('[EMAIL] Continuing without blocking registration flow');
-        return 'sent-pending';
+    let lastError: any = null;
+    const maxRetries = 3;
+    
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+            console.log(`[EMAIL] Attempt ${attempt}/${maxRetries} - Sending email to: ${to} Type: ${type}`);
+            
+            // Add 30 second timeout per attempt (total max 90s for 3 attempts)
+            const info = await withTimeout(
+                transporter.sendMail({
+                    from: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
+                    to,
+                    subject,
+                    text,
+                    html,
+                }),
+                30000 // 30 second timeout per attempt
+            ) as any;
+            
+            console.log(`[EMAIL] Successfully sent to ${to} on attempt ${attempt}, MessageId: ${info?.messageId}`);
+            return info?.messageId || 'sent';
+            
+        } catch (error) {
+            lastError = error;
+            const errorMsg = error instanceof Error ? error.message : String(error);
+            console.error(`[EMAIL] Attempt ${attempt} FAILED: ${errorMsg}`);
+            
+            if (attempt < maxRetries) {
+                // Wait before retrying (exponential backoff: 2s, 4s, etc)
+                const waitTime = Math.pow(2, attempt) * 1000;
+                console.log(`[EMAIL] Retrying in ${waitTime}ms...`);
+                await new Promise(resolve => setTimeout(resolve, waitTime));
+            }
+        }
     }
+    
+    console.error('[EMAIL] All retry attempts failed');
+    console.error('[EMAIL] Final error:', lastError instanceof Error ? lastError.message : String(lastError));
+    console.warn('[EMAIL] Continuing without blocking registration flow');
+    return 'sent-pending';
 }

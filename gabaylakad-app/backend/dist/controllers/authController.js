@@ -12,70 +12,13 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.resetPassword = exports.forgotPassword = exports.verifyEmail = exports.register = exports.handleRefreshToken = exports.login = exports.logout = exports.changePassword = exports.checkSerial = exports.checkPhone = exports.checkEmail = void 0;
+exports.resetPassword = exports.forgotPassword = exports.verifyEmail = exports.register = exports.handleRefreshToken = exports.login = exports.logout = exports.changePassword = void 0;
 const bcrypt_1 = __importDefault(require("bcrypt"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const crypto_1 = __importDefault(require("crypto"));
 const db_1 = require("../utils/db");
 const email_1 = require("../utils/email");
 const redisHelpers_1 = require("../utils/redisHelpers");
-const checkEmail = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const { email } = req.body;
-    if (!email)
-        return res.status(400).json({ valid: false, message: 'Email is required.' });
-    try {
-        const result = yield (0, db_1.query)('SELECT user_id FROM user WHERE email = ?', [email]);
-        const exists = Array.isArray(result.rows) && result.rows.length > 0;
-        if (exists) {
-            return res.json({ valid: false, message: 'Email is already registered.' });
-        }
-        return res.json({ valid: true, message: 'Email is available.' });
-    }
-    catch (error) {
-        return res.status(500).json({ valid: false, message: 'Database error.', error });
-    }
-});
-exports.checkEmail = checkEmail;
-const checkPhone = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const { phone_number } = req.body;
-    if (!phone_number)
-        return res.status(400).json({ valid: false, message: 'Phone number is required.' });
-    try {
-        const result = yield (0, db_1.query)('SELECT user_id FROM user WHERE phone_number = ?', [phone_number]);
-        const exists = Array.isArray(result.rows) && result.rows.length > 0;
-        if (exists) {
-            return res.json({ valid: false, message: 'Phone number is already registered.' });
-        }
-        return res.json({ valid: true, message: 'Phone number is available.' });
-    }
-    catch (error) {
-        return res.status(500).json({ valid: false, message: 'Database error.', error });
-    }
-});
-exports.checkPhone = checkPhone;
-const checkSerial = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const { serial_number } = req.body;
-    if (!serial_number)
-        return res.status(400).json({ valid: false, message: 'Serial number is required.' });
-    try {
-        const deviceRes = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
-        const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
-        if (deviceRows.length > 0) {
-            const deviceId = deviceRows[0].device_id;
-            const userRes = yield (0, db_1.query)('SELECT user_id FROM user WHERE device_id = ?', [deviceId]);
-            const userRows = Array.isArray(userRes.rows) ? userRes.rows : [];
-            if (userRows.length > 0) {
-                return res.json({ valid: false, message: 'Device serial number is already assigned.' });
-            }
-            return res.json({ valid: true, message: 'Device serial number is available.' });
-        }
-        return res.json({ valid: true, message: 'Device serial number is available.' });
-    }
-    catch (error) {
-        return res.status(500).json({ valid: false, message: 'Database error.', error });
-    }
-});
-exports.checkSerial = checkSerial;
 const changePassword = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     var _a;
     const userId = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;

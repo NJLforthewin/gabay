@@ -8,57 +8,6 @@ import { query } from '../utils/db';
 import { sendResetEmail } from '../utils/email';
 import { blacklistToken, setSession, getSession, deleteSession } from '../utils/redisHelpers';
 
-export const checkEmail = async (req: Request, res: Response) => {
-    const { email } = req.body;
-    if (!email) return res.status(400).json({ valid: false, message: 'Email is required.' });
-    try {
-        const result = await query('SELECT user_id FROM user WHERE email = ?', [email]);
-        const exists = Array.isArray(result.rows) && result.rows.length > 0;
-        if (exists) {
-            return res.json({ valid: false, message: 'Email is already registered.' });
-        }
-        return res.json({ valid: true, message: 'Email is available.' });
-    } catch (error) {
-        return res.status(500).json({ valid: false, message: 'Database error.', error });
-    }
-};
-
-export const checkPhone = async (req: Request, res: Response) => {
-    const { phone_number } = req.body;
-    if (!phone_number) return res.status(400).json({ valid: false, message: 'Phone number is required.' });
-    try {
-        const result = await query('SELECT user_id FROM user WHERE phone_number = ?', [phone_number]);
-        const exists = Array.isArray(result.rows) && result.rows.length > 0;
-        if (exists) {
-            return res.json({ valid: false, message: 'Phone number is already registered.' });
-        }
-        return res.json({ valid: true, message: 'Phone number is available.' });
-    } catch (error) {
-        return res.status(500).json({ valid: false, message: 'Database error.', error });
-    }
-};
-
-export const checkSerial = async (req: Request, res: Response) => {
-    const { serial_number } = req.body;
-    if (!serial_number) return res.status(400).json({ valid: false, message: 'Serial number is required.' });
-    try {
-        const deviceRes = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
-        const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
-        if (deviceRows.length > 0) {
-            const deviceId = (deviceRows[0] as any).device_id;
-            const userRes = await query('SELECT user_id FROM user WHERE device_id = ?', [deviceId]);
-            const userRows = Array.isArray(userRes.rows) ? userRes.rows : [];
-            if (userRows.length > 0) {
-                return res.json({ valid: false, message: 'Device serial number is already assigned.' });
-            }
-            return res.json({ valid: true, message: 'Device serial number is available.' });
-        }
-        return res.json({ valid: true, message: 'Device serial number is available.' });
-    } catch (error) {
-        return res.status(500).json({ valid: false, message: 'Database error.', error });
-    }
-};
-
 export const changePassword = async (req: AuthRequest, res: Response) => {
     const userId = req.user?.userId;
     const { currentPassword, newPassword } = req.body;
