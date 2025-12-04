@@ -48,10 +48,10 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
                 html,
             }),
             10000 // 10 second timeout
-        );
+        ) as any;
         
-        console.log('[EMAIL] Successfully sent to', to, 'MessageId:', info.messageId);
-        return info.messageId;
+        console.log('[EMAIL] Successfully sent to', to, 'MessageId:', info?.messageId);
+        return info?.messageId || 'sent';
     } catch (error) {
         console.error('[EMAIL] Failed to send email to', to, ':', error instanceof Error ? error.message : String(error));
         // Re-throw so caller can handle it
