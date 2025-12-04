@@ -2,8 +2,8 @@ import nodemailer from 'nodemailer';
 import { emailConfig } from './email.config';
 
 export async function sendResetEmail(to: string, verificationCode: string, type: 'register' | 'reset' = 'register') {
-    // Use Outlook for both dev and prod
-    const transporter = nodemailer.createTransport(emailConfig.outlook);
+    // Use Gmail for both dev and prod
+    const transporter = nodemailer.createTransport(emailConfig.gmail);
 
     let subject = 'Account Verification';
     let html = `<b>Your verification code is: ${verificationCode}</b>`;
@@ -14,10 +14,6 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
         html = `<p>Thank you for registering your device!</p>
                 <p>Your verification code is: <b>${verificationCode}</b></p>`;
         text = `Thank you for registering your device!\nYour verification code is: ${verificationCode}`;
-        // Log the code only in development mode
-        if (process.env.NODE_ENV !== 'production') {
-            console.log(`[TEST MODE] Account Verification code for ${to}: ${verificationCode}`);
-        }
     } else if (type === 'reset') {
         // Password reset link
         const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
@@ -32,7 +28,7 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
     }
 
     const info = await transporter.sendMail({
-        from: emailConfig.outlook.auth.user,
+        from: emailConfig.gmail.auth.user,
         to,
         subject,
         text,

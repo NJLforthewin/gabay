@@ -6,7 +6,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { query } from '../utils/db';
 import { sendResetEmail } from '../utils/email';
-import { blacklistToken, setSession, getSession } from '../utils/redisHelpers';
+import { blacklistToken, setSession, getSession, deleteSession } from '../utils/redisHelpers';
 
 export const checkEmail = async (req: Request, res: Response) => {
     const { email } = req.body;
@@ -252,80 +252,130 @@ export const register = async (req: Request, res: Response) => {
     }
 
     try {
-        // Check for duplicate email
-        const emailCheckResult = await query('SELECT user_id FROM user WHERE email = ?', [normalizedEmail]);
+        // Check if email is already registered (verified users only)
+        const emailCheckResult = await query('SELECT user_id, is_verified FROM user WHERE email = ?', [normalizedEmail]);
         const emailRows = Array.isArray(emailCheckResult.rows) ? emailCheckResult.rows : [];
         if (emailRows.length > 0) {
-            return res.status(409).json({ message: 'An account with this email already exists.' });
-        }
-        const deviceRes = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
-        const deviceRows = Array.isArray(deviceRes.rows) ? (deviceRes.rows as any[]) : [];
-        let device_id;
-        if (deviceRows.length > 0) {
-            const deviceId = deviceRows[0].device_id;
-            const userRes = await query('SELECT user_id FROM user WHERE device_id = ?', [deviceId]);
-            const userRows = Array.isArray(userRes.rows) ? (userRes.rows as any[]) : [];
-            if (userRows.length > 0) {
-                return res.status(409).json({ message: 'Device serial number is already assigned to another user. Please use a different device.' });
+            const existingUser = emailRows[0] as any;
+            if (existingUser.is_verified) {
+                return res.status(409).json({ message: 'An account with this email already exists.' });
             }
-            device_id = deviceId;
-        } else {
-            const deviceResult: any = await query('INSERT INTO device (serial_number, is_active) VALUES (?, ?)', [serial_number, 1]);
-            device_id = deviceResult.insertId;
         }
 
+        // Check if serial number is already in use by a verified user
+        const deviceRes = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
+        const deviceRows = Array.isArray(deviceRes.rows) ? (deviceRes.rows as any[]) : [];
+        if (deviceRows.length > 0) {
+            const deviceId = deviceRows[0].device_id;
+            const userRes = await query('SELECT user_id FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
+            const userRows = Array.isArray(userRes.rows) ? (userRes.rows as any[]) : [];
+            if (userRows.length > 0) {
+                return res.status(409).json({ message: 'This device serial number is already in use by another account.' });
+            }
+        }
+
+        // Generate verification code and hash password
         const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
         const hashedPassword = await bcrypt.hash(password, 10);
-        await query(
-            'INSERT INTO user (name, first_name, last_name, email, phone_number, impairment_level, device_id, password, is_verified, verification_code, relationship, blind_full_name, blind_age, blind_phone_number, terms_accepted_at, privacy_accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [
-                name ?? null,
-                firstName ?? null,
-                lastName ?? null,
-                normalizedEmail ?? null,
-                phone_number ?? null,
-                impairment_level ?? null,
-                device_id ?? null,
-                hashedPassword ?? null,
-                false,
-                verificationCode ?? null,
-                relationship ?? null,
-                blind_full_name ?? null,
-                blind_age ?? null,
-                blind_phone_number ?? null,
-                new Date(),
-                new Date()  
-            ]
-        );
+        
+        // Store registration data in Redis temporarily (3 minutes expiration)
+        const registrationData = {
+            firstName,
+            lastName,
+            email: normalizedEmail,
+            phone_number,
+            impairment_level,
+            password: hashedPassword,
+            relationship,
+            blind_full_name,
+            blind_age,
+            blind_phone_number,
+            serial_number,
+            verification_code: verificationCode
+        };
+
+        // Store in Redis with email as key, expires in 180 seconds (3 minutes)
+        await setSession(`registration:${normalizedEmail}`, JSON.stringify(registrationData), 180);
+
+        // Send verification email
         await sendResetEmail(normalizedEmail, verificationCode);
-        return res.status(201).json({ message: 'Registration initiated. Please check your email for the verification code.', serial_number, device_id });
+        return res.status(201).json({ message: 'Registration initiated. Please check your email for the verification code.', serial_number });
     } catch (error) {
         console.error('Registration error:', error);
         return res.status(500).json({ message: 'Database error occurred', error });
     }
 };
 export const verifyEmail = async (req: Request, res: Response) => {
-    const { email, code } = req.body;
-    if (!email || !code) {
-        return res.status(400).json({ message: 'Missing email or code' });
+    const { email, code, serial_number } = req.body;
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!normalizedEmail || !code || !serial_number) {
+        return res.status(400).json({ message: 'Please provide email, code, and serial number.' });
     }
+
     try {
-    const result = await query('SELECT * FROM user WHERE email = ?', [email]);
-    const rows = Array.isArray(result.rows) ? result.rows : [];
-    const user = rows[0] as any;
-        if (!user) {
-            return res.status(404).json({ message: 'User not found!' });
+        // Get registration data from Redis
+        const registrationData = await getSession(`registration:${normalizedEmail}`);
+        
+        if (!registrationData) {
+            return res.status(400).json({ message: 'Registration session expired. Please register again.' });
         }
-        if (user.is_verified) {
-            return res.status(400).json({ message: 'User already verified' });
+
+        const data = JSON.parse(registrationData) as any;
+
+        // Verify the code matches
+        if (data.verification_code !== code) {
+            return res.status(400).json({ message: 'Invalid verification code.' });
         }
-        if (user.verification_code !== code) {
-            return res.status(400).json({ message: 'Invalid verification code' });
+
+        // Code is valid - now create the user in database
+        const name = `${data.firstName} ${data.lastName}`.trim();
+        
+        const insertResult = await query(
+            'INSERT INTO user (name, first_name, last_name, email, phone_number, impairment_level, password, is_verified, verification_code, relationship, blind_full_name, blind_age, blind_phone_number, terms_accepted_at, privacy_accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+                name ?? null,
+                data.firstName ?? null,
+                data.lastName ?? null,
+                normalizedEmail ?? null,
+                data.phone_number ?? null,
+                data.impairment_level ?? null,
+                data.password ?? null,
+                true,  // is_verified = 1 (verified)
+                code ?? null,
+                data.relationship ?? null,
+                data.blind_full_name ?? null,
+                data.blind_age ?? null,
+                data.blind_phone_number ?? null,
+                new Date(),
+                new Date()  
+            ]
+        );
+
+        const userId = (insertResult as any).insertId;
+
+        // Register the device after user creation
+        const existingDevice = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
+        const deviceRows = Array.isArray(existingDevice.rows) ? (existingDevice.rows as any[]) : [];
+
+        let deviceId: number;
+        if (deviceRows.length > 0) {
+            deviceId = deviceRows[0].device_id;
+        } else {
+            const deviceResult = await query('INSERT INTO device (serial_number) VALUES (?)', [serial_number]);
+            deviceId = (deviceResult as any).insertId;
         }
-    await query('UPDATE user SET is_verified = ?, verification_code = NULL WHERE email = ?', [true, email]);
-        return res.status(200).json({ message: 'Email verified successfully!' });
+
+        // Associate device with user
+        await query('UPDATE user SET device_id = ? WHERE user_id = ?', [deviceId, userId]);
+
+        // Delete registration data from Redis
+        await deleteSession(`registration:${normalizedEmail}`);
+
+        return res.status(200).json({ message: 'Email verified successfully. Account created.' });
     } catch (error) {
-        return res.status(500).json({ message: 'Database error occurred', error });
+        console.error('Email verification error:', error);
+        return res.status(500).json({ message: 'Verification failed', error });
     }
 };
 

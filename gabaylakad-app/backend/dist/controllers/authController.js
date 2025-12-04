@@ -132,10 +132,8 @@ function generateRefreshToken() {
 const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     var _b;
     const { email, password } = req.body;
-    console.log(`[LOGIN] 🔐 LOGIN ATTEMPT | Email: ${email} | IP: ${req.ip}`);
     if (!email || !password) {
         const msg = 'Missing email or password';
-        console.log(`[LOGIN] ❌ MISSING FIELDS | Email: ${email} | Has Password: ${!!password}`);
         res.setHeader('X-Login-Error', msg);
         return res.status(400).json({ message: 'Please fill in all fields' });
     }
@@ -145,20 +143,17 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         const user = rows[0];
         if (!user) {
             const msg = 'User not found';
-            console.log(`[LOGIN] ❌ USER NOT FOUND | Email: ${email}`);
             res.setHeader('X-Login-Error', msg);
             return res.status(404).json({ message: 'User not found!' });
         }
         if (!user.is_verified) {
             const msg = 'User email not verified';
-            console.log(`[LOGIN] ❌ EMAIL NOT VERIFIED | UserId: ${user.user_id} | Email: ${email}`);
             res.setHeader('X-Login-Error', msg);
             return res.status(401).json({ message: 'Please verify your email before logging in.', token: null });
         }
         const isPasswordValid = yield bcrypt_1.default.compare(password, user.password);
         if (!isPasswordValid) {
             const msg = 'Invalid credentials';
-            console.log(`[LOGIN] ❌ INVALID PASSWORD | UserId: ${user.user_id} | Email: ${email}`);
             res.setHeader('X-Login-Error', msg);
             return res.status(401).json({ message: 'Incorrect password!', token: null });
         }
@@ -199,7 +194,6 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         yield (0, db_1.query)('UPDATE user SET refresh_token = ? WHERE user_id = ?', [refreshToken, user.user_id]);
         const hashedRefresh = hashRefreshToken(refreshToken);
         yield (0, redisHelpers_1.setSession)(`refresh:${hashedRefresh}`, String(user.user_id), 30 * 24 * 60 * 60); // 30 days
-        console.log(`[LOGIN] ✓ SUCCESS | UserId: ${user.user_id} | Email: ${email} | Device: ${deviceSerial || 'NONE'} | Token expires in 10m`);
         res.setHeader('X-Login-Info', '[LOGIN] JWT token generated');
         return res.status(200).json({
             message: 'Login successful!',
@@ -254,45 +248,56 @@ const register = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     if (!firstName || !lastName || !email || !phone_number || !impairment_level || !password || !blind_full_name || !blind_age || !serial_number) {
         return res.status(400).json({ message: 'Please fill in all required fields' });
     }
+    // Email format validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!emailRegex.test(normalizedEmail)) {
+        return res.status(400).json({ message: 'Invalid email format.' });
+    }
     try {
+        // Check if email is already registered (verified users only)
+        const emailCheckResult = yield (0, db_1.query)('SELECT user_id, is_verified FROM user WHERE email = ?', [normalizedEmail]);
+        const emailRows = Array.isArray(emailCheckResult.rows) ? emailCheckResult.rows : [];
+        if (emailRows.length > 0) {
+            const existingUser = emailRows[0];
+            if (existingUser.is_verified) {
+                return res.status(409).json({ message: 'An account with this email already exists.' });
+            }
+        }
+        // Check if serial number is already in use by a verified user
         const deviceRes = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
         const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
-        let device_id;
         if (deviceRows.length > 0) {
             const deviceId = deviceRows[0].device_id;
-            const userRes = yield (0, db_1.query)('SELECT user_id FROM user WHERE device_id = ?', [deviceId]);
+            const userRes = yield (0, db_1.query)('SELECT user_id FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
             const userRows = Array.isArray(userRes.rows) ? userRes.rows : [];
             if (userRows.length > 0) {
-                return res.status(409).json({ message: 'Device serial number is already assigned to another user. Please use a different device.' });
+                return res.status(409).json({ message: 'This device serial number is already in use by another account.' });
             }
-            device_id = deviceId;
         }
-        else {
-            const deviceResult = yield (0, db_1.query)('INSERT INTO device (serial_number, is_active) VALUES (?, ?)', [serial_number, 1]);
-            device_id = deviceResult.insertId;
-        }
+        // Generate verification code and hash password
         const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
         const hashedPassword = yield bcrypt_1.default.hash(password, 10);
-        yield (0, db_1.query)('INSERT INTO user (name, first_name, last_name, email, phone_number, impairment_level, device_id, password, is_verified, verification_code, relationship, blind_full_name, blind_age, blind_phone_number, terms_accepted_at, privacy_accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-            name !== null && name !== void 0 ? name : null,
-            firstName !== null && firstName !== void 0 ? firstName : null,
-            lastName !== null && lastName !== void 0 ? lastName : null,
-            email !== null && email !== void 0 ? email : null,
-            phone_number !== null && phone_number !== void 0 ? phone_number : null,
-            impairment_level !== null && impairment_level !== void 0 ? impairment_level : null,
-            device_id !== null && device_id !== void 0 ? device_id : null,
-            hashedPassword !== null && hashedPassword !== void 0 ? hashedPassword : null,
-            false,
-            verificationCode !== null && verificationCode !== void 0 ? verificationCode : null,
-            relationship !== null && relationship !== void 0 ? relationship : null,
-            blind_full_name !== null && blind_full_name !== void 0 ? blind_full_name : null,
-            blind_age !== null && blind_age !== void 0 ? blind_age : null,
-            blind_phone_number !== null && blind_phone_number !== void 0 ? blind_phone_number : null,
-            new Date(),
-            new Date()
-        ]);
-        const previewUrl = yield (0, email_1.sendResetEmail)(email, verificationCode);
-        return res.status(201).json({ message: 'Registration initiated. Please check your email for the verification code.', serial_number, device_id, previewUrl });
+        // Store registration data in Redis temporarily (3 minutes expiration)
+        const registrationData = {
+            firstName,
+            lastName,
+            email: normalizedEmail,
+            phone_number,
+            impairment_level,
+            password: hashedPassword,
+            relationship,
+            blind_full_name,
+            blind_age,
+            blind_phone_number,
+            serial_number,
+            verification_code: verificationCode
+        };
+        // Store in Redis with email as key, expires in 180 seconds (3 minutes)
+        yield (0, redisHelpers_1.setSession)(`registration:${normalizedEmail}`, JSON.stringify(registrationData), 180);
+        // Send verification email
+        yield (0, email_1.sendResetEmail)(normalizedEmail, verificationCode);
+        return res.status(201).json({ message: 'Registration initiated. Please check your email for the verification code.', serial_number });
     }
     catch (error) {
         console.error('Registration error:', error);
@@ -301,28 +306,63 @@ const register = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
 });
 exports.register = register;
 const verifyEmail = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    const { email, code } = req.body;
-    if (!email || !code) {
-        return res.status(400).json({ message: 'Missing email or code' });
+    var _c, _d, _e, _f, _g, _h, _j, _k, _l;
+    const { email, code, serial_number } = req.body;
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !code || !serial_number) {
+        return res.status(400).json({ message: 'Please provide email, code, and serial number.' });
     }
     try {
-        const result = yield (0, db_1.query)('SELECT * FROM user WHERE email = ?', [email]);
-        const rows = Array.isArray(result.rows) ? result.rows : [];
-        const user = rows[0];
-        if (!user) {
-            return res.status(404).json({ message: 'User not found!' });
+        // Get registration data from Redis
+        const registrationData = yield (0, redisHelpers_1.getSession)(`registration:${normalizedEmail}`);
+        if (!registrationData) {
+            return res.status(400).json({ message: 'Registration session expired. Please register again.' });
         }
-        if (user.is_verified) {
-            return res.status(400).json({ message: 'User already verified' });
+        const data = JSON.parse(registrationData);
+        // Verify the code matches
+        if (data.verification_code !== code) {
+            return res.status(400).json({ message: 'Invalid verification code.' });
         }
-        if (user.verification_code !== code) {
-            return res.status(400).json({ message: 'Invalid verification code' });
+        // Code is valid - now create the user in database
+        const name = `${data.firstName} ${data.lastName}`.trim();
+        const insertResult = yield (0, db_1.query)('INSERT INTO user (name, first_name, last_name, email, phone_number, impairment_level, password, is_verified, verification_code, relationship, blind_full_name, blind_age, blind_phone_number, terms_accepted_at, privacy_accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+            name !== null && name !== void 0 ? name : null,
+            (_c = data.firstName) !== null && _c !== void 0 ? _c : null,
+            (_d = data.lastName) !== null && _d !== void 0 ? _d : null,
+            normalizedEmail !== null && normalizedEmail !== void 0 ? normalizedEmail : null,
+            (_e = data.phone_number) !== null && _e !== void 0 ? _e : null,
+            (_f = data.impairment_level) !== null && _f !== void 0 ? _f : null,
+            (_g = data.password) !== null && _g !== void 0 ? _g : null,
+            true,
+            code !== null && code !== void 0 ? code : null,
+            (_h = data.relationship) !== null && _h !== void 0 ? _h : null,
+            (_j = data.blind_full_name) !== null && _j !== void 0 ? _j : null,
+            (_k = data.blind_age) !== null && _k !== void 0 ? _k : null,
+            (_l = data.blind_phone_number) !== null && _l !== void 0 ? _l : null,
+            new Date(),
+            new Date()
+        ]);
+        const userId = insertResult.insertId;
+        // Register the device after user creation
+        const existingDevice = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
+        const deviceRows = Array.isArray(existingDevice.rows) ? existingDevice.rows : [];
+        let deviceId;
+        if (deviceRows.length > 0) {
+            deviceId = deviceRows[0].device_id;
         }
-        yield (0, db_1.query)('UPDATE user SET is_verified = ?, verification_code = NULL WHERE email = ?', [true, email]);
-        return res.status(200).json({ message: 'Email verified successfully!' });
+        else {
+            const deviceResult = yield (0, db_1.query)('INSERT INTO device (serial_number) VALUES (?)', [serial_number]);
+            deviceId = deviceResult.insertId;
+        }
+        // Associate device with user
+        yield (0, db_1.query)('UPDATE user SET device_id = ? WHERE user_id = ?', [deviceId, userId]);
+        // Delete registration data from Redis
+        yield (0, redisHelpers_1.deleteSession)(`registration:${normalizedEmail}`);
+        return res.status(200).json({ message: 'Email verified successfully. Account created.' });
     }
     catch (error) {
-        return res.status(500).json({ message: 'Database error occurred', error });
+        console.error('Email verification error:', error);
+        return res.status(500).json({ message: 'Verification failed', error });
     }
 });
 exports.verifyEmail = verifyEmail;
@@ -330,7 +370,7 @@ function hashToken(token) {
     return crypto_1.default.createHash('sha256').update(token).digest('hex');
 }
 const forgotPassword = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _c, _d, _e;
+    var _m, _o, _p;
     const { email } = req.body;
     if (!email || typeof email !== 'string' || email.trim() === '') {
         console.error('Forgot password error: Missing or invalid email');
@@ -344,15 +384,15 @@ const forgotPassword = (req, res) => __awaiter(void 0, void 0, void 0, function*
             return res.status(200).json({ message: 'If your email exists, you will receive a reset link.' });
         }
         const rawToken = crypto_1.default.randomBytes(32).toString('hex');
-        const hashedToken = (_c = hashToken(rawToken)) !== null && _c !== void 0 ? _c : null;
-        const expires = (_d = new Date(Date.now() + 15 * 60 * 1000)) !== null && _d !== void 0 ? _d : null; // 15 min
-        const userId = (_e = user.user_id) !== null && _e !== void 0 ? _e : null;
+        const hashedToken = (_m = hashToken(rawToken)) !== null && _m !== void 0 ? _m : null;
+        const expires = (_o = new Date(Date.now() + 15 * 60 * 1000)) !== null && _o !== void 0 ? _o : null; // 15 min
+        const userId = (_p = user.user_id) !== null && _p !== void 0 ? _p : null;
         if (hashedToken === undefined || expires === undefined || userId === undefined) {
             return res.status(500).json({ message: 'Internal error: missing parameters for password reset.' });
         }
         yield (0, db_1.query)('UPDATE user SET reset_token = ?, reset_token_expires = ? WHERE user_id = ?', [hashedToken, expires, userId]);
-        const previewUrl = yield (0, email_1.sendResetEmail)(email, rawToken, 'reset');
-        return res.status(200).json({ message: 'If your email exists, you will receive a reset link.', previewUrl });
+        yield (0, email_1.sendResetEmail)(email, rawToken, 'reset');
+        return res.status(200).json({ message: 'If your email exists, you will receive a reset link.' });
     }
     catch (error) {
         console.error('Forgot password DB error:', error);

@@ -17,8 +17,8 @@ const nodemailer_1 = __importDefault(require("nodemailer"));
 const email_config_1 = require("./email.config");
 function sendResetEmail(to, verificationCode, type = 'register') {
     return __awaiter(this, void 0, void 0, function* () {
-        // Choose Ethereal for dev, Gmail for prod
-        const transporter = nodemailer_1.default.createTransport(email_config_1.emailConfig.ethereal); // Change to gmail for prod
+        // Use Gmail for both dev and prod
+        const transporter = nodemailer_1.default.createTransport(email_config_1.emailConfig.gmail);
         let subject = 'Account Verification';
         let html = `<b>Your verification code is: ${verificationCode}</b>`;
         let text = `Your verification code is: ${verificationCode}`;
@@ -27,8 +27,6 @@ function sendResetEmail(to, verificationCode, type = 'register') {
             html = `<p>Thank you for registering your device!</p>
                 <p>Your verification code is: <b>${verificationCode}</b></p>`;
             text = `Thank you for registering your device!\nYour verification code is: ${verificationCode}`;
-            // Log the code for testing
-            console.log(`[TEST MODE] Account Verification code for ${to}: ${verificationCode}`);
         }
         else if (type === 'reset') {
             // Password reset link
@@ -43,14 +41,13 @@ function sendResetEmail(to, verificationCode, type = 'register') {
             text = `You requested a password reset.\nYour password reset code is: ${verificationCode}\nOr visit: ${resetUrl}`;
         }
         const info = yield transporter.sendMail({
-            from: email_config_1.emailConfig.ethereal.auth.user,
+            from: email_config_1.emailConfig.gmail.auth.user,
             to,
             subject,
             text,
             html,
         });
-        // Preview URL for Ethereal
-        return nodemailer_1.default.getTestMessageUrl(info);
+        return info.messageId;
     });
 }
 exports.sendResetEmail = sendResetEmail;
