@@ -45,7 +45,7 @@ const RegisterForm: React.FC<RegisterFormProps> = (props) => {
     handleClickShowPassword, handleClickShowConfirmPassword, handleMouseDownPassword,
     setFirstName, setLastName, setPhoneNumber, setEmail, setRelationship,
     setOtherRelationship, setSerialNumber, setPassword, setConfirmPassword,
-    setUserFullName, setUserBirthdate, setUserPhoneNumber, setImpairmentLevel, setTerms, setErrors
+    setUserFullName, setUserBirthdate, setUserPhoneNumber, setImpairmentLevel, setTerms
   } = props;
 
   // iOS Colors

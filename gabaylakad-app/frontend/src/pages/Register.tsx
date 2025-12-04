@@ -68,10 +68,6 @@ const Register: React.FC = () => {
         }
     };
 
-    const clearCache = () => {
-        sessionStorage.removeItem('registerFormCache');
-    };
-
     // Load cached data on component mount ONLY if cache exists (for Change Email flow)
     useEffect(() => {
         const cached = sessionStorage.getItem('registerFormCache');
