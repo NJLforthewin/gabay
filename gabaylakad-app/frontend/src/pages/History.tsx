@@ -34,8 +34,11 @@ const IOS_BLUE = "#007AFF";
 const tabSx = {
   textTransform: 'none',
   fontWeight: 600,
-  fontSize: '0.95rem',
-  minHeight: 44,
+  fontSize: { xs: '0.8rem', sm: '0.9rem', md: '0.95rem' },
+  minHeight: { xs: 40, sm: 44, md: 48 },
+  minWidth: { xs: '60px', sm: '80px', md: '100px' },
+  px: { xs: 1, sm: 1.5, md: 2 },
+  py: { xs: 0.75, sm: 1, md: 1.25 },
   color: 'text.secondary',
   borderRadius: '12px',
   transition: 'all 0.2s',
@@ -370,7 +373,7 @@ export default function HistoryPage() {
 
   return (
     <Box sx={{ 
-        p: { xs: 2, md: 4 }, 
+        p: { xs: 1.5, sm: 2, md: 4 }, 
         backgroundColor: isDark ? '#000000' : '#F2F2F7',
         backgroundImage: isDark ? 'none' : 'none',
         height: "100vh", 
@@ -384,11 +387,11 @@ export default function HistoryPage() {
         direction={{ xs: "column", md: "row" }}
         justifyContent="space-between"
         alignItems={{ xs: "flex-start", md: "center" }}
-        spacing={3}
+        spacing={{ xs: 2, md: 3 }}
         sx={{ mb: 3, flexShrink: 0 }}
       >
         <Box>
-          <Typography variant="h4" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', letterSpacing: '-0.02em' }}>
+          <Typography variant="h4" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', letterSpacing: '-0.02em', fontSize: { xs: '1.5rem', sm: '2rem', md: '2.5rem' } }}>
             History
           </Typography>
           <Typography variant="body2" sx={{ mt: 0.5, color: 'text.secondary' }}>
@@ -396,7 +399,7 @@ export default function HistoryPage() {
           </Typography>
         </Box>
 
-        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ width: { xs: '100%', md: 'auto' }, overflowX: 'auto' }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 1.5 }} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ width: { xs: '100%', md: 'auto' }, overflowX: 'auto' }}>
           <TextField
             type="date"
             size="small"
@@ -406,7 +409,7 @@ export default function HistoryPage() {
             sx={inputSx(isDark)}
             InputProps={{ startAdornment: <InputAdornment position="start"><CalendarTodayIcon fontSize="small" sx={{ color: IOS_BLUE }} /></InputAdornment> }}
           />
-          <Box component={ArrowForwardIosIcon} sx={{ fontSize: 12, color: 'text.disabled' }} />
+          <Box component={ArrowForwardIosIcon} sx={{ fontSize: 12, color: 'text.disabled', display: { xs: 'none', sm: 'block' } }} />
           <TextField
             type="date"
             size="small"
@@ -426,7 +429,8 @@ export default function HistoryPage() {
                 bgcolor: IOS_BLUE, 
                 boxShadow: '0 4px 12px rgba(0,122,255,0.25)',
                 height: 40,
-                minWidth: 'auto'
+                minWidth: 'auto',
+                fontSize: { xs: '0.85rem', sm: '1rem' }
             }}
           >
             Export PDF
@@ -438,11 +442,11 @@ export default function HistoryPage() {
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
-          gap: 2,
+          gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
+          gap: { xs: 1.5, sm: 2 },
           mb: 3,
           flexShrink: 0,
-          minHeight: 130, // Stable height to prevent layout shift
+          minHeight: { xs: 'auto', sm: 140 }, // Auto on mobile, fixed on tablet+
         }}
       >
         {/* Show 4 cards always - merged skeleton and loaded state */}
@@ -460,36 +464,36 @@ export default function HistoryPage() {
               key={i}
               elevation={0}
               sx={{
-                p: 2.5,
-                borderRadius: '20px',
+                p: { xs: 2, sm: 2.5 },
+                borderRadius: { xs: '16px', sm: '20px' },
                 bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
                 boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.03)',
                 border: isDark ? '1px solid rgba(255,255,255,0.1)' : 'none',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'center',
-                height: '100%',
-                minHeight: 110,
-                maxHeight: 110 // Prevent growth - stable dimension
+                height: { xs: 'auto', sm: '100%' },
+                minHeight: { xs: '100px', sm: 110 },
+                maxHeight: { xs: 'none', sm: 110 } // Prevent growth on tablet+ only
               }}
             >
               {/* Value - Shows skeleton or actual value, no animation */}
               {card.num ? (
-                <Typography variant="h4" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', letterSpacing: '-1px', fontSize: { xs: '1.5rem', md: '2rem' } }}>
+                <Typography variant="h4" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', letterSpacing: '-1px', fontSize: { xs: '1.25rem', sm: '1.5rem', md: '2rem' } }}>
                   {card.num}
                 </Typography>
               ) : (
-                <Box sx={{ width: '60%', height: 36, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)', mb: 1 }} />
+                <Box sx={{ width: '60%', height: { xs: 28, sm: 36 }, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)', mb: 1 }} />
               )}
               
               {/* Label - Always Visible, Never Changes */}
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', mt: 0.5, display: 'block', fontSize: { xs: '0.65rem', md: '0.75rem' }, flexShrink: 0 }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', mt: 0.5, display: 'block', fontSize: { xs: '0.6rem', sm: '0.65rem', md: '0.75rem' }, flexShrink: 0, lineHeight: 1.2 }}>
                 {card.label}
               </Typography>
               
               {/* Subtitle - Always Visible, Changes with data */}
               {card.subtitle && (
-                <Typography variant="caption" sx={{ color: IOS_BLUE, fontWeight: 600, fontSize: { xs: '0.6rem', md: '0.7rem' }, flexShrink: 0 }}>
+                <Typography variant="caption" sx={{ color: IOS_BLUE, fontWeight: 600, fontSize: { xs: '0.55rem', sm: '0.6rem', md: '0.7rem' }, flexShrink: 0, lineHeight: 1.2 }}>
                   {card.subtitle}
                 </Typography>
               )}
@@ -501,12 +505,12 @@ export default function HistoryPage() {
       {/* 3. MAIN LAYOUT */}
       <Stack
         direction={{ xs: "column", lg: "row" }}
-        spacing={3}
+        spacing={{ xs: 2, md: 3 }}
         flex={1}
         minHeight={0} // Vital for nested scrolling
       >
         {/* LEFT COLUMN: Content */}
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, width: '100%' }}>
           {/* Navigation Tabs - Fixed height to prevent jumping */}
           <Paper 
             elevation={0} 
@@ -514,14 +518,15 @@ export default function HistoryPage() {
               mb: 2, 
               borderRadius: '16px', 
               bgcolor: isDark ? '#1C1C1E' : '#FFFFFF', 
-              p: 0.5,
+              p: { xs: 0.4, sm: 0.5 },
               width: 'fit-content',
               border: isDark ? '1px solid rgba(255,255,255,0.1)' : 'none',
               flexShrink: 0,
-              height: 56,
-              minHeight: 56,
-              maxHeight: 56,
-              overflow: 'hidden'
+              height: { xs: 48, sm: 52, md: 56 },
+              minHeight: { xs: 48, sm: 52, md: 56 },
+              maxHeight: { xs: 48, sm: 52, md: 56 },
+              overflow: 'auto',
+              overflowY: 'hidden'
             }}
           >
             <Tabs
@@ -530,7 +535,7 @@ export default function HistoryPage() {
               variant="scrollable"
               scrollButtons="auto"
               TabIndicatorProps={{ style: { display: 'none' } }} // Hide default indicator
-              sx={{ minHeight: 56, height: 56, maxHeight: 56 }}
+              sx={{ minHeight: { xs: 48, sm: 52, md: 56 }, height: { xs: 48, sm: 52, md: 56 }, maxHeight: { xs: 48, sm: 52, md: 56 } }}
             >
               {tabs.map((t) => (
                 <Tab key={t.id} label={t.label} sx={tabSx} />
@@ -539,7 +544,7 @@ export default function HistoryPage() {
           </Paper>
 
           {/* Tab Content - NO ANIMATION to prevent jumping during load */}
-          <Box sx={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+          <Box sx={{ flex: 1, position: 'relative', overflow: 'hidden', minHeight: 0, borderRadius: { xs: '12px', sm: '14px', md: '16px' } }}>
             {tab === 0 && <SensorLogsTab data={sensorLogs} loading={loading} error={error} />}
             {tab === 1 && <EmergencyHistoryTab data={emergencyHistory} loading={loading} error={error} />}
             {tab === 2 && <LocationTrackingTab data={locationTracking} loading={loading} error={error} />}
@@ -547,8 +552,8 @@ export default function HistoryPage() {
           </Box>
         </Box>
 
-        {/* RIGHT COLUMN: Sidebar */}
-        <Box sx={{ width: { xs: '100%', lg: 340 }, flexShrink: 0, display: { xs: 'none', lg: 'block' } }}>
+        {/* RIGHT COLUMN: Sidebar - Responsive visibility */}
+        <Box sx={{ width: { xs: '100%', sm: '100%', md: '100%', lg: 340 }, flexShrink: 0, display: { xs: 'block', sm: 'block', md: 'block', lg: 'block' } }}>
           <HistorySidebar
             summary={historyStats}
             loading={loading}
