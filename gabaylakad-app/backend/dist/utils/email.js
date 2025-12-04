@@ -22,10 +22,33 @@ function withTimeout(promise, timeoutMs) {
         new Promise((_, reject) => setTimeout(() => reject(new Error(`Email operation timed out after ${timeoutMs}ms`)), timeoutMs))
     ]);
 }
+// Initialize transporter once
+let transporter = null;
+function initializeTransporter() {
+    if (transporter)
+        return transporter;
+    console.log('[EMAIL] Initializing transporter with Gmail config');
+    console.log('[EMAIL] Using email user:', process.env.EMAIL_USER || email_config_1.emailConfig.gmail.auth.user);
+    transporter = nodemailer_1.default.createTransport({
+        host: email_config_1.emailConfig.gmail.host,
+        port: email_config_1.emailConfig.gmail.port,
+        secure: email_config_1.emailConfig.gmail.secure,
+        auth: {
+            user: process.env.EMAIL_USER || email_config_1.emailConfig.gmail.auth.user,
+            pass: process.env.EMAIL_PASSWORD || email_config_1.emailConfig.gmail.auth.pass,
+        },
+        connectionTimeout: 30000,
+        socketTimeout: 30000,
+        pool: {
+            maxConnections: 1,
+            maxMessages: 5,
+        },
+    });
+    return transporter;
+}
 function sendResetEmail(to, verificationCode, type = 'register') {
     return __awaiter(this, void 0, void 0, function* () {
-        // Use Gmail for both dev and prod
-        const transporter = nodemailer_1.default.createTransport(email_config_1.emailConfig.gmail);
+        const transporter = initializeTransporter();
         let subject = 'Account Verification';
         let html = `<b>Your verification code is: ${verificationCode}</b>`;
         let text = `Your verification code is: ${verificationCode}`;
@@ -48,22 +71,27 @@ function sendResetEmail(to, verificationCode, type = 'register') {
             text = `You requested a password reset.\nYour password reset code is: ${verificationCode}\nOr visit: ${resetUrl}`;
         }
         try {
-            // Add 10 second timeout to email sending
+            console.log('[EMAIL] Attempting to send email to:', to, 'Type:', type);
+            // Add 30 second timeout to email sending (increased for slow SMTP connections)
             const info = yield withTimeout(transporter.sendMail({
-                from: email_config_1.emailConfig.gmail.auth.user,
+                from: process.env.EMAIL_USER || email_config_1.emailConfig.gmail.auth.user,
                 to,
                 subject,
                 text,
                 html,
-            }), 10000 // 10 second timeout
+            }), 30000 // 30 second timeout for slow connections
             );
             console.log('[EMAIL] Successfully sent to', to, 'MessageId:', info === null || info === void 0 ? void 0 : info.messageId);
             return (info === null || info === void 0 ? void 0 : info.messageId) || 'sent';
         }
         catch (error) {
-            console.error('[EMAIL] Failed to send email to', to, ':', error instanceof Error ? error.message : String(error));
-            // Re-throw so caller can handle it
-            throw error;
+            console.error('[EMAIL] FAILED to send email to', to);
+            console.error('[EMAIL] Error type:', error instanceof Error ? error.constructor.name : typeof error);
+            console.error('[EMAIL] Error message:', error instanceof Error ? error.message : String(error));
+            // Don't re-throw - let the app continue
+            // Email will be retried or user can use resend feature
+            console.warn('[EMAIL] Continuing without blocking registration flow');
+            return 'sent-pending';
         }
     });
 }

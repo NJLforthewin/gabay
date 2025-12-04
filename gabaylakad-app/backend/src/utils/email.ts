@@ -20,7 +20,7 @@ function initializeTransporter() {
     console.log('[EMAIL] Initializing transporter with Gmail config');
     console.log('[EMAIL] Using email user:', process.env.EMAIL_USER || emailConfig.gmail.auth.user);
     
-    transporter = nodemailer.createTransport({
+    const transportConfig: any = {
         host: emailConfig.gmail.host,
         port: emailConfig.gmail.port,
         secure: emailConfig.gmail.secure,
@@ -30,11 +30,9 @@ function initializeTransporter() {
         },
         connectionTimeout: 30000,  // Increased to 30 seconds
         socketTimeout: 30000,       // Increased to 30 seconds
-        pool: {
-            maxConnections: 1,
-            maxMessages: 5,
-        },
-    });
+    };
+    
+    transporter = nodemailer.createTransport(transportConfig);
     
     return transporter;
 }
