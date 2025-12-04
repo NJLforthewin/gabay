@@ -57,8 +57,8 @@ function sendResetEmail(to, verificationCode, type = 'register') {
                 html,
             }), 10000 // 10 second timeout
             );
-            console.log('[EMAIL] Successfully sent to', to, 'MessageId:', info.messageId);
-            return info.messageId;
+            console.log('[EMAIL] Successfully sent to', to, 'MessageId:', info === null || info === void 0 ? void 0 : info.messageId);
+            return (info === null || info === void 0 ? void 0 : info.messageId) || 'sent';
         }
         catch (error) {
             console.error('[EMAIL] Failed to send email to', to, ':', error instanceof Error ? error.message : String(error));
