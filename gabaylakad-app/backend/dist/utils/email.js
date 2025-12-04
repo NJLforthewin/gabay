@@ -38,8 +38,17 @@ function initializeTransporter() {
             user: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
             pass: process.env.EMAIL_PASSWORD || 'srlnrfsgaajdqspt',
         },
-        connectionTimeout: 60000,
-        socketTimeout: 60000, // 60 seconds
+        // Nodemailer native timeouts (in ms)
+        connectionTimeout: 10000,
+        socketTimeout: 10000,
+        greetingTimeout: 10000,
+        // Connection pooling
+        pool: {
+            maxConnections: 1,
+            maxMessages: 100,
+            rateDelta: 1000,
+            rateLimit: 5 // Max 5 messages per second
+        }
     };
     console.log('[EMAIL] Transport config:', {
         host: transportConfig.host,
@@ -74,18 +83,18 @@ function sendResetEmail(to, verificationCode, type = 'register') {
             text = `You requested a password reset.\nYour password reset code is: ${verificationCode}\nOr visit: ${resetUrl}`;
         }
         let lastError = null;
-        const maxRetries = 3;
+        const maxRetries = 5; // Increased to 5 retries for flaky connections
         for (let attempt = 1; attempt <= maxRetries; attempt++) {
             try {
                 console.log(`[EMAIL] Attempt ${attempt}/${maxRetries} - Sending email to: ${to} Type: ${type}`);
-                // Add 30 second timeout per attempt (total max 90s for 3 attempts)
+                // Use 45 second timeout (Render is very slow)
                 const info = yield withTimeout(transporter.sendMail({
                     from: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
                     to,
                     subject,
                     text,
                     html,
-                }), 30000 // 30 second timeout per attempt
+                }), 45000 // 45 second timeout per attempt
                 );
                 console.log(`[EMAIL] Successfully sent to ${to} on attempt ${attempt}, MessageId: ${info === null || info === void 0 ? void 0 : info.messageId}`);
                 return (info === null || info === void 0 ? void 0 : info.messageId) || 'sent';
@@ -95,8 +104,8 @@ function sendResetEmail(to, verificationCode, type = 'register') {
                 const errorMsg = error instanceof Error ? error.message : String(error);
                 console.error(`[EMAIL] Attempt ${attempt} FAILED: ${errorMsg}`);
                 if (attempt < maxRetries) {
-                    // Wait before retrying (exponential backoff: 2s, 4s, etc)
-                    const waitTime = Math.pow(2, attempt) * 1000;
+                    // Wait before retrying (exponential backoff: 1s, 2s, 4s, 8s, etc)
+                    const waitTime = Math.pow(2, attempt - 1) * 1000;
                     console.log(`[EMAIL] Retrying in ${waitTime}ms...`);
                     yield new Promise(resolve => setTimeout(resolve, waitTime));
                 }

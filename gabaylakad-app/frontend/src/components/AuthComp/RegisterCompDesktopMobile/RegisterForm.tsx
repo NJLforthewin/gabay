@@ -63,8 +63,6 @@ const RegisterForm: React.FC<RegisterFormProps> = (props) => {
     ) : null;
   };
 
-  const [checkingEmail, setCheckingEmail] = useState(false);
-
   const validateStep1 = (): boolean => {
     return !!(firstName && lastName && email && phoneNumber && relationship && serialNumber && password && confirmPassword && 
               !errors.firstName && !errors.lastName && !errors.email && !errors.phoneNumber && !errors.serialNumber && !errors.password && !errors.confirmPassword);
@@ -77,32 +75,8 @@ const RegisterForm: React.FC<RegisterFormProps> = (props) => {
   const handleNext = async () => {
     if (!validateStep1()) return;
     
-    // Final email validation - check if email already exists
-    setCheckingEmail(true);
-    try {
-      const apiUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
-      const res = await fetch(`${apiUrl}/api/auth/check-email`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim() })
-      });
-      const data = await res.json();
-      
-      if (!data.valid) {
-        // Email already registered - don't show as form error, just message
-        // User will see this on submit attempt, not here
-        setCheckingEmail(false);
-        return;
-      }
-      
-      // Email is valid - proceed to step 2
-      setStep(2);
-    } catch (err) {
-      console.error('Email validation error:', err);
-      // Allow proceed even if network error, will validate on submit
-      setStep(2);
-    }
-    setCheckingEmail(false);
+    // Proceed to step 2 - email validation will be done on submit
+    setStep(2);
   };
 
   const commonInputSx = { '& .MuiOutlinedInput-root': { borderRadius: '14px' } };
@@ -326,8 +300,8 @@ const RegisterForm: React.FC<RegisterFormProps> = (props) => {
                  </Button>
                </>
              ) : (
-               <Button fullWidth variant="contained" onClick={handleNext} disabled={loading || checkingEmail || !validateStep1()} endIcon={<ArrowForwardIcon />} sx={{ borderRadius: '16px', py: 1.5, boxShadow: '0 4px 14px rgba(0,122,255,0.35)', bgcolor: '#007AFF', fontWeight: 700 }}>
-                  {checkingEmail ? 'Checking Email...' : 'Next Step'}
+               <Button fullWidth variant="contained" onClick={handleNext} disabled={loading || !validateStep1()} endIcon={<ArrowForwardIcon />} sx={{ borderRadius: '16px', py: 1.5, boxShadow: '0 4px 14px rgba(0,122,255,0.35)', bgcolor: '#007AFF', fontWeight: 700 }}>
+                  {loading ? 'Processing...' : 'Next Step'}
                </Button>
              )}
           </Stack>

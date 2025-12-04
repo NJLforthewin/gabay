@@ -123,20 +123,8 @@ const Register: React.FC = () => {
             return;
         }
         
-        // Check uniqueness asynchronously
-        try {
-            const res = await fetch(`${apiUrl}/api/auth/check-email`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: val })
-            });
-            const data = await res.json();
-            if (!data.valid) {
-                setErrors((prev) => ({ ...prev, email: 'This email is already registered.' }));
-            }
-        } catch (err) {
-            // Silent fail on network check during typing
-        }
+        // Email validation will be done on submit
+        setErrors((prev) => ({ ...prev, email: '' }));
     };
 
     const validatePhoneInline = async (val: string) => {
@@ -149,20 +137,8 @@ const Register: React.FC = () => {
             setErrors((prev) => ({ ...prev, phoneNumber: 'Phone number must be 11 digits.' }));
             return;
         }
-
-        try {
-            const res = await fetch(`${apiUrl}/api/auth/check-phone`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone_number: filtered })
-            });
-            const data = await res.json();
-            if (!data.valid) {
-                setErrors((prev) => ({ ...prev, phoneNumber: 'This phone number is already in use.' }));
-            }
-        } catch (err) {
-            // Silent fail
-        }
+        
+        // Phone validation will be done on submit
     };
 
     const validateSerialInline = async (val: string) => {
@@ -175,20 +151,8 @@ const Register: React.FC = () => {
             setErrors((prev) => ({ ...prev, serialNumber: 'Format must be GL001 to GL100.' }));
             return;
         }
-
-        try {
-            const res = await fetch(`${apiUrl}/api/auth/check-serial`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ serial_number: upperVal })
-            });
-            const data = await res.json();
-            if (!data.valid) {
-                setErrors((prev) => ({ ...prev, serialNumber: 'This device is already assigned.' }));
-            }
-        } catch (err) {
-             // Silent fail
-        }
+        
+        // Serial validation will be done on submit
     };
 
     const validateNameInline = (val: string, field: 'firstName' | 'lastName') => {

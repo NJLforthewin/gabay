@@ -30,8 +30,17 @@ function initializeTransporter() {
             user: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
             pass: process.env.EMAIL_PASSWORD || 'srlnrfsgaajdqspt',
         },
-        connectionTimeout: 60000,  // 60 seconds
-        socketTimeout: 60000,      // 60 seconds
+        // Nodemailer native timeouts (in ms)
+        connectionTimeout: 10000,   // 10 seconds to establish connection
+        socketTimeout: 10000,       // 10 seconds for socket operations
+        greetingTimeout: 10000,     // 10 seconds for greeting
+        // Connection pooling
+        pool: {
+            maxConnections: 1,      // Single connection pool
+            maxMessages: 100,
+            rateDelta: 1000,
+            rateLimit: 5            // Max 5 messages per second
+        }
     };
     
     console.log('[EMAIL] Transport config:', { 
@@ -71,13 +80,13 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
     }
 
     let lastError: any = null;
-    const maxRetries = 3;
+    const maxRetries = 5;  // Increased to 5 retries for flaky connections
     
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
             console.log(`[EMAIL] Attempt ${attempt}/${maxRetries} - Sending email to: ${to} Type: ${type}`);
             
-            // Add 30 second timeout per attempt (total max 90s for 3 attempts)
+            // Use 45 second timeout (Render is very slow)
             const info = await withTimeout(
                 transporter.sendMail({
                     from: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
@@ -86,7 +95,7 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
                     text,
                     html,
                 }),
-                30000 // 30 second timeout per attempt
+                45000 // 45 second timeout per attempt
             ) as any;
             
             console.log(`[EMAIL] Successfully sent to ${to} on attempt ${attempt}, MessageId: ${info?.messageId}`);
@@ -98,8 +107,8 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
             console.error(`[EMAIL] Attempt ${attempt} FAILED: ${errorMsg}`);
             
             if (attempt < maxRetries) {
-                // Wait before retrying (exponential backoff: 2s, 4s, etc)
-                const waitTime = Math.pow(2, attempt) * 1000;
+                // Wait before retrying (exponential backoff: 1s, 2s, 4s, 8s, etc)
+                const waitTime = Math.pow(2, attempt - 1) * 1000;
                 console.log(`[EMAIL] Retrying in ${waitTime}ms...`);
                 await new Promise(resolve => setTimeout(resolve, waitTime));
             }
