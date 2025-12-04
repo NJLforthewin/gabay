@@ -284,7 +284,7 @@ export const register = async (req: Request, res: Response) => {
         const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
         const hashedPassword = await bcrypt.hash(password, 10);
         
-        // Store registration data in Redis temporarily (3 minutes expiration)
+        // Store registration data in Redis temporarily (24 hours expiration)
         const registrationData = {
             firstName,
             lastName,
@@ -301,8 +301,8 @@ export const register = async (req: Request, res: Response) => {
         };
 
         console.log('[REGISTER] Storing registration data in Redis...');
-        // Store in Redis with email as key, expires in 180 seconds (3 minutes)
-        await setSession(`registration:${normalizedEmail}`, JSON.stringify(registrationData), 180);
+        // Store in Redis with email as key, expires in 86400 seconds (24 hours)
+        await setSession(`registration:${normalizedEmail}`, JSON.stringify(registrationData), 86400);
         console.log('[REGISTER] Registration data stored in Redis');
 
         console.log('[REGISTER] Sending verification email to:', normalizedEmail);
