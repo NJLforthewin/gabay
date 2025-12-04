@@ -14,7 +14,6 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendResetEmail = void 0;
 const nodemailer_1 = __importDefault(require("nodemailer"));
-const email_config_1 = require("./email.config");
 // Helper function to add timeout to promises
 function withTimeout(promise, timeoutMs) {
     return Promise.race([
@@ -27,23 +26,27 @@ let transporter = null;
 function initializeTransporter() {
     if (transporter)
         return transporter;
-    console.log('[EMAIL] Initializing transporter with Gmail config');
-    console.log('[EMAIL] Using email user:', process.env.EMAIL_USER || email_config_1.emailConfig.gmail.auth.user);
-    transporter = nodemailer_1.default.createTransport({
-        host: email_config_1.emailConfig.gmail.host,
-        port: email_config_1.emailConfig.gmail.port,
-        secure: email_config_1.emailConfig.gmail.secure,
+    console.log('[EMAIL] Initializing transporter');
+    console.log('[EMAIL] HOST:', process.env.EMAIL_HOST || 'smtp.gmail.com');
+    console.log('[EMAIL] PORT:', process.env.EMAIL_PORT || '465');
+    console.log('[EMAIL] USER:', process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com');
+    const transportConfig = {
+        host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+        port: parseInt(process.env.EMAIL_PORT || '465'),
+        secure: process.env.EMAIL_SECURE === 'true' ? true : true,
         auth: {
-            user: process.env.EMAIL_USER || email_config_1.emailConfig.gmail.auth.user,
-            pass: process.env.EMAIL_PASSWORD || email_config_1.emailConfig.gmail.auth.pass,
+            user: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
+            pass: process.env.EMAIL_PASSWORD || 'srln rfsg aajd qspt',
         },
-        connectionTimeout: 30000,
-        socketTimeout: 30000,
-        pool: {
-            maxConnections: 1,
-            maxMessages: 5,
-        },
+        connectionTimeout: 60000,
+        socketTimeout: 60000, // 60 seconds
+    };
+    console.log('[EMAIL] Transport config:', {
+        host: transportConfig.host,
+        port: transportConfig.port,
+        secure: transportConfig.secure,
     });
+    transporter = nodemailer_1.default.createTransport(transportConfig);
     return transporter;
 }
 function sendResetEmail(to, verificationCode, type = 'register') {
@@ -72,14 +75,14 @@ function sendResetEmail(to, verificationCode, type = 'register') {
         }
         try {
             console.log('[EMAIL] Attempting to send email to:', to, 'Type:', type);
-            // Add 30 second timeout to email sending (increased for slow SMTP connections)
+            // Add 60 second timeout to email sending (increased for very slow SMTP connections)
             const info = yield withTimeout(transporter.sendMail({
-                from: process.env.EMAIL_USER || email_config_1.emailConfig.gmail.auth.user,
+                from: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
                 to,
                 subject,
                 text,
                 html,
-            }), 30000 // 30 second timeout for slow connections
+            }), 60000 // 60 second timeout for slow connections
             );
             console.log('[EMAIL] Successfully sent to', to, 'MessageId:', info === null || info === void 0 ? void 0 : info.messageId);
             return (info === null || info === void 0 ? void 0 : info.messageId) || 'sent';

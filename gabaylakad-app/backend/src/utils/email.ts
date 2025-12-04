@@ -17,20 +17,28 @@ let transporter: any = null;
 function initializeTransporter() {
     if (transporter) return transporter;
     
-    console.log('[EMAIL] Initializing transporter with Gmail config');
-    console.log('[EMAIL] Using email user:', process.env.EMAIL_USER || emailConfig.gmail.auth.user);
+    console.log('[EMAIL] Initializing transporter');
+    console.log('[EMAIL] HOST:', process.env.EMAIL_HOST || 'smtp.gmail.com');
+    console.log('[EMAIL] PORT:', process.env.EMAIL_PORT || '465');
+    console.log('[EMAIL] USER:', process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com');
     
     const transportConfig: any = {
-        host: emailConfig.gmail.host,
-        port: emailConfig.gmail.port,
-        secure: emailConfig.gmail.secure,
+        host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+        port: parseInt(process.env.EMAIL_PORT || '465'),
+        secure: process.env.EMAIL_SECURE === 'true' ? true : true,
         auth: {
-            user: process.env.EMAIL_USER || emailConfig.gmail.auth.user,
-            pass: process.env.EMAIL_PASSWORD || emailConfig.gmail.auth.pass,
+            user: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
+            pass: process.env.EMAIL_PASSWORD || 'srln rfsg aajd qspt',
         },
-        connectionTimeout: 30000,  // Increased to 30 seconds
-        socketTimeout: 30000,       // Increased to 30 seconds
+        connectionTimeout: 60000,  // 60 seconds
+        socketTimeout: 60000,      // 60 seconds
     };
+    
+    console.log('[EMAIL] Transport config:', { 
+        host: transportConfig.host,
+        port: transportConfig.port,
+        secure: transportConfig.secure,
+    });
     
     transporter = nodemailer.createTransport(transportConfig);
     
@@ -65,16 +73,16 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
     try {
         console.log('[EMAIL] Attempting to send email to:', to, 'Type:', type);
         
-        // Add 30 second timeout to email sending (increased for slow SMTP connections)
+        // Add 60 second timeout to email sending (increased for very slow SMTP connections)
         const info = await withTimeout(
             transporter.sendMail({
-                from: process.env.EMAIL_USER || emailConfig.gmail.auth.user,
+                from: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
                 to,
                 subject,
                 text,
                 html,
             }),
-            30000 // 30 second timeout for slow connections
+            60000 // 60 second timeout for slow connections
         ) as any;
         
         console.log('[EMAIL] Successfully sent to', to, 'MessageId:', info?.messageId);
