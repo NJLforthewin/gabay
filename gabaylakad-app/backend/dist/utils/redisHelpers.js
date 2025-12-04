@@ -50,16 +50,27 @@ exports.blacklistToken = blacklistToken;
  * If Redis is unavailable, silently continues
  */
 function setSession(key, value, ttlSeconds) {
-    var _a, _b;
+    var _a, _b, _c;
     return __awaiter(this, void 0, void 0, function* () {
         try {
-            if (!redisClient_1.default)
+            if (!redisClient_1.default) {
+                console.warn('[REDIS] setSession: Redis client not available for key:', key);
                 return; // Redis not available
-            yield redisClient_1.default.set(`sess:${key}`, value, { EX: ttlSeconds });
+            }
+            // Add timeout to prevent hanging
+            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Redis setSession timeout')), 5000));
+            const result = yield Promise.race([
+                redisClient_1.default.set(`sess:${key}`, value, { EX: ttlSeconds }),
+                timeoutPromise
+            ]);
+            console.log('[REDIS] setSession successful for key:', key);
+            return result;
         }
         catch (err) {
+            // Log the error for debugging
+            console.error('[REDIS] setSession error for key', key, ':', err.message);
             // Silently fail if Redis is unavailable - sessions won't be cached but app continues
-            if (((_a = err.message) === null || _a === void 0 ? void 0 : _a.includes('Redis')) || ((_b = err.message) === null || _b === void 0 ? void 0 : _b.includes('ECONNREFUSED'))) {
+            if (((_a = err.message) === null || _a === void 0 ? void 0 : _a.includes('Redis')) || ((_b = err.message) === null || _b === void 0 ? void 0 : _b.includes('ECONNREFUSED')) || ((_c = err.message) === null || _c === void 0 ? void 0 : _c.includes('timeout'))) {
                 return;
             }
             throw err;
@@ -72,17 +83,27 @@ exports.setSession = setSession;
  * If Redis is unavailable, returns null (allows login to continue)
  */
 function getSession(key) {
-    var _a, _b;
+    var _a, _b, _c;
     return __awaiter(this, void 0, void 0, function* () {
         try {
-            if (!redisClient_1.default)
+            if (!redisClient_1.default) {
+                console.warn('[REDIS] getSession: Redis client not available for key:', key);
                 return null; // Redis not available
-            const session = yield redisClient_1.default.get(`sess:${key}`);
+            }
+            // Add timeout to prevent hanging
+            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Redis getSession timeout')), 5000));
+            const session = yield Promise.race([
+                redisClient_1.default.get(`sess:${key}`),
+                timeoutPromise
+            ]);
+            console.log('[REDIS] getSession successful for key:', key, 'found:', !!session);
             return session;
         }
         catch (err) {
+            // Log the error for debugging
+            console.error('[REDIS] getSession error for key', key, ':', err.message);
             // Silently fail if Redis is unavailable - return null to allow app to continue
-            if (((_a = err.message) === null || _a === void 0 ? void 0 : _a.includes('Redis')) || ((_b = err.message) === null || _b === void 0 ? void 0 : _b.includes('ECONNREFUSED'))) {
+            if (((_a = err.message) === null || _a === void 0 ? void 0 : _a.includes('Redis')) || ((_b = err.message) === null || _b === void 0 ? void 0 : _b.includes('ECONNREFUSED')) || ((_c = err.message) === null || _c === void 0 ? void 0 : _c.includes('timeout'))) {
                 return null;
             }
             throw err;

@@ -240,6 +240,9 @@ export const register = async (req: Request, res: Response) => {
         serial_number
     } = req.body;
     const name = `${firstName} ${lastName}`.trim();
+    
+    console.log('[REGISTER] Starting registration for:', { email: email?.toLowerCase(), serial_number });
+    
     if (!firstName || !lastName || !email || !phone_number || !impairment_level || !password || !blind_full_name || !blind_age || !serial_number) {
         return res.status(400).json({ message: 'Please fill in all required fields' });
     }
@@ -252,6 +255,7 @@ export const register = async (req: Request, res: Response) => {
     }
 
     try {
+        console.log('[REGISTER] Checking email existence...');
         // Check if email is already registered (verified users only)
         const emailCheckResult = await query('SELECT user_id, is_verified FROM user WHERE email = ?', [normalizedEmail]);
         const emailRows = Array.isArray(emailCheckResult.rows) ? emailCheckResult.rows : [];
@@ -262,6 +266,7 @@ export const register = async (req: Request, res: Response) => {
             }
         }
 
+        console.log('[REGISTER] Checking serial number...');
         // Check if serial number is already in use by a verified user
         const deviceRes = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
         const deviceRows = Array.isArray(deviceRes.rows) ? (deviceRes.rows as any[]) : [];
@@ -274,6 +279,7 @@ export const register = async (req: Request, res: Response) => {
             }
         }
 
+        console.log('[REGISTER] Generating verification code and hashing password...');
         // Generate verification code and hash password
         const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
         const hashedPassword = await bcrypt.hash(password, 10);
@@ -294,15 +300,26 @@ export const register = async (req: Request, res: Response) => {
             verification_code: verificationCode
         };
 
+        console.log('[REGISTER] Storing registration data in Redis...');
         // Store in Redis with email as key, expires in 180 seconds (3 minutes)
         await setSession(`registration:${normalizedEmail}`, JSON.stringify(registrationData), 180);
+        console.log('[REGISTER] Registration data stored in Redis');
 
+        console.log('[REGISTER] Sending verification email to:', normalizedEmail);
         // Send verification email
         await sendResetEmail(normalizedEmail, verificationCode);
-        return res.status(201).json({ message: 'Registration initiated. Please check your email for the verification code.', serial_number });
+        console.log('[REGISTER] Verification email sent successfully');
+        
+        return res.status(201).json({ 
+            message: 'Registration initiated. Please check your email for the verification code.', 
+            serial_number 
+        });
     } catch (error) {
-        console.error('Registration error:', error);
-        return res.status(500).json({ message: 'Database error occurred', error });
+        console.error('[REGISTER] Error:', error);
+        return res.status(500).json({ 
+            message: 'Registration failed. Please try again.', 
+            error: error instanceof Error ? error.message : String(error)
+        });
     }
 };
 export const verifyEmail = async (req: Request, res: Response) => {

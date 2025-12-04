@@ -24,30 +24,36 @@ const getActivityLogs = (req, res) => __awaiter(void 0, void 0, void 0, function
         query: req.query,
         user: req.user || null
     });
-    const { startDate, endDate, deviceId, serial_number, eventType } = req.query;
-    let queryStr = 'SELECT al.* FROM activity_log al';
-    const params = [];
-    if (serial_number) {
-        queryStr += ' JOIN device d ON al.device_id = d.device_id WHERE d.serial_number = ?';
-        params.push(serial_number);
-    }
-    else {
-        queryStr += ' WHERE 1=1';
-        if (deviceId) {
-            queryStr += ' AND al.device_id = ?';
-            params.push(deviceId);
-        }
-    }
-    if (eventType) {
-        queryStr += ' AND al.event_type = ?';
-        params.push(eventType);
-    }
-    if (startDate && endDate) {
-        queryStr += ' AND al.timestamp BETWEEN ? AND ?';
-        params.push(startDate, endDate);
-    }
-    queryStr += ' ORDER BY al.timestamp DESC LIMIT 100';
     try {
+        const { startDate, endDate, deviceId, serial_number, eventType } = req.query;
+        // Get device_id from authenticated user if not provided
+        let device_id = deviceId;
+        if (!device_id && req.user) {
+            device_id = req.user.device_id;
+        }
+        let queryStr = 'SELECT al.* FROM activity_log al';
+        const params = [];
+        if (serial_number) {
+            queryStr += ' JOIN device d ON al.device_id = d.device_id WHERE d.serial_number = ?';
+            params.push(serial_number);
+        }
+        else if (device_id) {
+            queryStr += ' WHERE al.device_id = ?';
+            params.push(device_id);
+        }
+        else {
+            // No device specified, return empty
+            return res.json({ success: true, data: [] });
+        }
+        if (eventType) {
+            queryStr += ' AND al.event_type = ?';
+            params.push(eventType);
+        }
+        if (startDate && endDate) {
+            queryStr += ' AND DATE(al.timestamp) BETWEEN ? AND ?';
+            params.push(startDate, endDate);
+        }
+        queryStr += ' ORDER BY al.timestamp DESC LIMIT 100';
         console.log('[ACTIVITY SQL]', { queryStr, params });
         const [rows] = yield db_1.default.query(queryStr, params);
         console.log('[ACTIVITY RESULT]', { rowCount: rows.length });
@@ -57,13 +63,15 @@ const getActivityLogs = (req, res) => __awaiter(void 0, void 0, void 0, function
         console.error('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
         console.error('[getActivityLogs ERROR]', {
             error,
-            queryStr,
-            params,
             queryParams: req.query,
             time: new Date().toISOString()
         });
         console.error('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
-        res.status(500).json({ success: false, message: 'Failed to fetch activity logs', error: (error && typeof error === 'object' && 'message' in error) ? error.message : String(error) });
+        res.status(500).json({
+            success: false,
+            message: 'Failed to fetch activity logs',
+            error: (error && typeof error === 'object' && 'message' in error) ? error.message : String(error)
+        });
     }
     console.log('==============================');
 });

@@ -245,6 +245,7 @@ exports.handleRefreshToken = handleRefreshToken;
 const register = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const { firstName, lastName, fullName, email, phone_number, impairment_level, password, relationship, blind_full_name, blind_age, blind_phone_number, serial_number } = req.body;
     const name = `${firstName} ${lastName}`.trim();
+    console.log('[REGISTER] Starting registration for:', { email: email === null || email === void 0 ? void 0 : email.toLowerCase(), serial_number });
     if (!firstName || !lastName || !email || !phone_number || !impairment_level || !password || !blind_full_name || !blind_age || !serial_number) {
         return res.status(400).json({ message: 'Please fill in all required fields' });
     }
@@ -255,6 +256,7 @@ const register = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         return res.status(400).json({ message: 'Invalid email format.' });
     }
     try {
+        console.log('[REGISTER] Checking email existence...');
         // Check if email is already registered (verified users only)
         const emailCheckResult = yield (0, db_1.query)('SELECT user_id, is_verified FROM user WHERE email = ?', [normalizedEmail]);
         const emailRows = Array.isArray(emailCheckResult.rows) ? emailCheckResult.rows : [];
@@ -264,6 +266,7 @@ const register = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
                 return res.status(409).json({ message: 'An account with this email already exists.' });
             }
         }
+        console.log('[REGISTER] Checking serial number...');
         // Check if serial number is already in use by a verified user
         const deviceRes = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
         const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
@@ -275,6 +278,7 @@ const register = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
                 return res.status(409).json({ message: 'This device serial number is already in use by another account.' });
             }
         }
+        console.log('[REGISTER] Generating verification code and hashing password...');
         // Generate verification code and hash password
         const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
         const hashedPassword = yield bcrypt_1.default.hash(password, 10);
@@ -293,15 +297,25 @@ const register = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
             serial_number,
             verification_code: verificationCode
         };
+        console.log('[REGISTER] Storing registration data in Redis...');
         // Store in Redis with email as key, expires in 180 seconds (3 minutes)
         yield (0, redisHelpers_1.setSession)(`registration:${normalizedEmail}`, JSON.stringify(registrationData), 180);
+        console.log('[REGISTER] Registration data stored in Redis');
+        console.log('[REGISTER] Sending verification email to:', normalizedEmail);
         // Send verification email
         yield (0, email_1.sendResetEmail)(normalizedEmail, verificationCode);
-        return res.status(201).json({ message: 'Registration initiated. Please check your email for the verification code.', serial_number });
+        console.log('[REGISTER] Verification email sent successfully');
+        return res.status(201).json({
+            message: 'Registration initiated. Please check your email for the verification code.',
+            serial_number
+        });
     }
     catch (error) {
-        console.error('Registration error:', error);
-        return res.status(500).json({ message: 'Database error occurred', error });
+        console.error('[REGISTER] Error:', error);
+        return res.status(500).json({
+            message: 'Registration failed. Please try again.',
+            error: error instanceof Error ? error.message : String(error)
+        });
     }
 });
 exports.register = register;
