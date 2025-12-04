@@ -10,7 +10,7 @@ export const AUTH_MESSAGES = {
     SUCCESS: 'Account created successfully! Redirecting...',
     
     // Error Messages
-    VALIDATION_ERROR: 'Please correct the highlighted errors.',
+    VALIDATION_ERROR: 'Please check all fields and correct any errors.',
     NETWORK_ERROR: 'Unable to connect to server. Please check your internet connection.',
     DUPLICATE_EMAIL: 'An account with this email already exists.',
     DUPLICATE_PHONE: 'Phone number is already registered.',

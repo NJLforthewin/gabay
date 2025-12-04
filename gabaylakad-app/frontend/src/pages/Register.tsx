@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import RegisterForm, { RegisterFormProps } from '../components/AuthComp/RegisterCompDesktopMobile/RegisterForm';
@@ -36,6 +36,49 @@ const Register: React.FC = () => {
     const [errorMsg, setErrorMsg] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
     const [errors, setErrors] = useState<{ [key: string]: string }>({});
+
+    // --- CACHING FUNCTIONS ---
+    const cacheFormData = () => {
+        const data = {
+            firstName, lastName, phoneNumber, email, relationship, otherRelationship,
+            serialNumber, password, confirmPassword, userFullName, userBirthdate,
+            userPhoneNumber, impairmentLevel, terms
+        };
+        sessionStorage.setItem('registerFormCache', JSON.stringify(data));
+    };
+
+    const loadCachedData = () => {
+        const cached = sessionStorage.getItem('registerFormCache');
+        if (cached) {
+            const data = JSON.parse(cached);
+            setFirstName(data.firstName || '');
+            setLastName(data.lastName || '');
+            setPhoneNumber(data.phoneNumber || '');
+            setEmail(data.email || '');
+            setRelationship(data.relationship || '');
+            setOtherRelationship(data.otherRelationship || '');
+            setSerialNumber(data.serialNumber || '');
+            setPassword(data.password || '');
+            setConfirmPassword(data.confirmPassword || '');
+            setUserFullName(data.userFullName || '');
+            setUserBirthdate(data.userBirthdate ? new Date(data.userBirthdate) : null);
+            setUserPhoneNumber(data.userPhoneNumber || '');
+            setImpairmentLevel(data.impairmentLevel || '');
+            setTerms(data.terms || false);
+        }
+    };
+
+    const clearCache = () => {
+        sessionStorage.removeItem('registerFormCache');
+    };
+
+    // Load cached data on component mount ONLY if cache exists (for Change Email flow)
+    useEffect(() => {
+        const cached = sessionStorage.getItem('registerFormCache');
+        if (cached) {
+            loadCachedData();
+        }
+    }, []);
 
     // --- HELPERS ---
     const isEmailValid = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -265,6 +308,8 @@ const Register: React.FC = () => {
 
             if (res.ok) {
                 setSuccessMsg(AUTH_MESSAGES.REGISTER.SUCCESS);
+                // Cache form data for potential "Change email" from verify page
+                cacheFormData();
                 // Logic for redirect based on whether token is present
                 if (data.token) { 
                     sessionStorage.setItem('token', data.token);
@@ -273,12 +318,17 @@ const Register: React.FC = () => {
                     setTimeout(() => navigate(`/verify?email=${encodeURIComponent(email)}`), 2000);
                 }
             } else {
-                // Map backend errors to User Friendly "iOS style" messages
+                // Map backend errors to User Friendly messages
                 let friendlyError = data.message || 'Registration failed.';
                 const lowerMsg = friendlyError.toLowerCase();
 
                 if (lowerMsg.includes('serial') || lowerMsg.includes('assigned')) {
                     friendlyError = 'This device serial number is already in use.';
+                } else if (lowerMsg.includes('email') && lowerMsg.includes('invalid')) {
+                    // Don't show email invalid error on register form - proceed to verify page
+                    // User will see helpful message on verify form to change if needed
+                    setTimeout(() => navigate(`/verify?email=${encodeURIComponent(email)}`), 2000);
+                    return;
                 } else if (lowerMsg.includes('email') && lowerMsg.includes('exist')) {
                     friendlyError = 'This email address is already registered.';
                 } else if (lowerMsg.includes('phone') && lowerMsg.includes('exist')) {
@@ -293,7 +343,6 @@ const Register: React.FC = () => {
             setLoading(false);
         }
     };
-
     // --- EVENT HANDLERS ---
     const handleClickShowPassword = () => setShowPassword((show) => !show);
     const handleClickShowConfirmPassword = () => setShowConfirmPassword((show) => !show);
@@ -320,7 +369,8 @@ const Register: React.FC = () => {
         setSerialNumber: validateSerialInline,
         setPassword: validatePasswordInline,
         setConfirmPassword: validateConfirmPasswordInline,
-        setUserFullName, setUserBirthdate, setUserPhoneNumber: validateUserPhoneInline, setImpairmentLevel, setTerms
+        setUserFullName, setUserBirthdate, setUserPhoneNumber: validateUserPhoneInline, setImpairmentLevel, setTerms,
+        setErrors
     };
 
     return (

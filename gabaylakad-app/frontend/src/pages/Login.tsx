@@ -24,6 +24,11 @@ const Login: React.FC = () => {
   const navigate = useNavigate();
   const { setUser } = useContext(UserContext);
 
+  // Clear registration cache when entering login page
+  useEffect(() => {
+    sessionStorage.removeItem('registerFormCache');
+  }, []);
+
   // Check for cached login on component mount
   useEffect(() => {
     const checkCachedLogin = async () => {

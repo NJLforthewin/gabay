@@ -1,25 +1,27 @@
 import React from 'react';
 import {
     Container, Paper, Box, Typography, TextField, Button, 
-    Stack, CircularProgress, Alert, useTheme, alpha, Collapse
+    Stack, CircularProgress, Alert, useTheme, alpha, Collapse, Link
 } from '@mui/material';
-import MarkEmailReadRoundedIcon from '@mui/icons-material/MarkEmailReadRounded'; // Rounded icon
+import MarkEmailReadRoundedIcon from '@mui/icons-material/MarkEmailReadRounded'; 
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import ErrorRoundedIcon from '@mui/icons-material/ErrorRounded';
 import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 
 export interface VerifyFormProps {
+    email: string;
     code: string;
     message: string;
     isVerifying: boolean;
     isVerified: boolean;
     errorMsg: string;
     handleVerify: (e: React.FormEvent) => void;
+    handleChangeEmail: () => void;
     setCode: (value: string) => void;
 }
 
 const VerifyForm: React.FC<VerifyFormProps> = (props) => {
-    const { code, message, isVerifying, isVerified, errorMsg, handleVerify, setCode } = props;
+    const { email, code, message, isVerifying, isVerified, errorMsg, handleVerify, handleChangeEmail, setCode } = props;
     const theme = useTheme();
     const isDark = theme.palette.mode === 'dark';
 
@@ -64,10 +66,35 @@ const VerifyForm: React.FC<VerifyFormProps> = (props) => {
                     <Typography component="h1" variant="h4" fontWeight={800} gutterBottom sx={{ letterSpacing: '-0.5px' }}>
                         Verify Account
                     </Typography>
-                    
-                    <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
-                        We sent a verification code to your email.
-                    </Typography>
+
+                    {/* Email Display with Change Option */}
+                    <Box sx={{ mb: 3, p: 2, bgcolor: isDark ? '#2C2C2E' : '#F9F9F9', borderRadius: '12px' }}>
+                        <Stack direction="column" spacing={1.5}>
+                            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                                <Typography variant="body2" color="text.secondary">
+                                    Email: <Typography component="span" fontWeight={600} sx={{ color: isDark ? '#FFFFFF' : '#1C1C1E' }}>
+                                        {email}
+                                    </Typography>
+                                </Typography>
+                                <Link 
+                                    component="button" 
+                                    type="button"
+                                    onClick={handleChangeEmail}
+                                    variant="body2" 
+                                    fontWeight={600} 
+                                    underline="hover" 
+                                    sx={{ color: '#007AFF', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                                >
+                                    Change email address
+                                </Link>
+                            </Stack>
+                            {isVerified && (
+                                <Typography variant="caption" color="success.main" sx={{ fontStyle: 'italic', fontSize: '0.85rem', lineHeight: 1.4, fontWeight: 500 }}>
+                                    ✓ Account verified successfully! Redirecting to login...
+                                </Typography>
+                            )}
+                        </Stack>
+                    </Box>
 
                     {!isVerified && (
                         <Box component="form" onSubmit={handleVerify} noValidate>

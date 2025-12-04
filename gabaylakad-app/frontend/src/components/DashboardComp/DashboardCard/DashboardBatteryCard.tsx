@@ -86,7 +86,7 @@ const DashboardBatteryCard: React.FC = () => {
             {/* Slot A: LABEL (Always Visible) */}
             <Box sx={{ minHeight: 20, mb: 0.75, overflow: 'hidden' }}>
               <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} sx={{ textTransform: 'uppercase', display: 'block', lineHeight: 1 }}>
-                {t('dashboard.level')}
+                {t('STATUS')}
               </Typography>
             </Box>
 
