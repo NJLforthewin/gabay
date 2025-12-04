@@ -1,6 +1,16 @@
 import nodemailer from 'nodemailer';
 import { emailConfig } from './email.config';
 
+// Helper function to add timeout to promises
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+    return Promise.race([
+        promise,
+        new Promise<T>((_, reject) =>
+            setTimeout(() => reject(new Error(`Email operation timed out after ${timeoutMs}ms`)), timeoutMs)
+        )
+    ]);
+}
+
 export async function sendResetEmail(to: string, verificationCode: string, type: 'register' | 'reset' = 'register') {
     // Use Gmail for both dev and prod
     const transporter = nodemailer.createTransport(emailConfig.gmail);
@@ -27,13 +37,24 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
         text = `You requested a password reset.\nYour password reset code is: ${verificationCode}\nOr visit: ${resetUrl}`;
     }
 
-    const info = await transporter.sendMail({
-        from: emailConfig.gmail.auth.user,
-        to,
-        subject,
-        text,
-        html,
-    });
-
-    return info.messageId;
+    try {
+        // Add 10 second timeout to email sending
+        const info = await withTimeout(
+            transporter.sendMail({
+                from: emailConfig.gmail.auth.user,
+                to,
+                subject,
+                text,
+                html,
+            }),
+            10000 // 10 second timeout
+        );
+        
+        console.log('[EMAIL] Successfully sent to', to, 'MessageId:', info.messageId);
+        return info.messageId;
+    } catch (error) {
+        console.error('[EMAIL] Failed to send email to', to, ':', error instanceof Error ? error.message : String(error));
+        // Re-throw so caller can handle it
+        throw error;
+    }
 }

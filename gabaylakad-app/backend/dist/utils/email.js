@@ -15,6 +15,13 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendResetEmail = void 0;
 const nodemailer_1 = __importDefault(require("nodemailer"));
 const email_config_1 = require("./email.config");
+// Helper function to add timeout to promises
+function withTimeout(promise, timeoutMs) {
+    return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error(`Email operation timed out after ${timeoutMs}ms`)), timeoutMs))
+    ]);
+}
 function sendResetEmail(to, verificationCode, type = 'register') {
     return __awaiter(this, void 0, void 0, function* () {
         // Use Gmail for both dev and prod
@@ -40,14 +47,24 @@ function sendResetEmail(to, verificationCode, type = 'register') {
                 <a href="${resetUrl}">Reset Password</a>`;
             text = `You requested a password reset.\nYour password reset code is: ${verificationCode}\nOr visit: ${resetUrl}`;
         }
-        const info = yield transporter.sendMail({
-            from: email_config_1.emailConfig.gmail.auth.user,
-            to,
-            subject,
-            text,
-            html,
-        });
-        return info.messageId;
+        try {
+            // Add 10 second timeout to email sending
+            const info = yield withTimeout(transporter.sendMail({
+                from: email_config_1.emailConfig.gmail.auth.user,
+                to,
+                subject,
+                text,
+                html,
+            }), 10000 // 10 second timeout
+            );
+            console.log('[EMAIL] Successfully sent to', to, 'MessageId:', info.messageId);
+            return info.messageId;
+        }
+        catch (error) {
+            console.error('[EMAIL] Failed to send email to', to, ':', error instanceof Error ? error.message : String(error));
+            // Re-throw so caller can handle it
+            throw error;
+        }
     });
 }
 exports.sendResetEmail = sendResetEmail;
