@@ -66,6 +66,11 @@ export default function HistoryPage() {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
+  // Set document title
+  useEffect(() => {
+    document.title = 'History | GabayLakad';
+  }, []);
+
   const TAB_STORAGE_KEY = 'historyTabIndex';
   const [tab, setTab] = useState(() => {
     const saved = localStorage.getItem(TAB_STORAGE_KEY);

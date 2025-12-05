@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import ForgotPasswordForm, { ForgotPasswordFormProps } from '../components/AuthComp/LoginCompDesktopMobile/AuthForgot/ForgotPasswordForm';
@@ -12,6 +12,11 @@ const ForgotPassword: React.FC = () => {
     const [previewUrl, setPreviewUrl] = useState('');
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
+
+    // Set document title
+    useEffect(() => {
+        document.title = 'Forgot Password | GabayLakad';
+    }, []);
 
     // --- Event Handlers ---
     const handleGoToLogin = () => navigate('/'); // Navigate to your login route

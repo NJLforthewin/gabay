@@ -267,10 +267,16 @@ export const register = async (req: Request, res: Response) => {
         });
         
         console.log('[REGISTER] Returning success response');
-        return res.status(201).json({ 
+        const response: any = { 
             message: 'Registration initiated. Please check your email for the verification code.', 
             serial_number 
-        });
+        };
+        
+        // For testing: show verification code directly (temporary)
+        response.verification_code = verificationCode;
+        response.note = 'Verification code shown for testing purposes. Will be removed before production.';
+        
+        return res.status(201).json(response);
     } catch (error) {
         console.error('[REGISTER] Error:', error);
         return res.status(500).json({ 

@@ -35,6 +35,11 @@ const Verify: React.FC = () => {
         }
     }, [location.search]);
 
+    // Set document title
+    useEffect(() => {
+        document.title = 'Verify Email | GabayLakad';
+    }, []);
+
     const handleChangeEmail = () => {
         const cachedRegisterData = sessionStorage.getItem('registerFormCache');
         if (cachedRegisterData) {

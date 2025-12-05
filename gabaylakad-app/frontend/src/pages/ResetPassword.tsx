@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 // Import the "design" component
@@ -21,6 +21,11 @@ const ResetPassword: React.FC = () => {
     const [successMsg, setSuccessMsg] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
     const [loading, setLoading] = useState(false);
+
+    // Set document title
+    useEffect(() => {
+        document.title = 'Reset Password | GabayLakad';
+    }, []);
 
     // --- Event Handlers ---
     const handleClickShowPassword = () => setShowPassword((show) => !show);

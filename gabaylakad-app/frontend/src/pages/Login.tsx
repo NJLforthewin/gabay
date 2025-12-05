@@ -24,6 +24,11 @@ const Login: React.FC = () => {
   const navigate = useNavigate();
   const { setUser } = useContext(UserContext);
 
+  // Set document title
+  useEffect(() => {
+    document.title = 'Login | GabayLakad';
+  }, []);
+
   // Clear registration cache when entering login page
   useEffect(() => {
     sessionStorage.removeItem('registerFormCache');

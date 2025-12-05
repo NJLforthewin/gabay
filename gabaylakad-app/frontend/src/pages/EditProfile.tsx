@@ -16,6 +16,16 @@ const EditProfile: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
 
+  // Set document title
+  useEffect(() => {
+    document.title = 'Edit Profile | GabayLakad';
+  }, []);
+
+  // Set document title
+  useEffect(() => {
+    document.title = 'Edit Profile | GabayLakad';
+  }, []);
+
   useEffect(() => {
     // Fetch profile data (simulate API call)
     async function fetchProfile() {

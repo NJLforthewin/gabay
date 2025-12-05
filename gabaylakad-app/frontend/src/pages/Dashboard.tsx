@@ -72,6 +72,11 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
   const isMobile = useIsMobile();
   const responsiveLayout = useResponsiveLayout();
 
+  // Set document title
+  useEffect(() => {
+    document.title = 'Dashboard | GabayLakad';
+  }, []);
+
   useEffect(() => {
     const calculateHeight = () => {
       const screenHeight = window.innerHeight;

@@ -47,6 +47,11 @@ const Profile: React.FC = () => {
       };
     }
   }, [isMobile]);
+
+  // Set document title
+  useEffect(() => {
+    document.title = 'Profile | GabayLakad';
+  }, []);
   const [profile, setProfile] = useState<UserType | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [mobileForm, setMobileForm] = useState<any>({});

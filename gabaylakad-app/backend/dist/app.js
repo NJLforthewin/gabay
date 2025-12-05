@@ -55,8 +55,24 @@ const activityRoutes_1 = __importDefault(require("./routes/activityRoutes"));
 const historyRoutes_1 = __importDefault(require("./routes/historyRoutes"));
 const waterRoutes_1 = __importDefault(require("./routes/waterRoutes"));
 const app = (0, express_1.default)();
-const allowedOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
-app.use((0, cors_1.default)({ origin: allowedOrigin, credentials: true, exposedHeaders: ['X-Refreshed-Token'] }));
+const allowedOrigins = [
+    process.env.FRONTEND_ORIGIN || 'http://localhost:3000',
+    'https://gabaylakad.online',
+    'https://www.gabaylakad.online',
+    'http://localhost:3000' // Development
+];
+app.use((0, cors_1.default)({
+    origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+        }
+        else {
+            callback(new Error('CORS not allowed'));
+        }
+    },
+    credentials: true,
+    exposedHeaders: ['X-Refreshed-Token']
+}));
 app.use(express_1.default.json());
 app.use((0, morgan_1.default)(':date[iso] :method :url :status :response-time ms'));
 const http_1 = require("http");
@@ -64,7 +80,7 @@ const socket_io_1 = require("socket.io");
 const server = (0, http_1.createServer)(app);
 const io = new socket_io_1.Server(server, {
     cors: {
-        origin: allowedOrigin,
+        origin: allowedOrigins,
         methods: ['GET', 'POST'],
         credentials: true
     }

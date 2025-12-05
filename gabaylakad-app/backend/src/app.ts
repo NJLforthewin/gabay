@@ -19,8 +19,23 @@ import historyRoutes from './routes/historyRoutes';
 import waterRoutes from './routes/waterRoutes';
 
 const app = express();
-const allowedOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
-app.use(cors({ origin: allowedOrigin, credentials: true, exposedHeaders: ['X-Refreshed-Token'] }));
+const allowedOrigins = [
+  process.env.FRONTEND_ORIGIN || 'http://localhost:3000',
+  'https://gabaylakad.online',  // Your real domain
+  'https://www.gabaylakad.online',  // www version
+  'http://localhost:3000'  // Development
+];
+app.use(cors({ 
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('CORS not allowed'));
+    }
+  },
+  credentials: true, 
+  exposedHeaders: ['X-Refreshed-Token'] 
+}));
 app.use(express.json());
 app.use(morgan(':date[iso] :method :url :status :response-time ms'));
 import { createServer } from 'http';
@@ -28,7 +43,7 @@ import { Server } from 'socket.io';
 const server = createServer(app);
 const io = new Server(server, {
     cors: {
-        origin: allowedOrigin,
+        origin: allowedOrigins,
         methods: ['GET', 'POST'],
         credentials: true
     }

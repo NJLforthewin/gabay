@@ -76,6 +76,11 @@ const Register: React.FC = () => {
         }
     }, []);
 
+    // Set document title
+    useEffect(() => {
+        document.title = 'Register | GabayLakad';
+    }, []);
+
     // --- HELPERS ---
     const isEmailValid = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     const isPhoneValid = (num: string) => /^\d{11}$/.test(num);

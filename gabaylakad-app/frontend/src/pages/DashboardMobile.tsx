@@ -29,6 +29,11 @@ const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
+  // Set document title
+  useEffect(() => {
+    document.title = 'Dashboard | GabayLakad';
+  }, []);
+
   useEffect(() => {
     // Try to get serial from user data first, then from storage
     const userSerial = safeUser?.serial_number;

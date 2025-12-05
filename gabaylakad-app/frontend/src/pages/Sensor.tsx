@@ -55,6 +55,11 @@ const Sensor: React.FC = () => {
   const [data, setData] = useState<SensorLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Set document title
+  useEffect(() => {
+    document.title = 'Sensor | GabayLakad';
+  }, []);
+
   // --- Data Fetching Logic (unchanged) ---
   useEffect(() => {
     let mounted = true;

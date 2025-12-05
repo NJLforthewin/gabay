@@ -71,6 +71,11 @@ const LocationPage: React.FC = () => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
   
+  // Set document title
+  useEffect(() => {
+    document.title = 'Location | GabayLakad';
+  }, []);
+  
   // Make Mapbox logo responsive when panel opens/closes or viewport resizes
   useEffect(() => {
     const updateLogoPosition = () => {
