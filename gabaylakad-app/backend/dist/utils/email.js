@@ -8,24 +8,41 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendResetEmail = void 0;
-const resend_1 = require("resend");
-// Initialize Resend with API key
-const resend = new resend_1.Resend(process.env.RESEND_API_KEY);
-if (process.env.RESEND_API_KEY) {
-    console.log('[EMAIL] Resend initialized');
-}
-else {
-    console.warn('[EMAIL] WARNING: RESEND_API_KEY not set - emails will fail');
+const nodemailer_1 = __importDefault(require("nodemailer"));
+// Initialize transporter
+let transporter = null;
+function initializeTransporter() {
+    if (transporter)
+        return transporter;
+    console.log('[EMAIL] Initializing Gmail SMTP transporter');
+    console.log('[EMAIL] HOST:', process.env.EMAIL_HOST || 'smtp.gmail.com');
+    console.log('[EMAIL] PORT:', process.env.EMAIL_PORT || '465');
+    console.log('[EMAIL] USER:', process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com');
+    const transportConfig = {
+        host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+        port: parseInt(process.env.EMAIL_PORT || '465'),
+        secure: true,
+        auth: {
+            user: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
+            pass: process.env.EMAIL_PASSWORD || 'srlnrfsgaajdqspt',
+        },
+    };
+    console.log('[EMAIL] Transport config:', {
+        host: transportConfig.host,
+        port: transportConfig.port,
+        secure: transportConfig.secure,
+    });
+    transporter = nodemailer_1.default.createTransport(transportConfig);
+    return transporter;
 }
 function sendResetEmail(to, verificationCode, type = 'register') {
-    var _a, _b;
     return __awaiter(this, void 0, void 0, function* () {
-        if (!process.env.RESEND_API_KEY) {
-            console.warn('[EMAIL] RESEND_API_KEY not configured - skipping email');
-            return 'sent-pending';
-        }
+        const transporter = initializeTransporter();
         let subject = 'Account Verification';
         let html = `<b>Your verification code is: ${verificationCode}</b>`;
         let text = `Your verification code is: ${verificationCode}`;
@@ -54,26 +71,22 @@ function sendResetEmail(to, verificationCode, type = 'register') {
         for (let attempt = 1; attempt <= maxRetries; attempt++) {
             try {
                 console.log(`[EMAIL] Attempt ${attempt}/${maxRetries} - Sending email to: ${to} Type: ${type}`);
-                const response = yield resend.emails.send({
-                    from: process.env.RESEND_FROM_EMAIL || 'noreply@gabaylakad.netlify.app',
+                const info = yield transporter.sendMail({
+                    from: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
                     to,
                     subject,
-                    html,
                     text,
+                    html,
                 });
-                if (response.error) {
-                    throw new Error(response.error.message);
-                }
                 console.log(`[EMAIL] Successfully sent to ${to} on attempt ${attempt}`);
-                console.log(`[EMAIL] Resend response ID: ${(_a = response.data) === null || _a === void 0 ? void 0 : _a.id}`);
-                return ((_b = response.data) === null || _b === void 0 ? void 0 : _b.id) || 'sent';
+                console.log(`[EMAIL] Response ID: ${info === null || info === void 0 ? void 0 : info.messageId}`);
+                return (info === null || info === void 0 ? void 0 : info.messageId) || 'sent';
             }
             catch (error) {
                 lastError = error;
                 const errorMsg = error instanceof Error ? error.message : String(error);
                 console.error(`[EMAIL] Attempt ${attempt} FAILED: ${errorMsg}`);
                 if (attempt < maxRetries) {
-                    // Wait before retrying (exponential backoff)
                     const waitTime = Math.pow(2, attempt - 1) * 1000;
                     console.log(`[EMAIL] Retrying in ${waitTime}ms...`);
                     yield new Promise(resolve => setTimeout(resolve, waitTime));

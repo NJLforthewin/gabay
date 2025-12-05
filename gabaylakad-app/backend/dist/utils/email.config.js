@@ -5,8 +5,8 @@ exports.emailConfig = {
     // Primary: Use environment variables (Gmail on production)
     primary: {
         host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-        port: parseInt(process.env.EMAIL_PORT || '587'),
-        secure: process.env.EMAIL_SECURE === 'true' ? true : false,
+        port: parseInt(process.env.EMAIL_PORT || '465'),
+        secure: process.env.EMAIL_SECURE === 'true' ? true : true,
         auth: {
             user: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
             pass: process.env.EMAIL_PASSWORD || 'srlnrfsgaajdqspt',
@@ -17,8 +17,8 @@ exports.emailConfig = {
     // Fallback: Gmail
     gmail: {
         host: 'smtp.gmail.com',
-        port: 587,
-        secure: false,
+        port: 465,
+        secure: true,
         auth: {
             user: 'johnchristiansancija0@gmail.com',
             pass: 'srlnrfsgaajdqspt',

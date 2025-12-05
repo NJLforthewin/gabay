@@ -1,19 +1,38 @@
-import { Resend } from 'resend';
+import nodemailer from 'nodemailer';
 
-// Initialize Resend with API key
-const resend = new Resend(process.env.RESEND_API_KEY);
+// Initialize transporter
+let transporter: any = null;
 
-if (process.env.RESEND_API_KEY) {
-    console.log('[EMAIL] Resend initialized');
-} else {
-    console.warn('[EMAIL] WARNING: RESEND_API_KEY not set - emails will fail');
+function initializeTransporter() {
+    if (transporter) return transporter;
+    
+    console.log('[EMAIL] Initializing Gmail SMTP transporter');
+    console.log('[EMAIL] HOST:', process.env.EMAIL_HOST || 'smtp.gmail.com');
+    console.log('[EMAIL] PORT:', process.env.EMAIL_PORT || '465');
+    console.log('[EMAIL] USER:', process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com');
+    
+    const transportConfig: any = {
+        host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+        port: parseInt(process.env.EMAIL_PORT || '465'),
+        secure: true,
+        auth: {
+            user: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
+            pass: process.env.EMAIL_PASSWORD || 'srlnrfsgaajdqspt',
+        },
+    };
+    
+    console.log('[EMAIL] Transport config:', { 
+        host: transportConfig.host,
+        port: transportConfig.port,
+        secure: transportConfig.secure,
+    });
+    
+    transporter = nodemailer.createTransport(transportConfig);
+    return transporter;
 }
 
 export async function sendResetEmail(to: string, verificationCode: string, type: 'register' | 'reset' = 'register') {
-    if (!process.env.RESEND_API_KEY) {
-        console.warn('[EMAIL] RESEND_API_KEY not configured - skipping email');
-        return 'sent-pending';
-    }
+    const transporter = initializeTransporter();
 
     let subject = 'Account Verification';
     let html = `<b>Your verification code is: ${verificationCode}</b>`;
@@ -46,21 +65,17 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
         try {
             console.log(`[EMAIL] Attempt ${attempt}/${maxRetries} - Sending email to: ${to} Type: ${type}`);
             
-            const response = await resend.emails.send({
-                from: process.env.RESEND_FROM_EMAIL || 'noreply@gabaylakad.netlify.app',
+            const info = await transporter.sendMail({
+                from: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
                 to,
                 subject,
-                html,
                 text,
-            });
-
-            if (response.error) {
-                throw new Error(response.error.message);
-            }
+                html,
+            }) as any;
             
             console.log(`[EMAIL] Successfully sent to ${to} on attempt ${attempt}`);
-            console.log(`[EMAIL] Resend response ID: ${response.data?.id}`);
-            return response.data?.id || 'sent';
+            console.log(`[EMAIL] Response ID: ${info?.messageId}`);
+            return info?.messageId || 'sent';
             
         } catch (error) {
             lastError = error;
