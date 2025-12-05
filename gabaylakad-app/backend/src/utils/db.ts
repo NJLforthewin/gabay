@@ -82,8 +82,26 @@ export const query = async (sql: string, params?: any[]) => {
 
     const connection = await pool.getConnection();
     try {
-        const [rows, meta]: any = await connection.execute(sql, params);
-        return { rows, insertId: meta?.insertId || null };
+        const [result, meta]: any = await connection.execute(sql, params);
+        
+        // mysql2 returns different things based on query type:
+        // - SELECT: result is an array of rows, meta is metadata
+        // - INSERT/UPDATE/DELETE: result is ResultSetHeader (with insertId), meta is undefined
+        
+        let rows: any[] = [];
+        let insertId: number | null = null;
+        
+        if (result && typeof result === 'object' && 'insertId' in result) {
+            // This is INSERT/UPDATE/DELETE - result is ResultSetHeader
+            insertId = result.insertId || null;
+            rows = [];
+        } else if (Array.isArray(result)) {
+            // This is SELECT - result is an array of rows
+            rows = result;
+            insertId = null;
+        }
+        
+        return { rows, insertId };
     } catch (err: any) {
         if (err.code === 'ETIMEDOUT' || err.code === 'ECONNREFUSED') {
             console.error('[DB-TS] Connection timeout/refused:', err.code);

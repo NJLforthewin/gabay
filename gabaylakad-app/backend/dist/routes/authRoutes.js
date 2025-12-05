@@ -9,6 +9,7 @@ router.post('/refresh-token', authController_1.handleRefreshToken);
 router.post('/logout', authController_1.logout);
 router.post('/register', authController_1.register);
 router.post('/verify', authController_1.verifyEmail);
+router.post('/check-device', authController_1.checkDevice);
 router.post('/forgot-password', authController_1.forgotPassword);
 router.post('/reset-password', authController_1.resetPassword);
 router.post('/change-password', authMiddleware_1.authenticateToken, authController_1.changePassword);

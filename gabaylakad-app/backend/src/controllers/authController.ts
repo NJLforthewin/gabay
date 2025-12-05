@@ -8,6 +8,36 @@ import { query } from '../utils/db';
 import { sendResetEmail } from '../utils/email';
 import { blacklistToken, setSession, getSession, deleteSession } from '../utils/redisHelpers';
 
+export const checkDevice = async (req: Request, res: Response) => {
+    const { serial_number } = req.body;
+    
+    if (!serial_number) {
+        return res.status(400).json({ message: 'Device serial number is required' });
+    }
+    
+    try {
+        // Check if device exists
+        const deviceRes = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
+        const deviceRows = Array.isArray(deviceRes.rows) ? (deviceRes.rows as any[]) : [];
+        
+        if (deviceRows.length === 0) {
+            return res.status(200).json({ exists: false, inUse: false });
+        }
+        
+        const deviceId = deviceRows[0].device_id;
+        
+        // Check if device is already assigned to a verified user
+        const userRes = await query('SELECT user_id FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
+        const userRows = Array.isArray(userRes.rows) ? (userRes.rows as any[]) : [];
+        const inUse = userRows.length > 0;
+        
+        return res.status(200).json({ exists: true, inUse });
+    } catch (err) {
+        console.error('[CHECK-DEVICE] Error:', err);
+        return res.status(500).json({ message: 'Device check failed', error: err });
+    }
+};
+
 export const changePassword = async (req: AuthRequest, res: Response) => {
     const userId = req.user?.userId;
     const { currentPassword, newPassword } = req.body;
@@ -91,6 +121,16 @@ export const login = async (req: Request, res: Response) => {
             return res.status(401).json({ message: 'Incorrect password!', token: null });
         }
         
+        // CRITICAL: User MUST have device_id assigned - this happens during email verification
+        if (!user.device_id) {
+            console.error(`[LOGIN] ❌ CRITICAL: User ${user.user_id} (${user.email}) has no device_id assigned!`);
+            console.error(`[LOGIN] User must complete email verification with a valid device serial.`);
+            return res.status(403).json({ 
+                message: 'Your account is not properly registered. Please contact support or re-register.',
+                token: null 
+            });
+        }
+        
         // Fetch device serial number
         let deviceSerial = null;
         let deviceId = null;
@@ -101,24 +141,15 @@ export const login = async (req: Request, res: Response) => {
                 const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
                 if (deviceRows.length > 0) {
                     deviceSerial = (deviceRows[0] as any).serial_number;
+                    console.log(`[LOGIN] Device found: user_id=${user.user_id}, device_id=${deviceId}, serial=${deviceSerial}`);
                 }
             } catch (deviceErr) {
-                // Silent fail - device serial is optional
+                console.error(`[LOGIN] Error fetching device serial:`, deviceErr);
             }
         } else {
-            // Fallback: try to get any active device from the device table
-            try {
-                const deviceRes = await query('SELECT device_id, serial_number FROM device WHERE is_active = 1 LIMIT 1', []);
-                const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
-                if (deviceRows.length > 0) {
-                    deviceId = deviceRows[0].device_id;
-                    deviceSerial = (deviceRows[0] as any).serial_number;
-                    // Update user's device_id in database
-                    await query('UPDATE user SET device_id = ? WHERE user_id = ?', [deviceId, user.user_id]);
-                }
-            } catch (fallbackErr) {
-                // Silent fail - device assignment is optional
-            }
+            // User must have completed registration and email verification to have a device_id
+            // Do NOT assign a default device - this was causing the GL001 bug
+            console.warn(`[LOGIN] User ${user.user_id} (${user.email}) has no device_id assigned. They may not have completed email verification.`);
         }
         
         const token = jwt.sign({ userId: user.user_id, email: user.email }, process.env.JWT_SECRET || 'your_secret_key', { expiresIn: '10m' });
@@ -203,6 +234,17 @@ export const register = async (req: Request, res: Response) => {
         return res.status(400).json({ message: 'Invalid email format.' });
     }
 
+    // Serial number format validation: Must be GL001 to GL050 (50 devices only)
+    const serialRegex = /^GL(\d{3})$/;
+    const serialMatch = serial_number.toUpperCase().match(serialRegex);
+    if (!serialMatch) {
+        return res.status(400).json({ message: 'Invalid device serial format. Must be GL001 to GL050.' });
+    }
+    const serialNum = parseInt(serialMatch[1], 10);
+    if (serialNum < 1 || serialNum > 50) {
+        return res.status(400).json({ message: 'Device serial must be between GL001 and GL050. Only 50 devices available.' });
+    }
+
     try {
         console.log('[REGISTER] Checking email existence...');
         // Check if email is already registered (verified users only)
@@ -216,16 +258,20 @@ export const register = async (req: Request, res: Response) => {
         }
 
         console.log('[REGISTER] Checking serial number...');
-        // Check if serial number is already in use by a verified user
+        // Check if serial number exists in database
         const deviceRes = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
         const deviceRows = Array.isArray(deviceRes.rows) ? (deviceRes.rows as any[]) : [];
-        if (deviceRows.length > 0) {
-            const deviceId = deviceRows[0].device_id;
-            const userRes = await query('SELECT user_id FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
-            const userRows = Array.isArray(userRes.rows) ? (userRes.rows as any[]) : [];
-            if (userRows.length > 0) {
-                return res.status(409).json({ message: 'This device serial number is already in use by another account.' });
-            }
+        
+        if (deviceRows.length === 0) {
+            return res.status(404).json({ message: `Device with serial number ${serial_number} does not exist in the system.` });
+        }
+
+        // Check if serial number is already in use by a verified user
+        const deviceId = deviceRows[0].device_id;
+        const userRes = await query('SELECT user_id FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
+        const userRows = Array.isArray(userRes.rows) ? (userRes.rows as any[]) : [];
+        if (userRows.length > 0) {
+            return res.status(409).json({ message: 'This device serial number is already in use by another account.' });
         }
 
         console.log('[REGISTER] Generating verification code and hashing password...');
@@ -287,9 +333,10 @@ export const register = async (req: Request, res: Response) => {
             serial_number 
         };
         
-        // For testing: show verification code directly (temporary)
-        response.verification_code = verificationCode;
-        response.note = 'Verification code shown for testing purposes. Will be removed before production.';
+        // Development Only: Include verification code in response for local testing
+        if (process.env.NODE_ENV === 'development') {
+            response.verificationCode = verificationCode;
+        }
         
         return res.status(201).json(response);
     } catch (error) {
@@ -303,14 +350,24 @@ export const register = async (req: Request, res: Response) => {
 export const verifyEmail = async (req: Request, res: Response) => {
     const { email, code, serial_number } = req.body;
     const normalizedEmail = email.trim().toLowerCase();
+    
+    console.log(`[VERIFY] Starting email verification: email=${normalizedEmail}, serial=${serial_number}`);
 
     if (!normalizedEmail || !code || !serial_number) {
+        console.error(`[VERIFY] Missing required fields`);
+        return res.status(400).json({ message: 'Please provide email, code, and serial number.' });
+    }
+
+    if (!normalizedEmail || !code || !serial_number) {
+        console.error(`[VERIFY] Missing required fields: email=${!!normalizedEmail}, code=${!!code}, serial=${!!serial_number}`);
         return res.status(400).json({ message: 'Please provide email, code, and serial number.' });
     }
 
     try {
         // Get registration data from Redis
         const registrationData = await getSession(`registration:${normalizedEmail}`);
+        
+        console.log(`[VERIFY] Registration data found: ${registrationData ? 'YES' : 'NO'}`);
         
         if (!registrationData) {
             return res.status(400).json({ message: 'Registration session expired. Please register again.' });
@@ -348,6 +405,13 @@ export const verifyEmail = async (req: Request, res: Response) => {
         );
 
         const userId = (insertResult as any).insertId;
+        
+        if (!userId) {
+            console.error(`[VERIFY] ❌ User insertion failed!`);
+            return res.status(500).json({ message: 'Failed to create user account' });
+        }
+        
+        console.log(`[VERIFY] ✓ User created: userId=${userId}`);
 
         // Register the device after user creation
         const existingDevice = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
@@ -356,13 +420,29 @@ export const verifyEmail = async (req: Request, res: Response) => {
         let deviceId: number;
         if (deviceRows.length > 0) {
             deviceId = deviceRows[0].device_id;
+            console.log(`[VERIFY] Device found in database: serial=${serial_number}, device_id=${deviceId}`);
+            
+            // Check if this device is already assigned to another verified user
+            const existingUserRes = await query('SELECT user_id, email FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
+            const existingUsers = Array.isArray(existingUserRes.rows) ? (existingUserRes.rows as any[]) : [];
+            
+            if (existingUsers.length > 0) {
+                console.error(`[VERIFY] Device already in use: serial=${serial_number}, existing_user=${existingUsers[0].email}`);
+                // Delete the user we just created since the device is taken
+                await query('DELETE FROM user WHERE user_id = ?', [userId]);
+                return res.status(409).json({ 
+                    message: `Device serial ${serial_number} is already assigned to another verified user.` 
+                });
+            }
         } else {
             const deviceResult = await query('INSERT INTO device (serial_number) VALUES (?)', [serial_number]);
             deviceId = (deviceResult as any).insertId;
+            console.log(`[VERIFY] Device created: serial=${serial_number}, device_id=${deviceId}`);
         }
 
         // Associate device with user
         await query('UPDATE user SET device_id = ? WHERE user_id = ?', [deviceId, userId]);
+        console.log(`[VERIFY] ✓ User linked to device: userId=${userId}, deviceId=${deviceId}`);
 
         // Delete registration data from Redis
         await deleteSession(`registration:${normalizedEmail}`);

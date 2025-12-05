@@ -88,19 +88,19 @@ export const dashboard = async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ message: 'User not found' });
     }
     // Look up device serial number if device_id exists
-    let device_serial_number = null;
+    let serial_number = null;
     if (user && user.device_id) {
       try {
         const deviceRes = await query('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
         const deviceRows = Array.isArray(deviceRes.rows) ? (deviceRes.rows as import('mysql2').RowDataPacket[]) : [];
         if (deviceRows.length > 0) {
-          device_serial_number = deviceRows[0].serial_number;
+          serial_number = deviceRows[0].serial_number;
         }
       } catch (err) {
         console.error('[DASHBOARD] Error fetching device serial number:', err);
       }
     }
-    (user as any).device_serial_number = device_serial_number;
+    (user as any).serial_number = serial_number;
     // Example: Get recent history (limit 5)
   let recent: { action: string; date: string }[] = [];
     try {
@@ -166,7 +166,8 @@ export const getUserProfile = async (req: AuthRequest, res: Response) => {
     
     res.json({
       ...user,
-      serial_number,
+      deviceSerial: serial_number,  // Use deviceSerial to match login endpoint
+      serial_number,                 // Keep for backwards compatibility
       password_changed_at: user.password_changed_at || null
     });
   } catch (error) {

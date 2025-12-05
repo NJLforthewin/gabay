@@ -96,8 +96,7 @@ export const getLocationHistoryBySerial = async (req: AuthRequest, res: Response
     try {
         // Always join device table to get serial_number
         const sql = `SELECT ll.*, d.serial_number FROM location_log ll LEFT JOIN device d ON ll.device_id = d.device_id WHERE d.serial_number = ? ORDER BY ll.timestamp DESC LIMIT 100`;
-        const queryResult = await pool.query(sql, [serial_number]);
-        const rows = Array.isArray(queryResult[0]) ? queryResult[0] : [];
+        const [rows]: [any[], any] = await pool.query(sql, [serial_number]);
         // Ensure every row has serial_number from device table
         const mapped = rows.map((row: any) => ({
             ...row,
@@ -114,7 +113,6 @@ export const getLocationHistoryBySerial = async (req: AuthRequest, res: Response
 export const getLocationLogs = async (req: AuthRequest, res: Response) => {
     // Query params: startDate, endDate, deviceId, eventType
     const { startDate, endDate, deviceId, eventType } = req.query;
-    const pool = require('../../db/db').default;
     let queryStr = 'SELECT ll.*, d.serial_number FROM location_log ll LEFT JOIN device d ON ll.device_id = d.device_id WHERE 1=1';
     const params: any[] = [];
     if (deviceId) {
@@ -131,8 +129,7 @@ export const getLocationLogs = async (req: AuthRequest, res: Response) => {
     }
     queryStr += ' ORDER BY ll.timestamp DESC LIMIT 100';
     try {
-        const queryResult = await pool.query(queryStr, params);
-        const rows = Array.isArray(queryResult[0]) ? queryResult[0] : [];
+        const [rows] = await pool.query(queryStr, params);
         res.json({ success: true, data: rows });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Failed to fetch location logs', error });

@@ -88,8 +88,23 @@ const query = (sql, params) => __awaiter(void 0, void 0, void 0, function* () {
     }
     const connection = yield pool.getConnection();
     try {
-        const [rows, meta] = yield connection.execute(sql, params);
-        return { rows, insertId: (meta === null || meta === void 0 ? void 0 : meta.insertId) || null };
+        const [result, meta] = yield connection.execute(sql, params);
+        // mysql2 returns different things based on query type:
+        // - SELECT: result is an array of rows, meta is metadata
+        // - INSERT/UPDATE/DELETE: result is ResultSetHeader (with insertId), meta is undefined
+        let rows = [];
+        let insertId = null;
+        if (result && typeof result === 'object' && 'insertId' in result) {
+            // This is INSERT/UPDATE/DELETE - result is ResultSetHeader
+            insertId = result.insertId || null;
+            rows = [];
+        }
+        else if (Array.isArray(result)) {
+            // This is SELECT - result is an array of rows
+            rows = result;
+            insertId = null;
+        }
+        return { rows, insertId };
     }
     catch (err) {
         if (err.code === 'ETIMEDOUT' || err.code === 'ECONNREFUSED') {

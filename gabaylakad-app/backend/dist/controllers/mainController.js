@@ -80,20 +80,20 @@ const dashboard = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
             return res.status(404).json({ message: 'User not found' });
         }
         // Look up device serial number if device_id exists
-        let device_serial_number = null;
+        let serial_number = null;
         if (user && user.device_id) {
             try {
                 const deviceRes = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
                 const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
                 if (deviceRows.length > 0) {
-                    device_serial_number = deviceRows[0].serial_number;
+                    serial_number = deviceRows[0].serial_number;
                 }
             }
             catch (err) {
                 console.error('[DASHBOARD] Error fetching device serial number:', err);
             }
         }
-        user.device_serial_number = device_serial_number;
+        user.serial_number = serial_number;
         // Example: Get recent history (limit 5)
         let recent = [];
         try {
@@ -157,7 +157,8 @@ const getUserProfile = (req, res) => __awaiter(void 0, void 0, void 0, function*
             serial_number = ((_e = deviceRows[0]) === null || _e === void 0 ? void 0 : _e.serial_number) || null;
         }
         console.log(`[PROFILE-API] ✓ SUCCESS | UserId: ${userId} | Email: ${userEmail} | Name: ${user.first_name} ${user.last_name} | Serial: ${serial_number}`);
-        res.json(Object.assign(Object.assign({}, user), { serial_number, password_changed_at: user.password_changed_at || null }));
+        res.json(Object.assign(Object.assign({}, user), { deviceSerial: serial_number, // Use deviceSerial to match login endpoint
+            serial_number, password_changed_at: user.password_changed_at || null }));
     }
     catch (error) {
         console.error(`[PROFILE-API] ❌ DATABASE ERROR | UserId: ${userId} | Email: ${userEmail} | Error:`, error);

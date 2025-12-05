@@ -89,8 +89,7 @@ const getLocationHistoryBySerial = (req, res) => __awaiter(void 0, void 0, void 
     try {
         // Always join device table to get serial_number
         const sql = `SELECT ll.*, d.serial_number FROM location_log ll LEFT JOIN device d ON ll.device_id = d.device_id WHERE d.serial_number = ? ORDER BY ll.timestamp DESC LIMIT 100`;
-        const queryResult = yield db_1.default.query(sql, [serial_number]);
-        const rows = Array.isArray(queryResult[0]) ? queryResult[0] : [];
+        const [rows] = yield db_1.default.query(sql, [serial_number]);
         // Ensure every row has serial_number from device table
         const mapped = rows.map((row) => {
             var _a;
@@ -108,7 +107,6 @@ exports.getLocationHistoryBySerial = getLocationHistoryBySerial;
 const getLocationLogs = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     // Query params: startDate, endDate, deviceId, eventType
     const { startDate, endDate, deviceId, eventType } = req.query;
-    const pool = require('../../db/db').default;
     let queryStr = 'SELECT ll.*, d.serial_number FROM location_log ll LEFT JOIN device d ON ll.device_id = d.device_id WHERE 1=1';
     const params = [];
     if (deviceId) {
@@ -125,8 +123,7 @@ const getLocationLogs = (req, res) => __awaiter(void 0, void 0, void 0, function
     }
     queryStr += ' ORDER BY ll.timestamp DESC LIMIT 100';
     try {
-        const queryResult = yield pool.query(queryStr, params);
-        const rows = Array.isArray(queryResult[0]) ? queryResult[0] : [];
+        const [rows] = yield db_1.default.query(queryStr, params);
         res.json({ success: true, data: rows });
     }
     catch (error) {
