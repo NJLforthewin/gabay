@@ -68,7 +68,6 @@ export async function sendResetEmail(to: string, verificationCode: string, type:
             console.error(`[EMAIL] Attempt ${attempt} FAILED: ${errorMsg}`);
             
             if (attempt < maxRetries) {
-                // Wait before retrying (exponential backoff)
                 const waitTime = Math.pow(2, attempt - 1) * 1000;
                 console.log(`[EMAIL] Retrying in ${waitTime}ms...`);
                 await new Promise(resolve => setTimeout(resolve, waitTime));
