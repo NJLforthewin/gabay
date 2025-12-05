@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { login, register, forgotPassword, resetPassword, verifyEmail, logout, handleRefreshToken, changePassword } from '../controllers/authController';
+import { login, register, forgotPassword, resetPassword, verifyEmail, logout, handleRefreshToken, changePassword, getTestVerificationCode } from '../controllers/authController';
 import { authenticateToken } from '../middleware/authMiddleware';
 
 const router = Router();
@@ -12,4 +12,5 @@ router.post('/verify', verifyEmail);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
 router.post('/change-password', authenticateToken, changePassword);
+router.get('/test-verification-code', getTestVerificationCode);  // Development only
 export default router;

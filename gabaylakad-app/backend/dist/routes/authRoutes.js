@@ -12,4 +12,5 @@ router.post('/verify', authController_1.verifyEmail);
 router.post('/forgot-password', authController_1.forgotPassword);
 router.post('/reset-password', authController_1.resetPassword);
 router.post('/change-password', authMiddleware_1.authenticateToken, authController_1.changePassword);
+router.get('/test-verification-code', authController_1.getTestVerificationCode); // Development only
 exports.default = router;

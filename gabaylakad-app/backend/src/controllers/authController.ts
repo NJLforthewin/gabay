@@ -406,3 +406,47 @@ export const resetPassword = async (req: Request, res: Response) => {
         return res.status(400).json({ message: 'Invalid or expired token', error });
     }
 }
+
+// TEST ENDPOINT: Get verification code for testing (development only)
+export const getTestVerificationCode = async (req: Request, res: Response) => {
+    // Only allow in development mode
+    if (process.env.NODE_ENV === 'production') {
+        return res.status(403).json({ message: 'This endpoint is not available in production' });
+    }
+
+    const { email } = req.query;
+    if (!email || typeof email !== 'string') {
+        return res.status(400).json({ message: 'Email query parameter is required' });
+    }
+
+    try {
+        const normalizedEmail = email.trim().toLowerCase();
+        console.log('[TEST] Retrieving verification code for:', normalizedEmail);
+
+        // Get registration data from Redis
+        const registrationData = await getSession(`registration:${normalizedEmail}`);
+        
+        if (!registrationData) {
+            return res.status(404).json({ 
+                message: 'No pending registration found for this email',
+                email: normalizedEmail 
+            });
+        }
+
+        const data = JSON.parse(registrationData) as any;
+        console.log('[TEST] Retrieved verification code:', data.verification_code);
+
+        return res.status(200).json({
+            message: 'Verification code retrieved (TEST MODE ONLY)',
+            email: normalizedEmail,
+            verification_code: data.verification_code,
+            expires_in_hours: 24
+        });
+    } catch (error) {
+        console.error('[TEST] Error retrieving verification code:', error);
+        return res.status(500).json({ 
+            message: 'Error retrieving verification code', 
+            error: error instanceof Error ? error.message : String(error)
+        });
+    }
+}
