@@ -31,6 +31,8 @@ function initializeTransporter() {
             user: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
             pass: process.env.EMAIL_PASSWORD || 'srlnrfsgaajdqspt',
         },
+        connectionTimeout: 10000,
+        socketTimeout: 10000, // 10 seconds max for socket operations
     };
     console.log('[EMAIL] Transport config:', {
         host: transportConfig.host,
@@ -71,13 +73,16 @@ function sendResetEmail(to, verificationCode, type = 'register') {
         for (let attempt = 1; attempt <= maxRetries; attempt++) {
             try {
                 console.log(`[EMAIL] Attempt ${attempt}/${maxRetries} - Sending email to: ${to} Type: ${type}`);
-                const info = yield transporter.sendMail({
+                // Wrap sendMail in a timeout to prevent hanging
+                const sendMailPromise = transporter.sendMail({
                     from: process.env.EMAIL_USER || 'johnchristiansancija0@gmail.com',
                     to,
                     subject,
                     text,
                     html,
                 });
+                const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Email send timeout after 15 seconds')), 15000));
+                const info = yield Promise.race([sendMailPromise, timeoutPromise]);
                 console.log(`[EMAIL] Successfully sent to ${to} on attempt ${attempt}`);
                 console.log(`[EMAIL] Response ID: ${info === null || info === void 0 ? void 0 : info.messageId}`);
                 return (info === null || info === void 0 ? void 0 : info.messageId) || 'sent';
