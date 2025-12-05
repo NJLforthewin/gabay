@@ -245,13 +245,15 @@ const register = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         yield (0, redisHelpers_1.setSession)(`registration:${normalizedEmail}`, JSON.stringify(registrationData), 86400);
         console.log('[REGISTER] Registration data stored in Redis');
         console.log('[REGISTER] Sending verification email to:', normalizedEmail);
-        // Send verification email asynchronously (non-blocking)
-        // Don't wait for email to complete - it might timeout on slow connections
-        (0, email_1.sendResetEmail)(normalizedEmail, verificationCode)
-            .then(() => console.log('[REGISTER] Verification email sent successfully'))
-            .catch((err) => {
-            console.error('[REGISTER] Verification email failed:', err.message);
-            // Still log it but don't block the registration response
+        // Send verification email completely asynchronously in background
+        // Queue email send for next event loop iteration to not block response
+        setImmediate(() => {
+            (0, email_1.sendResetEmail)(normalizedEmail, verificationCode)
+                .then(() => console.log('[REGISTER] Verification email sent successfully'))
+                .catch((err) => {
+                console.error('[REGISTER] Verification email failed:', err.message);
+                // Still log it but don't block the registration response
+            });
         });
         console.log('[REGISTER] Returning success response');
         return res.status(201).json({
