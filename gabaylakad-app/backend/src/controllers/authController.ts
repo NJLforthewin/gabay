@@ -229,8 +229,23 @@ export const register = async (req: Request, res: Response) => {
         }
 
         console.log('[REGISTER] Generating verification code and hashing password...');
-        // Generate verification code and hash password
-        const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+        // Check if there's already a pending registration for this email (within 24 hours)
+        let verificationCode: string;
+        let isDuplicateAttempt = false;
+        let existingRegistrationData = await getSession(`registration:${normalizedEmail}`);
+        
+        if (existingRegistrationData) {
+            // Registration already pending - reuse the same verification code
+            const existingData = JSON.parse(existingRegistrationData) as any;
+            verificationCode = existingData.verification_code;
+            isDuplicateAttempt = true;
+            console.log('[REGISTER] Reusing existing verification code for pending registration');
+        } else {
+            // New registration - generate new code
+            verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+            console.log('[REGISTER] Generated new verification code');
+        }
+        
         const hashedPassword = await bcrypt.hash(password, 10);
         
         // Store registration data in Redis temporarily (24 hours expiration)
