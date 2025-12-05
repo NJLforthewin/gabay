@@ -214,12 +214,20 @@ export default function HistoryPage() {
         const deviceId = profile.device_id || profile.data?.device_id;
         let serialNumber = profile.serial_number || profile.data?.serial_number;
         
+        // CRITICAL: Serial number from profile is REQUIRED
         if (!serialNumber) {
+          // Try storage as last resort
           serialNumber = sessionStorage.getItem('deviceSerial') || localStorage.getItem('deviceSerial');
+          if (!serialNumber) {
+            console.error('[History] ❌ CRITICAL: Serial number not available from profile or storage!');
+          }
+        } else {
+          console.log('[History] ✓ Serial from profile:', serialNumber);
         }
         
         if (!deviceId && !serialNumber) {
-          // No device assigned, set empty data silently
+          // No device assigned and no serial - cannot proceed
+          console.error('[History] ❌ No device or serial available');
           setSensorLogs([]);
           setEmergencyHistory([]);
           setLocationTracking([]);
@@ -387,24 +395,80 @@ export default function HistoryPage() {
         overflow: 'hidden',
         transition: 'background-color 0.2s ease' // Smooth transition when theme changes
     }}>
-      {/* 1. HEADER & CONTROLS */}
+      {/* 1. HEADER WITH SUMMARY CARDS & CONTROLS */}
       <Stack
         direction={{ xs: "column", md: "row" }}
         justifyContent="space-between"
-        alignItems={{ xs: "flex-start", md: "center" }}
+        alignItems={{ xs: "flex-start", md: "flex-start" }}
         spacing={{ xs: 2, md: 3 }}
         sx={{ mb: 3, flexShrink: 0 }}
       >
-        <Box>
-          <Typography variant="h4" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', letterSpacing: '-0.02em', fontSize: { xs: '1.5rem', sm: '2rem', md: '2.5rem' } }}>
-            History
-          </Typography>
-          <Typography variant="body2" sx={{ mt: 0.5, color: 'text.secondary' }}>
-            Logs and timeline analysis
-          </Typography>
+        {/* LEFT: Summary Cards Grid */}
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
+            gap: { xs: 1.5, sm: 2 },
+            flex: 1,
+            width: '100%',
+            minHeight: { xs: 'auto', sm: 140 },
+          }}
+        >
+          {/* Show 4 cards always - merged skeleton and loaded state */}
+          {(() => {
+            // Default cards for skeleton state
+            const displayCards = summaryCards.length > 0 ? summaryCards : [
+              { num: '', label: 'Peak Activity Time', subtitle: '(-- events)', isLoading: loading },
+              { num: '', label: 'Avg Daily Distance', subtitle: '(-- km total)', isLoading: loading },
+              { num: '', label: 'Most Frequent Location', subtitle: '(-- visits)', isLoading: loading },
+              { num: '', label: 'Device Uptime', subtitle: '(--/-- days)', isLoading: loading },
+            ];
+
+            return displayCards.map((card, i) => (
+              <Paper
+                key={i}
+                elevation={0}
+                sx={{
+                  p: { xs: 2, sm: 2.5 },
+                  borderRadius: { xs: '16px', sm: '20px' },
+                  bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
+                  boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.03)',
+                  border: isDark ? '1px solid rgba(255,255,255,0.1)' : 'none',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'center',
+                  height: { xs: 'auto', sm: '100%' },
+                  minHeight: { xs: '100px', sm: 110 },
+                  maxHeight: { xs: 'none', sm: 110 } // Prevent growth on tablet+ only
+                }}
+              >
+                {/* Value - Shows skeleton or actual value, no animation */}
+                {card.num ? (
+                  <Typography variant="h4" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', letterSpacing: '-1px', fontSize: { xs: '1.25rem', sm: '1.5rem', md: '2rem' } }}>
+                    {card.num}
+                  </Typography>
+                ) : (
+                  <Box sx={{ width: '60%', height: { xs: 28, sm: 36 }, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)', mb: 1 }} />
+                )}
+                
+                {/* Label - Always Visible, Never Changes */}
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', mt: 0.5, display: 'block', fontSize: { xs: '0.6rem', sm: '0.65rem', md: '0.75rem' }, flexShrink: 0, lineHeight: 1.2 }}>
+                  {card.label}
+                </Typography>
+                
+                {/* Subtitle - Always Visible, Changes with data */}
+                {card.subtitle && (
+                  <Typography variant="caption" sx={{ color: IOS_BLUE, fontWeight: 600, fontSize: { xs: '0.55rem', sm: '0.6rem', md: '0.7rem' }, flexShrink: 0, lineHeight: 1.2 }}>
+                    {card.subtitle}
+                  </Typography>
+                )}
+              </Paper>
+            ));
+          })()}
         </Box>
 
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 1.5 }} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ width: { xs: '100%', md: 'auto' }, overflowX: 'auto' }}>
+        {/* RIGHT: Date Controls */}
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 1.5 }} alignItems={{ xs: 'stretch', sm: 'flex-start' }} sx={{ width: { xs: '100%', md: 'auto' }, flexShrink: 0, overflowX: 'auto' }}>
           <TextField
             type="date"
             size="small"
@@ -443,76 +507,13 @@ export default function HistoryPage() {
         </Stack>
       </Stack>
 
-      {/* 2. SUMMARY WIDGETS (2x2 Grid on Mobile, 1x4 on Desktop) - Fixed height, no movement, no label reload */}
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
-          gap: { xs: 1.5, sm: 2 },
-          mb: 3,
-          flexShrink: 0,
-          minHeight: { xs: 'auto', sm: 140 }, // Auto on mobile, fixed on tablet+
-        }}
-      >
-        {/* Show 4 cards always - merged skeleton and loaded state */}
-        {(() => {
-          // Default cards for skeleton state
-          const displayCards = summaryCards.length > 0 ? summaryCards : [
-            { num: '', label: 'Peak Activity Time', subtitle: '(-- events)', isLoading: loading },
-            { num: '', label: 'Avg Daily Distance', subtitle: '(-- km total)', isLoading: loading },
-            { num: '', label: 'Most Frequent Location', subtitle: '(-- visits)', isLoading: loading },
-            { num: '', label: 'Device Uptime', subtitle: '(--/-- days)', isLoading: loading },
-          ];
-
-          return displayCards.map((card, i) => (
-            <Paper
-              key={i}
-              elevation={0}
-              sx={{
-                p: { xs: 2, sm: 2.5 },
-                borderRadius: { xs: '16px', sm: '20px' },
-                bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
-                boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.03)',
-                border: isDark ? '1px solid rgba(255,255,255,0.1)' : 'none',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                height: { xs: 'auto', sm: '100%' },
-                minHeight: { xs: '100px', sm: 110 },
-                maxHeight: { xs: 'none', sm: 110 } // Prevent growth on tablet+ only
-              }}
-            >
-              {/* Value - Shows skeleton or actual value, no animation */}
-              {card.num ? (
-                <Typography variant="h4" fontWeight={800} sx={{ color: isDark ? '#FFF' : '#1C1C1E', letterSpacing: '-1px', fontSize: { xs: '1.25rem', sm: '1.5rem', md: '2rem' } }}>
-                  {card.num}
-                </Typography>
-              ) : (
-                <Box sx={{ width: '60%', height: { xs: 28, sm: 36 }, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)', mb: 1 }} />
-              )}
-              
-              {/* Label - Always Visible, Never Changes */}
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', mt: 0.5, display: 'block', fontSize: { xs: '0.6rem', sm: '0.65rem', md: '0.75rem' }, flexShrink: 0, lineHeight: 1.2 }}>
-                {card.label}
-              </Typography>
-              
-              {/* Subtitle - Always Visible, Changes with data */}
-              {card.subtitle && (
-                <Typography variant="caption" sx={{ color: IOS_BLUE, fontWeight: 600, fontSize: { xs: '0.55rem', sm: '0.6rem', md: '0.7rem' }, flexShrink: 0, lineHeight: 1.2 }}>
-                  {card.subtitle}
-                </Typography>
-              )}
-            </Paper>
-          ));
-        })()}
-      </Box>
-
       {/* 3. MAIN LAYOUT */}
       <Stack
         direction={{ xs: "column", lg: "row" }}
         spacing={{ xs: 2, md: 3 }}
         flex={1}
         minHeight={0} // Vital for nested scrolling
+        alignItems="flex-start"
       >
         {/* LEFT COLUMN: Content */}
         <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, width: '100%' }}>
@@ -520,7 +521,7 @@ export default function HistoryPage() {
           <Paper 
             elevation={0} 
             sx={{ 
-              mb: 2, 
+              mb: 0.5, 
               borderRadius: '16px', 
               bgcolor: isDark ? '#1C1C1E' : '#FFFFFF', 
               p: { xs: 0.4, sm: 0.5 },

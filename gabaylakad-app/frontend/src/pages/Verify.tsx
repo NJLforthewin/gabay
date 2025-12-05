@@ -16,6 +16,7 @@ const Verify: React.FC = () => {
     const [errorMsg, setErrorMsg] = useState('');
     const [isVerifying, setIsVerifying] = useState(false);
     const [isVerified, setIsVerified] = useState(false);
+    const [devVerificationCode, setDevVerificationCode] = useState(''); // Development only
 
     // Get email from URL and serial number from cache on component mount
     useEffect(() => {
@@ -27,11 +28,34 @@ const Verify: React.FC = () => {
             setErrorMsg("No email address found. Please start the registration process again.");
         }
 
-        // Get serial number from form cache
+        // Get serial number from form cache FIRST
+        let foundSerial = '';
         const cached = sessionStorage.getItem('registerFormCache');
         if (cached) {
             const data = JSON.parse(cached);
-            setSerialNumber(data.serialNumber || '');
+            if (data.serialNumber) {
+                foundSerial = data.serialNumber;
+            }
+        }
+        
+        // If not in cache, try direct storage (this is where Register stores it as GL00X format)
+        if (!foundSerial) {
+            foundSerial = sessionStorage.getItem('serialNumber') || localStorage.getItem('serialNumber') || '';
+        }
+        
+        // Set it immediately
+        if (foundSerial) {
+            setSerialNumber(foundSerial);
+            console.log('[VERIFY] Serial loaded:', foundSerial);
+        } else {
+            console.error('[VERIFY] ❌ CRITICAL: No serial number found!');
+        }
+        
+        // Development Only: Load verification code from sessionStorage
+        const devCode = sessionStorage.getItem('devVerificationCode');
+        if (devCode) {
+            setDevVerificationCode(devCode);
+            console.log('[DEV] Verification Code loaded:', devCode);
         }
     }, [location.search]);
 
@@ -59,6 +83,13 @@ const Verify: React.FC = () => {
         setMessage('Verifying...');
         setErrorMsg('');
 
+        // CRITICAL: Serial number is REQUIRED
+        if (!serialNumber) {
+            setErrorMsg("Device serial number is missing. Please go back to register.");
+            setIsVerifying(false);
+            return;
+        }
+
         if (code.length !== 6 || !email) {
             setErrorMsg("Please enter a valid 6-digit code.");
             setIsVerifying(false);
@@ -83,6 +114,11 @@ const Verify: React.FC = () => {
             if (res.ok) {
                 setMessage('Verification successful! You can now log in. Redirecting...');
                 setIsVerified(true);
+                
+                // CRITICAL: Keep serial number in storage - never lose it
+                sessionStorage.setItem('serialNumber', serialNumber);
+                localStorage.setItem('serialNumber', serialNumber);
+                console.log('[VERIFY] Serial confirmed and stored:', serialNumber);
                 
                 // Clear cache on successful verification
                 sessionStorage.removeItem('registerFormCache');
@@ -118,6 +154,62 @@ const Verify: React.FC = () => {
     return (
         <ThemeProvider theme={lightTheme}>
             <VerifyForm {...formProps} />
+            
+            {/* Development Only: Debug Panel for Verification Code */}
+            {devVerificationCode && (
+                <div style={{
+                    position: 'fixed',
+                    bottom: 20,
+                    right: 20,
+                    backgroundColor: '#fff3cd',
+                    border: '2px solid #ffc107',
+                    borderRadius: '8px',
+                    padding: '16px',
+                    maxWidth: '300px',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                    zIndex: 9999,
+                    fontFamily: 'monospace',
+                }}>
+                    <div style={{ marginBottom: '8px', fontWeight: 'bold', color: '#333' }}>
+                        🔧 DEV: Verification Code
+                    </div>
+                    <div style={{
+                        backgroundColor: '#fff',
+                        padding: '12px',
+                        borderRadius: '4px',
+                        fontSize: '18px',
+                        fontWeight: 'bold',
+                        color: '#007AFF',
+                        textAlign: 'center',
+                        letterSpacing: '2px',
+                        marginBottom: '8px',
+                    }}>
+                        {devVerificationCode}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#666', marginBottom: '8px' }}>
+                        Email: {email}
+                    </div>
+                    <button
+                        onClick={() => {
+                            navigator.clipboard.writeText(devVerificationCode);
+                            alert('Code copied!');
+                        }}
+                        style={{
+                            width: '100%',
+                            padding: '8px',
+                            backgroundColor: '#007AFF',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '4px',
+                            cursor: 'pointer',
+                            fontSize: '12px',
+                            fontWeight: 'bold',
+                        }}
+                    >
+                        Copy Code
+                    </button>
+                </div>
+            )}
         </ThemeProvider>
     );
 };

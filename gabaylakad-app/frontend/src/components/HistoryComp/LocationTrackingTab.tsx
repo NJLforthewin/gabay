@@ -71,20 +71,20 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
         bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
         boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.05)',
         border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
-        height: { xs: '400px', sm: '450px', md: '520px' },
-        minHeight: { xs: '400px', sm: '450px', md: '520px' },
+        height: { xs: '400px', sm: '450px', md: '610px' },
+        minHeight: { xs: '400px', sm: '450px', md: '610px' },
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden'
       }}
     >
        {/* Header - Always Visible */}
-       <Box sx={{ p: 3, pb: 2, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+       <Box sx={{ p: 3, pb: 3, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
          <Stack direction="row" spacing={1.5} alignItems="center">
-            <Box sx={{ p: 0.8, borderRadius: '50%', bgcolor: isDark ? 'rgba(0,122,255,0.2)' : '#E5F2FF' }}>
-               <LocationOnIcon sx={{ color: '#007AFF', fontSize: 20 }} />
+            <Box sx={{ p: 1, borderRadius: '8px', bgcolor: isDark ? 'rgba(0,122,255,0.2)' : 'rgba(0,122,255,0.1)' }}>
+               <LocationOnIcon sx={{ color: '#007AFF', fontSize: 24 }} />
             </Box>
-            <Typography variant="h6" fontWeight={700} sx={{ fontSize: '1.1rem', letterSpacing: '-0.5px', color: isDark ? '#FFF' : '#1C1C1E' }}>
+            <Typography variant="h6" fontWeight={700} sx={{ fontSize: '1.15rem', letterSpacing: '-0.5px', color: isDark ? '#FFF' : '#1C1C1E' }}>
               Location History
             </Typography>
          </Stack>
@@ -97,7 +97,7 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
              {[1,2,3].map(i => <Box key={i} sx={{ height: 40, bgcolor: isDark ? '#2C2C2E' : '#F2F2F7', borderRadius: 2 }} />)}
            </Stack>
         ) : data.length === 0 ? (
-            <Box p={4} textAlign="center"><Typography color="text.secondary">No locations recorded.</Typography></Box>
+            <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Typography color="text.secondary">No locations recorded.</Typography></Box>
         ) : (
           <Stack>
             {data.map((row, index) => (

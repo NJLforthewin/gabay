@@ -14,7 +14,9 @@ interface Profile {
   blind_phone_number?: string;
   blind_age?: number | string;
   impairment_level?: string;
-  serial_number?: string;
+  serial_number?: string | null;
+  deviceSerial?: string | null;
+  [key: string]: any;  // Allow any other properties
 }
 
 const PatientInformationPanel: React.FC<{ profile: Profile }> = ({ profile }) => {

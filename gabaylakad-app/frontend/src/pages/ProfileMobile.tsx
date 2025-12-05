@@ -459,10 +459,14 @@ const ProfileMobile: React.FC<ProfileMobileProps> = ({
              <Box sx={{ mt: 3, p: 2, bgcolor: isDark ? '#000' : '#F2F2F7', borderRadius: '12px', width: '100%', textAlign: 'center', border: isDark ? '1px solid #333' : 'none' }}>
                 <Typography variant="caption" display="block" color="#8E8E93" fontWeight={600}>SERIAL NUMBER</Typography>
                 <Typography variant="h6" sx={{ fontFamily: 'monospace', letterSpacing: 1 }}>
-                  {profile?.serial_number 
-                  ?? sessionStorage.getItem('serialNumber')
-                  ?? localStorage.getItem('serialNumber')
-                  ?? '-'}
+                  {(() => {
+                    const serial = profile?.deviceSerial 
+                      ?? profile?.serial_number 
+                      ?? sessionStorage.getItem('deviceSerial')
+                      ?? localStorage.getItem('deviceSerial')
+                      ?? '-';
+                    return serial && serial !== '-' ? `GL${serial}` : serial;
+                  })()}
                 </Typography>
              </Box>
           </Stack>

@@ -85,12 +85,19 @@ const Register: React.FC = () => {
     const isEmailValid = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     const isPhoneValid = (num: string) => /^\d{11}$/.test(num);
     
-    // Strict Serial Validation: GL001 to GL100
-    const isSerialValid = (serial: string) => {
-        const match = serial.toUpperCase().match(/^GL(\d+)$/);
-        if (!match) return false;
-        const num = parseInt(match[1], 10);
-        return num >= 1 && num <= 100;
+    // Device Serial: GL001 to GL050 (only 50 devices)
+    // User input: 3 digits (001-050)
+    const isSerialValid = (input: string) => {
+        if (input.length !== 3) return false;
+        const num = parseInt(input, 10);
+        return !isNaN(num) && num >= 1 && num <= 50;
+    };
+
+    // Convert user input to full serial (e.g., "039" -> "GL039")
+    const formatSerial = (input: string): string => {
+        // Ensure exactly 3 digits
+        const padded = input.padStart(3, '0');
+        return `GL${padded}`;
     };
 
     const isPasswordStrong = (pwd: string) => {
@@ -147,17 +154,50 @@ const Register: React.FC = () => {
     };
 
     const validateSerialInline = async (val: string) => {
-        const upperVal = val.toUpperCase();
-        setSerialNumber(upperVal);
+        // Only accept digits, exactly 3 digits (001-050)
+        const digitsOnly = val.replace(/\D/g, '').slice(0, 3);
+        setSerialNumber(digitsOnly);
         setErrors((prev) => ({ ...prev, serialNumber: '' }));
         
-        if (!upperVal) return;
-        if (!isSerialValid(upperVal)) {
-            setErrors((prev) => ({ ...prev, serialNumber: 'Format must be GL001 to GL100.' }));
+        if (!digitsOnly) return;
+        if (digitsOnly.length < 3) return; // Still typing
+        if (!isSerialValid(digitsOnly)) {
+            setErrors((prev) => ({ ...prev, serialNumber: 'Device number must be 001-050.' }));
             return;
         }
         
-        // Serial validation will be done on submit
+        // Check if serial number exists in database
+        try {
+            const formatted = formatSerial(digitsOnly);
+            const res = await fetch(`${apiUrl}/api/auth/check-device`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ serial_number: formatted })
+            });
+            
+            const data = await res.json();
+            
+            if (!res.ok || !data.exists) {
+                setErrors((prev) => ({ ...prev, serialNumber: 'Device serial does not exist in the system.' }));
+                return;
+            }
+            
+            // Check if device is already in use
+            if (data.inUse) {
+                setErrors((prev) => ({ ...prev, serialNumber: 'This device is already assigned to another user.' }));
+                return;
+            }
+            
+            // Serial is valid and available
+            setErrors((prev) => {
+                const newErrors = { ...prev };
+                delete newErrors.serialNumber;
+                return newErrors;
+            });
+        } catch (err) {
+            console.error('[Register] Serial validation error:', err);
+            setErrors((prev) => ({ ...prev, serialNumber: 'Unable to verify device. Please try again.' }));
+        }
     };
 
     const validateNameInline = (val: string, field: 'firstName' | 'lastName') => {
@@ -222,7 +262,8 @@ const Register: React.FC = () => {
         if (!relationship) newErrors.relationship = 'Please select a relationship.';
         if (relationship === 'Other' && !otherRelationship) newErrors.otherRelationship = 'Please specify.';
         
-        if (!serialNumber || !isSerialValid(serialNumber)) newErrors.serialNumber = 'Valid device serial required.';
+        // Validate device number (001-050)
+        if (!serialNumber || serialNumber.length !== 3 || !isSerialValid(serialNumber)) newErrors.serialNumber = 'Device number must be 001-050 (3 digits).';
         
         if (!password || !isPasswordStrong(password)) newErrors.password = 'Password does not meet requirements.';
         if (password !== confirmPassword) newErrors.confirmPassword = 'Passwords do not match.';
@@ -250,6 +291,9 @@ const Register: React.FC = () => {
         setLoading(true);
         const rel = relationship === 'Other' && otherRelationship ? otherRelationship : relationship;
         const blind_age = getAgeFromBirthdate(userBirthdate);
+        
+        // Format serial number: "39" -> "GL039"
+        const formatted_serial = formatSerial(serialNumber);
 
         try {
             const res = await fetch(`${apiUrl}/api/auth/register`, {
@@ -258,7 +302,7 @@ const Register: React.FC = () => {
                 body: JSON.stringify({
                     firstName, lastName, password, email,
                     phone_number: phoneNumber, impairment_level: impairmentLevel,
-                    serial_number: serialNumber, relationship: rel,
+                    serial_number: formatted_serial, relationship: rel,
                     blind_full_name: userFullName, blind_age,
                     blind_phone_number: userPhoneNumber || null
                 }),
@@ -275,6 +319,18 @@ const Register: React.FC = () => {
                 setSuccessMsg(AUTH_MESSAGES.REGISTER.SUCCESS);
                 // Cache form data for potential "Change email" from verify page
                 cacheFormData();
+                
+                // CRITICAL: Store serialNumber immediately - it must NOT disappear
+                sessionStorage.setItem('serialNumber', formatted_serial);
+                localStorage.setItem('serialNumber', formatted_serial);
+                console.log('[REGISTER] Serial stored:', formatted_serial);
+                
+                // Development Only: Store verification code in sessionStorage for Verify page to display
+                if (data.verificationCode) {
+                    sessionStorage.setItem('devVerificationCode', data.verificationCode);
+                    console.log('[DEV] Verification Code:', data.verificationCode);
+                }
+                
                 // Logic for redirect based on whether token is present
                 if (data.token) { 
                     sessionStorage.setItem('token', data.token);

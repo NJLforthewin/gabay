@@ -12,11 +12,24 @@ import PhonelinkIcon from '@mui/icons-material/Phonelink'; // Icon for devices
 
 // Define a simple interface for the profile prop
 interface Profile {
-  device_id?: number | string;
+  device_id?: number | string | null;
   serial_number?: string | null;
+  deviceSerial?: string | null;
+  [key: string]: any;  // Allow any other properties
 }
 
 const DeviceInformationPanel: React.FC<{ profile: Profile }> = ({ profile }) => {
+  // Get device serial and format with GL prefix
+  const deviceSerial = profile.deviceSerial 
+    ?? profile.serial_number 
+    ?? sessionStorage.getItem('deviceSerial')
+    ?? localStorage.getItem('deviceSerial')
+    ?? 'Not available';
+  
+  const formattedSerial = deviceSerial && deviceSerial !== 'Not available' 
+    ? `GL${deviceSerial}` 
+    : deviceSerial;
+  
   return (
     <Box sx={{
       width: '100%',
@@ -56,12 +69,7 @@ const DeviceInformationPanel: React.FC<{ profile: Profile }> = ({ profile }) => 
             {/* Use a disabled TextField to show read-only info */}
             <TextField
               label="Device Serial Number"
-              value={profile.serial_number 
-                ?? sessionStorage.getItem('serialNumber')
-                ?? localStorage.getItem('serialNumber')
-                ?? sessionStorage.getItem('deviceSerial')
-                ?? localStorage.getItem('deviceSerial')
-                ?? 'Not available'}
+              value={formattedSerial}
               disabled
               fullWidth
             />

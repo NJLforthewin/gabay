@@ -98,34 +98,34 @@ const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading
     <Paper
       elevation={0}
       sx={{
-        p: 3,
-        borderRadius: '24px',
+        p: 0,
+        borderRadius: '20px',
         bgcolor: isDark ? '#1C1C1E' : '#FFFFFF',
         boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.05)',
         border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
-        height: { xs: '400px', sm: '450px', md: '520px' },
-        minHeight: { xs: '400px', sm: '450px', md: '520px' },
-        minWidth: 0,
-        display: 'flex', 
+        height: { xs: '400px', sm: '450px', md: '610px' },
+        minHeight: { xs: '400px', sm: '450px', md: '610px' },
+        display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden'
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 3, gap: 1, flexShrink: 0 }}>
-        <Box sx={{ p: 0.5, borderRadius: '8px', bgcolor: '#FF3B30' }}>
-           <NotificationsActiveIcon sx={{ color: 'white', fontSize: 20 }} />
+      {/* Header - Always Visible */}
+      <Box sx={{ p: 3, pb: 3, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0 }}>
+        <Box sx={{ p: 1, borderRadius: '8px', bgcolor: '#FF3B30' }}>
+           <NotificationsActiveIcon sx={{ color: 'white', fontSize: 24 }} />
         </Box>
-        <Typography variant="h6" fontWeight={700} sx={{ letterSpacing: '-0.5px', color: isDark ? '#FFF' : '#1C1C1E' }}>
+        <Typography variant="h6" fontWeight={700} sx={{ fontSize: '1.15rem', letterSpacing: '-0.5px', color: isDark ? '#FFF' : '#1C1C1E' }}>
           Emergency History
         </Typography>
       </Box>
 
       {/* Content Area - Only this loads/animates, errors treated as empty state with skeleton */}
-      <Stack spacing={1.5} sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', minHeight: 0, minWidth: 0, ...(isDark ? scrollbarStylesDark : scrollbarStyles) }}>
+      <Stack spacing={1.5} sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', px: 3, minHeight: 0, minWidth: 0, ...(isDark ? scrollbarStylesDark : scrollbarStyles) }}>
         {loading ? (
            [1,2,3,4].map(i => <Box key={i} sx={{ height: 60, bgcolor: isDark ? '#2C2C2E' : '#F2F2F7', borderRadius: '16px' }} />)
         ) : data.length === 0 ? (
-           <Box textAlign="center" py={4}><Typography color="text.secondary">No emergencies recorded.</Typography></Box>
+           <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Typography color="text.secondary">No emergencies recorded.</Typography></Box>
         ) : (
            data.map((row, index) => (
              <Box

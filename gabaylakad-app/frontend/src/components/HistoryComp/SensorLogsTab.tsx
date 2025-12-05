@@ -92,18 +92,18 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
         boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.05)',
         border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
         overflow: 'hidden',
-        height: { xs: '400px', sm: '450px', md: '520px' },
-        minHeight: { xs: '400px', sm: '450px', md: '520px' },
+        height: { xs: '400px', sm: '450px', md: '610px' },
+        minHeight: { xs: '400px', sm: '450px', md: '610px' },
         display: 'flex',
         flexDirection: 'column'
       }}
     >
       {/* Header - Always Visible */}
-      <Box sx={{ p: 3, pb: 2, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0 }}>
-        <Box sx={{ p: 0.8, borderRadius: '8px', bgcolor: isDark ? 'rgba(0,122,255,0.2)' : 'rgba(0,122,255,0.1)' }}>
-          <DnsIcon sx={{ color: '#007AFF', fontSize: 20 }} />
+      <Box sx={{ p: 3, pb: 3, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0 }}>
+        <Box sx={{ p: 1, borderRadius: '8px', bgcolor: isDark ? 'rgba(0,122,255,0.2)' : 'rgba(0,122,255,0.1)' }}>
+          <DnsIcon sx={{ color: '#007AFF', fontSize: 24 }} />
         </Box>
-        <Typography variant="h6" fontWeight={700} sx={{ fontSize: '1.1rem', letterSpacing: '-0.5px', color: isDark ? '#FFF' : '#1C1C1E' }}>
+        <Typography variant="h6" fontWeight={700} sx={{ fontSize: '1.15rem', letterSpacing: '-0.5px', color: isDark ? '#FFF' : '#1C1C1E' }}>
           Sensor History
         </Typography>
       </Box>
@@ -113,7 +113,7 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
         {loading ? (
           <Stack spacing={0} p={0}>
             {Array.from({ length: 8 }).map((_, i) => (
-              <Box key={i} sx={{ p: 2, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #f0f0f0', display: 'flex', gap: 2 }}>
+              <Box key={i} sx={{ p: 2, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', gap: 2 }}>
                  <Box sx={{ width: 40, height: 40, borderRadius: '10px', bgcolor: isDark ? '#2C2C2E' : '#f2f2f7' }} />
                  <Box flex={1} display="flex" flexDirection="column" gap={1}>
                     <Box sx={{ width: '40%', height: 14, bgcolor: isDark ? '#2C2C2E' : '#f2f2f7', borderRadius: 1 }} />
@@ -123,7 +123,7 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
             ))}
           </Stack>
         ) : data.length === 0 ? (
-          <Box p={4} textAlign="center"><Typography color="text.secondary">No logs available</Typography></Box>
+          <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Typography color="text.secondary">No logs available</Typography></Box>
         ) : (
           <Stack>
             {data.map((row, index) => {
@@ -141,7 +141,7 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
                     pl: 3,
                     cursor: 'default',
                     '&:not(:last-child)': {
-                      borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(60, 60, 67, 0.08)', // iOS Separator color
+                      borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
                     },
                     '&:hover': { bgcolor: isDark ? '#2C2C2E' : '#F2F2F7' },
                     transition: 'background-color 0.2s'

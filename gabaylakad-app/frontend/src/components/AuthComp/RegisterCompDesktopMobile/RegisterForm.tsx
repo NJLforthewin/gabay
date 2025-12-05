@@ -178,13 +178,48 @@ const RegisterForm: React.FC<RegisterFormProps> = (props) => {
 
                <Box>
                  <TextField 
-                   fullWidth label="Device Serial" value={serialNumber} onChange={(e) => setSerialNumber(e.target.value.toUpperCase())} 
+                   fullWidth 
+                   label="Device Serial" 
+                   value={serialNumber} 
+                   onChange={(e) => {
+                     // Only allow digits, max 3
+                     const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 3);
+                     setSerialNumber(digitsOnly);
+                   }}
                    error={!!errors.serialNumber}
-                   InputProps={{ endAdornment: renderErrorIcon(!!errors.serialNumber) }}
-                   sx={{ ...commonInputSx, '& .MuiOutlinedInput-root.Mui-error fieldset': { borderColor: IOS_RED } }} 
+                   placeholder="001"
+                   InputProps={{
+                     startAdornment: (
+                       <Box sx={{
+                         display: 'flex',
+                         alignItems: 'center',
+                         paddingRight: '0.5rem',
+                         fontWeight: 700,
+                         fontSize: '1.1rem',
+                         color: '#333'
+                       }}>
+                         GL
+                       </Box>
+                     ),
+                     endAdornment: renderErrorIcon(!!errors.serialNumber)
+                   }}
+                   inputProps={{ 
+                     inputMode: 'numeric', 
+                     maxLength: 3, 
+                     style: { 
+                       textAlign: 'center', 
+                       fontSize: '1.1rem', 
+                       letterSpacing: '3px',
+                       fontWeight: 600
+                     } 
+                   }}
+                   sx={{ 
+                     ...commonInputSx, 
+                     '& .MuiOutlinedInput-root.Mui-error fieldset': { borderColor: IOS_RED }
+                   }} 
                  />
                  <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, ml: 1, display: 'block' }}>
-                   Format: GL001 to GL100 (e.g., GL001)
+                   Enter your 3 digits serial number 
                  </Typography>
                </Box>
 
@@ -222,6 +257,48 @@ const RegisterForm: React.FC<RegisterFormProps> = (props) => {
                    />
                  </Box>
                </Stack>
+
+               {/* Password Strength Checker - Below Confirm Password */}
+               <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1, ml: 1 }}>
+                 {/* Row 1: Length + Number Check */}
+                 <Box sx={{ display: 'flex', gap: 3 }}>
+                   {/* Length Check: 8+ characters */}
+                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                     {password.length >= 8 ? (
+                       <CheckCircleRoundedIcon sx={{ fontSize: '1.2rem', color: '#4CAF50', flexShrink: 0 }} />
+                     ) : (
+                       <ErrorRoundedIcon sx={{ fontSize: '1.2rem', color: '#E0E0E0', flexShrink: 0 }} />
+                     )}
+                     <Typography variant="caption" sx={{ color: password.length >= 8 ? '#4CAF50' : '#999', fontWeight: 500, fontSize: '0.8rem' }}>
+                       Minimum 8 characters
+                     </Typography>
+                   </Box>
+
+                   {/* Number Check */}
+                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                     {/\d/.test(password) ? (
+                       <CheckCircleRoundedIcon sx={{ fontSize: '1.2rem', color: '#4CAF50', flexShrink: 0 }} />
+                     ) : (
+                       <ErrorRoundedIcon sx={{ fontSize: '1.2rem', color: '#E0E0E0', flexShrink: 0 }} />
+                     )}
+                     <Typography variant="caption" sx={{ color: /\d/.test(password) ? '#4CAF50' : '#999', fontWeight: 500, fontSize: '0.8rem' }}>
+                       At least 1 number
+                     </Typography>
+                   </Box>
+                 </Box>
+
+                 {/* Row 2: Special Character Check */}
+                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                   {/[!@#$%^&*]/.test(password) ? (
+                     <CheckCircleRoundedIcon sx={{ fontSize: '1.2rem', color: '#4CAF50', flexShrink: 0 }} />
+                   ) : (
+                     <ErrorRoundedIcon sx={{ fontSize: '1.2rem', color: '#E0E0E0', flexShrink: 0 }} />
+                   )}
+                   <Typography variant="caption" sx={{ color: /[!@#$%^&*]/.test(password) ? '#4CAF50' : '#999', fontWeight: 500, fontSize: '0.8rem' }}>
+                     At least one special character (!@#$%^&*)
+                   </Typography>
+                 </Box>
+               </Box>
             </Stack>
           )}
 

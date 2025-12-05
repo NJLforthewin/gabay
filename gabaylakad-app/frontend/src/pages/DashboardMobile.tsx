@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import {
   Box,
   Divider
@@ -25,7 +25,6 @@ const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
     ? safeUser.blind_full_name 
     : (safeUser?.first_name || '') + (safeUser?.last_name ? ` ${safeUser.last_name}` : '');
   
-  const [lastSerial, setLastSerial] = useState<string>(() => sessionStorage.getItem('lastSerial') || '');
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
@@ -35,23 +34,33 @@ const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
   }, []);
 
   useEffect(() => {
-    // Try to get serial from user data first, then from storage
+    // CRITICAL: Serial number MUST be available from user profile
     const userSerial = safeUser?.serial_number;
-    const storedDeviceSerial = sessionStorage.getItem('deviceSerial') || localStorage.getItem('deviceSerial') || '';
-    const storedLastSerial = sessionStorage.getItem('lastSerial') || '';
+    const storedDeviceSerial = sessionStorage.getItem('deviceSerial') || localStorage.getItem('deviceSerial');
     
     if (userSerial) {
-      setLastSerial(userSerial);
+      // Logic to persist serial, state variable removed to fix lint warning
       sessionStorage.setItem('lastSerial', userSerial);
-    } else if (storedDeviceSerial && !lastSerial) {
-      setLastSerial(storedDeviceSerial);
-    } else if (storedLastSerial && !lastSerial) {
-      setLastSerial(storedLastSerial);
+      console.log('[DashboardMobile] Serial from user profile:', userSerial);
+    } else if (storedDeviceSerial) {
+      console.log('[DashboardMobile] Serial from storage (profile missing):', storedDeviceSerial);
+    } else {
+      // CRITICAL ERROR: No serial available
+      console.error('[DashboardMobile] ❌ CRITICAL: No serial number available!');
     }
-  }, [safeUser?.serial_number, lastSerial]);
+  }, [safeUser?.serial_number]);
 
   const isOnline = safeUser?.isOnline;
   const initials = (displayName || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
+  
+  // Format serial with GL prefix for display (e.g., "005" -> "GL005")
+  const displaySerial = (safeUser?.serial_number 
+    || sessionStorage.getItem('deviceSerial')
+    || localStorage.getItem('deviceSerial')
+    || '--');
+  const formattedSerial = displaySerial && displaySerial !== '--' 
+    ? `GL${displaySerial}` 
+    : displaySerial;
 
   return (
   <Box sx={{ 
@@ -67,12 +76,7 @@ const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
       <MobileHeaderCard
         initials={initials}
         isOnline={isOnline}
-        serial={safeUser?.serial_number 
-          || lastSerial 
-          || sessionStorage.getItem('deviceSerial')
-          || localStorage.getItem('deviceSerial')
-          || sessionStorage.getItem('lastSerial') 
-          || '--'}
+        serial={formattedSerial}
         blindFullName={displayName}
       />
 
@@ -91,14 +95,8 @@ const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
           alignContent: 'start'
         }}>
           {/* Card 1: Location */}
-          {/* FIX: Removed Paper wrapper, added height: 100% to ensure card fills grid cell */}
           <Box sx={{ minWidth: 0, height: '100%' }}>
-              <DashboardLocationCard serialNumber={safeUser?.serial_number 
-                || lastSerial 
-                || sessionStorage.getItem('deviceSerial')
-                || localStorage.getItem('deviceSerial')
-                || sessionStorage.getItem('lastSerial')
-                || ''} />
+              <DashboardLocationCard serialNumber={formattedSerial} />
           </Box>
 
           {/* Card 2: Battery */}
@@ -122,7 +120,6 @@ const DashboardMobile: React.FC<DashboardMobileProps> = ({ user, data }) => {
           </Box>
 
           {/* Card 6: Activity Log (Full Width) */}
-          {/* FIX: Removed Paper wrapper. Allow it to stretch naturally. */}
           <Box sx={{ minWidth: 0, gridColumn: '1 / -1', height: 'auto'}}>
               <DashboardActivityLogCard />
           </Box>

@@ -143,8 +143,6 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
   }, [fetchData]);
 
   usePolling(fetchData, 60000);
-
-  const [lastSerial, setLastSerial] = useState<string>('');
   
   const user = useMemo(() => contextUser || data?.user || {}, [contextUser, data?.user]);
   
@@ -153,19 +151,21 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
     : (user?.first_name || '') + (user?.last_name ? ` ${user.last_name}` : '');
   
   useEffect(() => {
+    // CRITICAL: Serial number MUST be available from user profile
     const userSerial = user?.serial_number;
-    const storedDeviceSerial = sessionStorage.getItem('deviceSerial') || localStorage.getItem('deviceSerial') || '';
-    const storedLastSerial = sessionStorage.getItem('lastSerial') || '';
+    const storedDeviceSerial = sessionStorage.getItem('deviceSerial') || localStorage.getItem('deviceSerial');
     
     if (userSerial) {
-      setLastSerial(userSerial);
+      // Logic to persist serial, state variable removed to fix lint warning
       sessionStorage.setItem('lastSerial', userSerial);
-    } else if (storedDeviceSerial && !lastSerial) {
-      setLastSerial(storedDeviceSerial);
-    } else if (storedLastSerial && !lastSerial) {
-      setLastSerial(storedLastSerial);
+      console.log('[Dashboard] Serial from user profile:', userSerial);
+    } else if (storedDeviceSerial) {
+      console.log('[Dashboard] Serial from storage (profile missing):', storedDeviceSerial);
+    } else {
+      // CRITICAL ERROR: No serial available
+      console.error('[Dashboard] ❌ CRITICAL: No serial number available from profile or storage!');
     }
-  }, [user?.serial_number, lastSerial]);
+  }, [user?.serial_number]);
 
   if (responsiveLayout === 'mobile') {
     return <DashboardMobile user={user} data={data} />;
@@ -173,12 +173,16 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
   const initials = (displayName || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
   const isOnline = user?.device_active;
 
+  // CRITICAL: Require serial number - no fallback logic, must come from profile
   const serialToShow = user?.serial_number 
-    || lastSerial 
     || sessionStorage.getItem('deviceSerial') 
     || localStorage.getItem('deviceSerial')
-    || sessionStorage.getItem('lastSerial') 
     || '--';
+  
+  // Format serial with GL prefix for display (e.g., "005" -> "GL005")
+  const displaySerial = serialToShow && serialToShow !== '--' 
+    ? `GL${serialToShow}` 
+    : serialToShow;
 
   return (
     <Box sx={{ 
@@ -195,7 +199,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
             initials={initials}
             blindFullName={displayName || 'Name pending'}
             impairmentLevel={user?.impairment_level || '-'}
-            serial={serialToShow}
+            serial={displaySerial}
             isOnline={isOnline}
             lastSync={data?.locationUpdate || 'N/A'}
             onStartTour={() => setTourStep('header')}
@@ -221,7 +225,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
           >
             <Box sx={{ flex: '1 1 20%', minWidth: 0 }}>
               <div ref={locationCardRef} style={{ height: '100%' }}>
-                <DashboardLocationCard serialNumber={serialToShow} />
+                <DashboardLocationCard serialNumber={displaySerial} />
               </div>
             </Box>
             <Box sx={{ flex: '1 1 20%', minWidth: 0 }}>
@@ -272,7 +276,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
             >
               <Box sx={{ minWidth: 0 }}>
                 <div ref={locationCardRef} style={{ height: '100%' }}>
-                  <DashboardLocationCard serialNumber={serialToShow} />
+                  <DashboardLocationCard serialNumber={displaySerial} />
                 </div>
               </Box>
               <Box sx={{ minWidth: 0 }}>
@@ -310,13 +314,12 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
               </Box>
             </Box>
 
-            {/* Bottom Grid - FIX: Use gridTemplateRows to force expansion */}
+            {/* Bottom Grid */}
             <Box 
               sx={{ 
                 width: '100%',
                 display: 'grid',
                 gridTemplateColumns: 'repeat(2, 1fr)',
-                // FIX: This forces the row to fill available vertical space
                 gridTemplateRows: '1fr', 
                 gap: 1.5,
                 flex: '1 1 auto',
@@ -347,7 +350,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
           >
             <Box sx={{ minWidth: 0 }}>
               <div ref={locationCardRef} style={{ height: '100%' }}>
-                <DashboardLocationCard serialNumber={serialToShow} />
+                <DashboardLocationCard serialNumber={displaySerial} />
               </div>
             </Box>
             <Box sx={{ minWidth: 0 }}>

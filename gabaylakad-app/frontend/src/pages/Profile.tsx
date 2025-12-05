@@ -27,6 +27,7 @@ export interface UserType {
   blind_age?: string;
   impairment_level?: string;
   serial_number?: string;
+  deviceSerial?: string;
   phone_number?: string; // Added this field to match your save logic
 }
 

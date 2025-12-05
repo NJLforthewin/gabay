@@ -63,12 +63,12 @@ const Login: React.FC = () => {
               
               if (profileRes.ok) {
                 const profileData = await profileRes.json();
-                if (profileData.serial_number) {
+                if (profileData.deviceSerial) {
                   const storageType = getCurrentStorageType();
                   if (storageType === 'localStorage') {
-                    localStorage.setItem('serialNumber', profileData.serial_number);
+                    localStorage.setItem('deviceSerial', profileData.deviceSerial);
                   } else {
-                    sessionStorage.setItem('serialNumber', profileData.serial_number);
+                    sessionStorage.setItem('deviceSerial', profileData.deviceSerial);
                   }
                 }
                 setUser(profileData);
@@ -144,6 +144,16 @@ const Login: React.FC = () => {
       if (res.ok && data.token && data.refreshToken) {
         console.log('[Login] ✓ Authentication successful');
         
+        // CRITICAL: Store deviceSerial from login response immediately
+        if (data.deviceSerial) {
+          if (rememberMe) {
+            localStorage.setItem('deviceSerial', data.deviceSerial);
+          } else {
+            sessionStorage.setItem('deviceSerial', data.deviceSerial);
+          }
+          console.log('[Login] ✓ DeviceSerial stored from login response:', data.deviceSerial);
+        }
+        
         // Store tokens using the caching helper
         // This respects the "Remember Me" checkbox
         migrateCachedAuthStorage(
@@ -168,13 +178,17 @@ const Login: React.FC = () => {
           const profileRes = await fetchWithAuth(`${backendUrl}/api/profile`);
           if (profileRes.ok) {
             const profileData = await profileRes.json();
-            // Store serial_number for immediate use
-            if (profileData.serial_number) {
+            // CRITICAL: Store deviceSerial from profile - re-validate and ensure persistence
+            if (profileData.deviceSerial) {
               if (rememberMe) {
-                localStorage.setItem('serialNumber', profileData.serial_number);
+                localStorage.setItem('deviceSerial', profileData.deviceSerial);
               } else {
-                sessionStorage.setItem('serialNumber', profileData.serial_number);
+                sessionStorage.setItem('deviceSerial', profileData.deviceSerial);
               }
+              console.log('[Login] ✓ DeviceSerial re-validated from profile:', profileData.deviceSerial);
+            } else {
+              // If profile doesn't have deviceSerial, warn but keep existing one
+              console.warn('[Login] ⚠ Profile missing deviceSerial, keeping stored value');
             }
             setUser(profileData);
           }

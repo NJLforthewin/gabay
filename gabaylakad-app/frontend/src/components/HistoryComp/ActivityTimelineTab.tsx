@@ -1,11 +1,9 @@
 import React, { useMemo } from "react";
 import { Box, Typography, useTheme, useMediaQuery, IconButton, keyframes } from "@mui/material";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import MoreHorizIcon from '@mui/icons-material/MoreHoriz'; // Optional: for the "menu" dots often seen in iOS
+import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 
 // Animation keyframes
-
-
 const fadeIn = keyframes`
   from { opacity: 0; }
   to { opacity: 1; }
@@ -67,7 +65,7 @@ const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
   return null;
 };
 
-// Loading Skeleton with Pulse Animation - Only for chart (not header)
+// Loading Skeleton with Pulse Animation
 const LoadingSkeleton = () => (
   <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1.5, height: '100%', width: '100%', px: 2, pb: 2 }}>
     {Array.from({ length: 7 }).map((_, i) => (
@@ -101,52 +99,48 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
     return Object.entries(counts).map(([activity, count]) => ({ activity, count }));
   }, [data]);
 
+  // FIX: Used the variable here to display in UI
   const totalEvents = chartData.reduce((acc, curr) => acc + curr.count, 0);
 
   return (
     <Box
       sx={{
         width: '100%',
-        height: { xs: '400px', sm: '450px', md: '520px' },
-        minHeight: { xs: '400px', sm: '450px', md: '520px' },
+        height: { xs: '400px', sm: '450px', md: '610px' },
+        minHeight: { xs: '400px', sm: '450px', md: '610px' },
         backgroundColor: isDark ? "#1C1C1E" : "#ffffff",
-        borderRadius: "28px",
-        boxShadow: isDark ? 'none' : "0 12px 40px -12px rgba(0,0,0,0.08)",
+        borderRadius: "20px",
+        boxShadow: isDark ? 'none' : '0 4px 20px rgba(0,0,0,0.05)',
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
         position: 'relative',
-        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.03)',
-
+        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)',
       }}
     >
-      {/* Header Section - Always Visible (Not affected by loading) */}
-      <Box sx={{ p: 3, pb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexShrink: 0 }}>
-        <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-            {/* Small Icon resembling iOS settings or activity icon */}
-            <Box sx={{ width: 24, height: 24, borderRadius: '6px', background: 'linear-gradient(135deg, #007AFF 0%, #5AC8FA 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 20V10" /><path d="M18 20V4" /><path d="M6 20v-4" />
-              </svg>
+      {/* Header Section - Always Visible */}
+      <Box sx={{ p: 3, pb: 3, borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, flexShrink: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Box sx={{ p: 1, borderRadius: '8px', bgcolor: '#007AFF' }}>
+            <Box sx={{ width: 24, height: 24, background: '#FFFFFF', borderRadius: '3px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', color: '#FF3B30', fontWeight: 'bold', lineHeight: 1 }}>
+              ∆
             </Box>
-            <Typography variant="subtitle2" sx={{ color: "#8E8E93", fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', fontSize: '0.75rem' }}>
+          </Box>
+          <Box>
+            <Typography variant="h6" fontWeight={700} sx={{ fontSize: '1.15rem', letterSpacing: '-0.5px', color: isDark ? '#FFF' : '#1C1C1E', lineHeight: 1.2 }}>
               Activity History
             </Typography>
+            {/* Added usage of totalEvents here to fix warning and improve UI */}
+            <Typography variant="caption" sx={{ color: isDark ? 'rgba(255,255,255,0.5)' : '#8E8E93', fontWeight: 500 }}>
+              Total Events: {totalEvents}
+            </Typography>
           </Box>
-          <Typography variant="h4" sx={{ fontWeight: 700, color: isDark ? "#FFF" : "#1C1C1E", letterSpacing: '-0.5px' }}>
-            {totalEvents}
-          </Typography>
-          <Typography variant="body2" sx={{ color: "#8E8E93", mt: 0.5 }}>
-            Total events recorded
-          </Typography>
         </Box>
         <IconButton size="small" sx={{ color: "#C7C7CC" }}>
           <MoreHorizIcon />
         </IconButton>
       </Box>
-
-      {/* Content Area - Only this animates/loads */}
+      {/* Content Area */}
       <Box sx={{ flex: 1, width: '100%', position: 'relative', minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
         {loading ? (
           <Box sx={{ height: '100%', width: '100%', position: 'absolute' }}>
@@ -200,7 +194,6 @@ const ActivityTimelineTab: React.FC<ActivityTimelineTabProps> = ({ data, loading
                   radius={[6, 6, 6, 6]} // Fully rounded bars (capsule style)
                   barSize={isMobile ? 20 : 32}
                 >
-                  {/* Optional: Add individual animation delays to bars using Recharts animation props or custom components */}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
