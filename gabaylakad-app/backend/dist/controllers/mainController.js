@@ -166,21 +166,27 @@ const getUserProfile = (req, res) => __awaiter(void 0, void 0, void 0, function*
     const userId = (_c = req.user) === null || _c === void 0 ? void 0 : _c.userId;
     const userEmail = (_d = req.user) === null || _d === void 0 ? void 0 : _d.email;
     if (!userId) {
-        console.log(`[PROFILE-API] ❌ GET PROFILE | Unauthorized | No userId in token | Email: ${userEmail}`);
+        const now = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.log(`${now} [WARN]: ❌ [server]: Profile request unauthorized`);
         return res.status(401).json({ message: 'Unauthorized' });
     }
-    console.log(`[PROFILE-API] 🔍 GET PROFILE | UserId: ${userId} (type: ${typeof userId}) | Email: ${userEmail} | Starting database lookup...`);
+    const now = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    console.log(`${now} [INFO]: 🔍 [server]: Profile lookup started`);
     try {
         const [userRows] = yield (0, db_1.query)('SELECT * FROM user WHERE user_id = ?', [userId]);
         const user = userRows[0] || null;
-        console.log(`[PROFILE-API] 📊 QUERY RESULT | UserId: ${userId} | RowsReturned: ${userRows.length} | Result:`, JSON.stringify({
-            rowsLength: userRows.length,
-            userIdType: typeof userId,
-            userIdValue: userId,
-            firstRowKeys: user ? Object.keys(user).slice(0, 10) : 'N/A'
-        }));
         if (!user) {
-            console.log(`[PROFILE-API] ❌ USER NOT FOUND | UserId: ${userId} | Email: ${userEmail}`);
+            const errorTime = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.log(`${errorTime} [WARN]: ⚠️ [server]: Profile not found`);
             return res.status(404).json({ message: 'User not found' });
         }
         // Always attach device serial number from device table
@@ -190,12 +196,20 @@ const getUserProfile = (req, res) => __awaiter(void 0, void 0, void 0, function*
             const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
             serial_number = ((_e = deviceRows[0]) === null || _e === void 0 ? void 0 : _e.serial_number) || null;
         }
-        console.log(`[PROFILE-API] ✓ SUCCESS | UserId: ${userId} | Email: ${userEmail} | Name: ${user.first_name} ${user.last_name} | Serial: ${serial_number}`);
+        const successTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.log(`${successTime} [INFO]: ✓ [server]: Profile retrieved successfully`);
         res.json(Object.assign(Object.assign({}, user), { deviceSerial: serial_number, // Use deviceSerial to match login endpoint
             serial_number, password_changed_at: user.password_changed_at || null }));
     }
     catch (error) {
-        console.error(`[PROFILE-API] ❌ DATABASE ERROR | UserId: ${userId} | Email: ${userEmail} | Error:`, error);
+        const errTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.error(`${errTime} [ERROR]: ❌ [server]: Profile retrieval failed`);
         res.status(500).json({ message: 'Database error', error });
     }
 });
@@ -257,9 +271,12 @@ const exportHistory = (req, res) => __awaiter(void 0, void 0, void 0, function* 
         res.send(pdfBuffer);
     }
     catch (error) {
-        console.error('[EXPORT] Error exporting history:', error);
-        const message = error instanceof Error ? error.message : 'Failed to export history';
-        res.status(500).json({ message, error });
+        const errorTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.error(`${errorTime} [ERROR]: ❌ [server]: Export operation failed`);
+        res.status(500).json({ message: 'Failed to export history' });
     }
 });
 exports.exportHistory = exportHistory;

@@ -346,34 +346,34 @@ export const generateHistoryPDF = async (options: ExportOptions): Promise<Buffer
   const { userId, startDate, endDate, adminEmail = process.env.ADMIN_EMAIL || 'gabaylakad.admin@example.com' } = options;
 
   // 1. Fetch Data
-  const userResult = await query('SELECT device_id, first_name, last_name, blind_full_name FROM user WHERE user_id = ?', [userId]);
-  const userRows = Array.isArray(userResult.rows) ? (userResult.rows as any[]) : [];
-  if (!userRows.length) throw new Error('User not found');
+  const [userRows] = await query('SELECT device_id, first_name, last_name, blind_full_name FROM user WHERE user_id = ?', [userId]);
+  const userArray = Array.isArray(userRows) ? (userRows as any[]) : [];
+  if (!userArray.length) throw new Error('User not found');
   
-  const deviceId = userRows[0].device_id;
-  const caregiverName = `${userRows[0].first_name} ${userRows[0].last_name}`.trim() || "Caregiver";
-  const blindPersonName = userRows[0].blind_full_name || "Smart Cane User";
+  const deviceId = userArray[0].device_id;
+  const caregiverName = `${userArray[0].first_name} ${userArray[0].last_name}`.trim() || "Caregiver";
+  const blindPersonName = userArray[0].blind_full_name || "Smart Cane User";
   
   if (!deviceId) throw new Error('No device assigned to user');
 
   // Fetch device serial number
-  const deviceResult = await query('SELECT serial_number FROM device WHERE device_id = ?', [deviceId]);
-  const deviceRows = Array.isArray(deviceResult.rows) ? (deviceResult.rows as any[]) : [];
-  const deviceSerialNumber = deviceRows.length > 0 ? deviceRows[0].serial_number : 'Unknown';
+  const [deviceRows] = await query('SELECT serial_number FROM device WHERE device_id = ?', [deviceId]);
+  const deviceArray = Array.isArray(deviceRows) ? (deviceRows as any[]) : [];
+  const deviceSerialNumber = deviceArray.length > 0 ? deviceArray[0].serial_number : 'Unknown';
 
   const dateFilter = startDate && endDate ? ` AND timestamp BETWEEN '${startDate} 00:00:00' AND '${endDate} 23:59:59'` : '';
 
-  const [sensorRes, emergencyRes, locationRes, activityRes] = await Promise.all([
+  const [sensorResRows, emergencyResRows, locationResRows, activityResRows] = await Promise.all([
     query(`SELECT event_type, payload, timestamp FROM activity_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
     query(`SELECT event_type, triggered_by, status, timestamp FROM emergency_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
     query(`SELECT street_name, place_name, barangay, city_name, timestamp, latitude, longitude FROM location_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
     query(`SELECT event_type, timestamp FROM activity_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId])
   ]);
 
-  const sensorLogs = (Array.isArray(sensorRes.rows) ? sensorRes.rows : []) as SensorLog[];
-  const emergencyLogs = (Array.isArray(emergencyRes.rows) ? emergencyRes.rows : []) as EmergencyLog[];
-  const locationLogs = (Array.isArray(locationRes.rows) ? locationRes.rows : []) as LocationLog[];
-  const activityLogs = (Array.isArray(activityRes.rows) ? activityRes.rows : []) as ActivityLog[];
+  const sensorLogs = (Array.isArray(sensorResRows) ? sensorResRows : []) as SensorLog[];
+  const emergencyLogs = (Array.isArray(emergencyResRows) ? emergencyResRows : []) as EmergencyLog[];
+  const locationLogs = (Array.isArray(locationResRows) ? locationResRows : []) as LocationLog[];
+  const activityLogs = (Array.isArray(activityResRows) ? activityResRows : []) as ActivityLog[];
 
   // 2. Calculate Statistics
   const { stats, journeys } = calculateStatistics(sensorLogs, emergencyLogs, locationLogs, activityLogs);

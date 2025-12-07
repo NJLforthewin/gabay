@@ -15,6 +15,16 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.saveNightReflectorEvent = exports.deleteReflector = exports.updateReflector = exports.createReflector = exports.getReflectorById = exports.getAllReflectors = void 0;
 const db_1 = __importDefault(require("../../db/db"));
 const db_2 = require("../utils/db");
+/**
+ * Helper: Format logs with timestamp
+ */
+const formatLog = (emoji, message) => {
+    const now = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    return `${now} [INFO]: ${emoji} [server]: ${message}`;
+};
 // TODO: integrate with IoT device data stream
 const getAllReflectors = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     var _a;
@@ -117,7 +127,7 @@ const saveNightReflectorEvent = (device_id, event_type, payload) => __awaiter(vo
         const status = event_type === 'dark_detected' ? 'on' : 'off';
         // Save to night_reflector_status table
         yield (0, db_2.query)(`INSERT INTO night_reflector_status (device_id, status, timestamp) VALUES (?, ?, ?)`, [device_id, status, new Date()]);
-        console.log(`🌙 Night reflector event saved: device ${device_id}, event: ${event_type}, status: ${status}`);
+        console.log(formatLog('🌙', 'Night reflector event saved'));
         // Log BOTH dark_detected and light_detected to activity_log for Sensor Logs display
         // Use the actual payload from Arduino instead of hardcoding it
         const payloadToLog = payload || {
@@ -125,11 +135,11 @@ const saveNightReflectorEvent = (device_id, event_type, payload) => __awaiter(vo
             brightness_level: event_type === 'dark_detected' ? 'low' : 'high'
         };
         yield (0, db_2.query)(`INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`, [device_id, event_type, JSON.stringify(payloadToLog), new Date()]);
-        console.log(`📡 Night reflector event logged to activity_log: device ${device_id}, event: ${event_type}`);
+        console.log(formatLog('📡', 'Night reflector event logged'));
         return true;
     }
     catch (error) {
-        console.error(`⚠️ Failed to save night reflector event:`, error);
+        console.error(formatLog('⚠️', 'Night reflector save failed'));
         return false;
     }
 });

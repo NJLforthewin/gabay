@@ -14,7 +14,11 @@ const dbConfig = {
 
 // Validate configuration - FAIL FAST if missing
 if (!dbConfig.host || !dbConfig.user || !dbConfig.password || !dbConfig.database) {
-    console.error('[CRITICAL] Missing database configuration. Environment variables not properly loaded.');
+    const now = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    console.error(`${now} [ERROR]: ❌ [server]: Missing database configuration`);
     console.error('Expected .env file at:', path.resolve(__dirname, '../.env'));
     console.error('Configuration status:', {
         DB_HOST: dbConfig.host ? '✓ set' : '✗ MISSING',
@@ -23,15 +27,13 @@ if (!dbConfig.host || !dbConfig.user || !dbConfig.password || !dbConfig.database
         DB_NAME: dbConfig.database ? '✓ set' : '✗ MISSING',
         DB_PORT: dbConfig.port ? '✓ set' : 'using default (3306)'
     });
-    console.error('Available env variables:', Object.keys(process.env).filter(k => k.startsWith('DB_')));
     process.exit(1);
 }
 
-console.log('[DB Config] Configuration validated successfully', {
-    host: dbConfig.host,
-    port: dbConfig.port,
-    user: dbConfig.user,
-    database: dbConfig.database
+const now = new Date().toLocaleString('en-US', {
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
 });
+console.log(`${now} [INFO]: ✓ [server]: Configuration validated successfully`);
 
 module.exports = dbConfig;

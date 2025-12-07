@@ -37,7 +37,19 @@ app.use(cors({
   exposedHeaders: ['X-Refreshed-Token'] 
 }));
 app.use(express.json());
-app.use(morgan(':date[iso] :method :url :status :response-time ms'));
+// Custom Morgan format: "YYYY-MM-DD HH:MM:SS [LEVEL]: EMOJI [server]: METHOD /path STATUS"
+app.use(morgan((tokens, req, res) => {
+  const now = new Date().toLocaleString('en-US', {
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+  });
+  const method = tokens.method(req, res);
+  const url = tokens.url(req, res);
+  const status = tokens.status(req, res);
+  const emoji = status.startsWith('2') ? '✓' : status.startsWith('3') ? '➡️' : status.startsWith('4') ? '⚠️' : '❌';
+  const level = status.startsWith('2') || status.startsWith('3') ? 'INFO' : 'WARN';
+  return `${now} [${level}]: ${emoji} [server]: ${method} ${url} ${status}`;
+}));
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 const server = createServer(app);
@@ -49,12 +61,24 @@ const io = new Server(server, {
     }
 });
 io.on('connection', (socket) => {
-    console.log('Socket.IO client connected:', socket.id);
+    const now = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    console.log(`${now} [INFO]: 🔗 [server]: Socket.IO client connected`);
     socket.on('error', (err) => {
-        console.error('[Socket.IO] Client error:', err);
+        const errorTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.error(`${errorTime} [ERROR]: ❌ [server]: Socket.IO client error`);
     });
     socket.on('disconnect', (reason) => {
-        console.log(`[Socket.IO] Client disconnected: ${socket.id}, reason: ${reason}`);
+        const disconTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.log(`${disconTime} [INFO]: 🔌 [server]: Socket.IO client disconnected`);
     });
 });
 app.set('io', io);
@@ -199,7 +223,11 @@ app.get('/api/diagnostics/network', async (req: Request, res: Response) => {
 });
 
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
-    console.error('Error:', err);
+    const errorTime = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    console.error(`${errorTime} [ERROR]: ❌ [server]: ${err.message || 'Internal Server Error'}`);
     res.status(err.status || 500).json({
         message: err.message || 'Internal Server Error',
         error: process.env.NODE_ENV === 'development' ? err : {}
@@ -208,12 +236,24 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
-        console.log(`Express + Socket.IO server running on port ${PORT}`);
+        const startTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.log(`${startTime} [INFO]: ⚡ [server]: Express + Socket.IO server running on port ${PORT}`);
 });
 
 process.on('uncaughtException', (err) => {
-    console.error('[UNCAUGHT EXCEPTION]', err);
+    const exceptionTime = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    console.error(`${exceptionTime} [ERROR]: 🔥 [server]: Uncaught exception - ${err.message}`);
 });
 process.on('unhandledRejection', (reason, promise) => {
-    console.error('[UNHANDLED REJECTION]', reason);
+    const rejectionTime = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    console.error(`${rejectionTime} [ERROR]: 🔥 [server]: Unhandled rejection`);
 });

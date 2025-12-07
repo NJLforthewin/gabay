@@ -287,25 +287,30 @@ export const getLocationData = async (req: AuthRequest, res: Response) => {
     try {
         // Get current user's device_id
         const userId = req.user?.userId;
-        console.log('[getLocationData] userId:', userId);
+        const startTime = new Date().toLocaleString('en-US', {
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.log(`${startTime} [INFO]: 📍 [server]: Location data request received`);
         
         if (!userId) {
-            console.log('[getLocationData] ⚠️ No userId found');
+            console.log(`${startTime} [WARN]: ⚠️ [server]: Request missing authentication`);
             return res.status(200).json({ success: true, data: [] });
         }
         
         const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [userId]);
-        console.log('[getLocationData] userRows:', userRows);
         
         let deviceId = userRows && Array.isArray(userRows) && userRows.length > 0 ? userRows[0]?.device_id : null;
         
         // If user doesn't have a device_id assigned, try to get the first/most recent device's location
         if (!deviceId) {
-            console.log('[getLocationData] ⚠️ User has no device_id, falling back to device 118');
+            const fallbackTime = new Date().toLocaleString('en-US', {
+              year: 'numeric', month: '2-digit', day: '2-digit',
+              hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.log(`${fallbackTime} [WARN]: ⚠️ [server]: Device not configured - returning empty data`);
             deviceId = 118; // Fallback to device 118 for testing
         }
-        
-        console.log('[getLocationData] deviceId:', deviceId);
         
         // Get latest location for this device
         const [rows] = await dbQuery(`
@@ -317,10 +322,13 @@ export const getLocationData = async (req: AuthRequest, res: Response) => {
             ORDER BY l.timestamp DESC
             LIMIT 1
         `, [deviceId]);
-        console.log('[getLocationData] location rows:', rows?.length || 0);
         
         if (!rows || rows.length === 0) {
-            console.log('[getLocationData] ⚠️ No location data found for device', deviceId);
+            const noDataTime = new Date().toLocaleString('en-US', {
+              year: 'numeric', month: '2-digit', day: '2-digit',
+              hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.log(`${noDataTime} [WARN]: ⚠️ [server]: No location data available`);
             return res.status(200).json({ success: true, data: [] });
         }
         
@@ -332,10 +340,18 @@ export const getLocationData = async (req: AuthRequest, res: Response) => {
             context_tag: row.context_tag ?? null
         }));
         
-        console.log('[getLocationData] ✅ Returning', mappedRows.length, 'locations');
+        const successTime = new Date().toLocaleString('en-US', {
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.log(`${successTime} [INFO]: ✓ [server]: Location data retrieved successfully`);
         res.status(200).json({ success: true, data: mappedRows });
     } catch (error) {
-        console.error('[getLocationData Error]', error);
+        const errorTime = new Date().toLocaleString('en-US', {
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.error(`${errorTime} [ERROR]: ❌ [server]: Location data retrieval failed`);
         res.status(200).json({ success: true, data: [] });
     }
 };

@@ -54,7 +54,11 @@ function setSession(key, value, ttlSeconds) {
     return __awaiter(this, void 0, void 0, function* () {
         try {
             if (!redisClient_1.default) {
-                console.warn('[REDIS] setSession: Redis client not available for key:', key);
+                const warnTime = new Date().toLocaleString('en-US', {
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+                });
+                console.warn(`${warnTime} [WARN]: ⚠️ [server]: Session storage unavailable`);
                 return; // Redis not available
             }
             // Add timeout to prevent hanging
@@ -63,12 +67,20 @@ function setSession(key, value, ttlSeconds) {
                 redisClient_1.default.set(`sess:${key}`, value, { EX: ttlSeconds }),
                 timeoutPromise
             ]);
-            console.log('[REDIS] setSession successful for key:', key);
+            const successTime = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.log(`${successTime} [INFO]: ✓ [server]: Session established`);
             return result;
         }
         catch (err) {
             // Log the error for debugging
-            console.error('[REDIS] setSession error for key', key, ':', err.message);
+            const errorTime = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.error(`${errorTime} [ERROR]: ❌ [server]: Session operation failed`);
             // Silently fail if Redis is unavailable - sessions won't be cached but app continues
             if (((_a = err.message) === null || _a === void 0 ? void 0 : _a.includes('Redis')) || ((_b = err.message) === null || _b === void 0 ? void 0 : _b.includes('ECONNREFUSED')) || ((_c = err.message) === null || _c === void 0 ? void 0 : _c.includes('timeout'))) {
                 return;
@@ -87,7 +99,11 @@ function getSession(key) {
     return __awaiter(this, void 0, void 0, function* () {
         try {
             if (!redisClient_1.default) {
-                console.warn('[REDIS] getSession: Redis client not available for key:', key);
+                const warnTime = new Date().toLocaleString('en-US', {
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+                });
+                console.warn(`${warnTime} [WARN]: ⚠️ [server]: Session storage unavailable`);
                 return null; // Redis not available
             }
             // Add timeout to prevent hanging
@@ -96,12 +112,20 @@ function getSession(key) {
                 redisClient_1.default.get(`sess:${key}`),
                 timeoutPromise
             ]);
-            console.log('[REDIS] getSession successful for key:', key, 'found:', !!session);
+            const successTime = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.log(`${successTime} [INFO]: ✓ [server]: Session retrieved`);
             return session;
         }
         catch (err) {
             // Log the error for debugging
-            console.error('[REDIS] getSession error for key', key, ':', err.message);
+            const errorTime = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.error(`${errorTime} [ERROR]: ❌ [server]: Session retrieval failed`);
             // Silently fail if Redis is unavailable - return null to allow app to continue
             if (((_a = err.message) === null || _a === void 0 ? void 0 : _a.includes('Redis')) || ((_b = err.message) === null || _b === void 0 ? void 0 : _b.includes('ECONNREFUSED')) || ((_c = err.message) === null || _c === void 0 ? void 0 : _c.includes('timeout'))) {
                 return null;

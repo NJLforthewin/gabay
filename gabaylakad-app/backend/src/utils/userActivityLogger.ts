@@ -42,7 +42,11 @@ export const logUserActivity = async (
       [userId, actionType, payloadJson]
     );
 
-    console.log(`✅ User activity logged: user ${userId}, action: ${actionType}`);
+    const logTime = new Date().toLocaleString('en-US', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    console.log(`${logTime} [INFO]: ✓ [server]: User activity recorded`);
 
     // Emit real-time Socket.IO event to all connected clients
     try {
@@ -62,15 +66,27 @@ export const logUserActivity = async (
           io.emit('user:activity', activityEvent);
           io.emit('activity:created', activityEvent);
           
-          console.log(`📡 Activity event broadcasted: ${actionType}`);
+          const broadcastTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+          });
+          console.log(`${broadcastTime} [INFO]: 📡 [server]: Activity event broadcasted`);
         }
       }
     } catch (socketError) {
-      console.warn('[Activity Logger] Socket.IO emit failed (non-critical):', socketError);
+      const warnTime = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
+      console.warn(`${warnTime} [WARN]: ⚠️ [server]: Activity broadcast failed (non-critical)`);
       // Don't throw - Socket.IO is optional
     }
   } catch (error) {
-    console.error(`⚠️ Failed to log user activity for user ${userId}:`, error);
+    const errorTime = new Date().toLocaleString('en-US', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    console.error(`${errorTime} [ERROR]: ❌ [server]: Activity logging failed`);
     // Don't throw - this shouldn't block the main operation
   }
 };

@@ -50,7 +50,11 @@ const getHistoryStats = (req, res) => __awaiter(void 0, void 0, void 0, function
         if (!device_id) {
             return res.status(400).json({ success: false, message: 'Missing device ID or serial number' });
         }
-        console.log(`[HISTORY STATS] Calculating for device ${device_id} from ${startDate} to ${endDate}`);
+        const historyTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.log(`${historyTime} [INFO]: 📊 [server]: Historical statistics calculation started`);
         // Calculate all metrics in parallel
         const [peakTime, distances, locations, uptime] = yield Promise.all([
             getPeakActivityTime(device_id, startDate, endDate),
@@ -75,7 +79,11 @@ const getHistoryStats = (req, res) => __awaiter(void 0, void 0, void 0, function
         });
     }
     catch (error) {
-        console.error('[HISTORY STATS ERROR]', error);
+        const errorTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.error(`${errorTime} [ERROR]: ❌ [server]: Statistics calculation failed`);
         res.status(500).json({
             success: false,
             message: 'Failed to calculate history stats',

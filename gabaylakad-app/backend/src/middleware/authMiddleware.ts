@@ -19,7 +19,11 @@ export const authenticateToken = async (
     const requestMethod = req.method;
 
     if (!token) {
-        console.log(`[AUTH-MIDDLEWARE] ❌ NO TOKEN | ${requestMethod} ${requestPath} | IP: ${req.ip}`);
+        const now = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.log(`${now} [WARN]: ❌ [server]: Missing authentication token`);
         return res
             .status(401)
             .json({ message: "Unauthorized: No token provided" });
@@ -48,14 +52,22 @@ export const authenticateToken = async (
 
     jwt.verify(token, secretKey, (err: any, user: any) => {
         if (err) {
-            console.log(`[AUTH-MIDDLEWARE] ❌ TOKEN INVALID | ${requestMethod} ${requestPath} | Error: ${err.message} | IP: ${req.ip}`);
+            const now = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.log(`${now} [WARN]: ❌ [server]: Token verification failed`);
             return res.status(403).json({
                 message: "Unauthorized: Invalid or expired token"
             });
         }
 
         req.user = user;
-        console.log(`[AUTH-MIDDLEWARE] ✓ TOKEN VALID | ${requestMethod} ${requestPath} | UserId: ${user.userId} | Email: ${user.email} | IP: ${req.ip}`);
+        const now = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.log(`${now} [INFO]: ✓ [server]: Request authenticated`);
 
         const newToken = jwt.sign(
             { userId: user.userId, email: user.email },

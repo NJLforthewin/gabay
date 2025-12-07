@@ -6,6 +6,17 @@ import { shouldSaveActivity } from '../utils/smartFilters';
 import { saveNightReflectorEvent } from './reflectorController';
 
 /**
+ * Helper: Format logs with timestamp
+ */
+const formatLog = (emoji: string, message: string): string => {
+    const now = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    return `${now} [INFO]: ${emoji} [server]: ${message}`;
+};
+
+/**
  * Helper function to update device_status table based on sensor events
  * This keeps real-time status synchronized with latest sensor readings
  */
@@ -82,24 +93,17 @@ async function updateDeviceStatus(
         [device_id, ...values, ...values]
       );
 
-      console.log(`✅ Device status updated for device ${device_id}:`, updateFields);
+      console.log(formatLog('✅', 'Device status updated'));
     }
   } catch (error) {
-    console.error(`⚠️ Failed to update device status for device ${device_id}:`, error);
+    console.error(formatLog('⚠️', 'Device status update failed'));
     // Don't throw - this shouldn't block activity logging
   }
 }
 
 
 export const getActivityLogs = async (req: AuthRequest, res: Response) => {
-    console.log('==============================');
-    console.log('[ACTIVITY ENDPOINT HIT]', {
-      time: new Date().toISOString(),
-      method: req.method,
-      url: req.originalUrl,
-      query: req.query,
-      user: req.user || null
-    });
+    console.log(formatLog('📊', 'Activity logs requested'));
     
     try {
         const { startDate, endDate, deviceId, serial_number, eventType } = req.query;
@@ -136,29 +140,18 @@ export const getActivityLogs = async (req: AuthRequest, res: Response) => {
         
         queryStr += ' ORDER BY al.timestamp DESC LIMIT 100';
         
-        console.log('[ACTIVITY SQL]', { queryStr, params });
         const [rows]: [any[], any] = await dbQuery(queryStr, params);
-        console.log('[ACTIVITY RESULT]', { rowCount: rows.length });
         
         res.json({ success: true, data: rows });
     } catch (error) {
-        console.error('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
-        console.error('[getActivityLogs ERROR]', {
-          error,
-          queryParams: req.query,
-          time: new Date().toISOString()
-        });
-        console.error('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
-        res.status(500).json({ 
+        console.error(formatLog('❌', 'Activity logs retrieval failed'));
+        res.status(500).json({
             success: false, 
             message: 'Failed to fetch activity logs', 
             error: (error && typeof error === 'object' && 'message' in error) ? (error as any).message : String(error) 
         });
     }
-    console.log('==============================');
-};
-
-export const createActivityLog = async (req: AuthRequest, res: Response) => {
+    };export const createActivityLog = async (req: AuthRequest, res: Response) => {
     try {
         const { device_id, event_type, payload } = req.body;
 
@@ -196,13 +189,9 @@ export const createActivityLog = async (req: AuthRequest, res: Response) => {
             event_type
         );
 
-        console.log('[Activity Smart Filter]', {
-            device_id,
-            event_type,
-            shouldSave,
-            reason,
-            lastEventTime
-        });
+        if (!shouldSave) {
+            console.log(formatLog('⏩', 'Activity data filtered'));
+        }
 
         // ✅ ALWAYS emit socket event (real-time dashboard needs to know)
         const io = req.app.get('io');
@@ -223,7 +212,7 @@ export const createActivityLog = async (req: AuthRequest, res: Response) => {
                 details: JSON.stringify(parsedPayload),
                 timestamp: new Date().toISOString()
             });
-            console.log(`📡 Activity event emitted for device ${device_id}, type: ${event_type}`);
+            console.log(formatLog('📡', 'Activity event transmitted'));
         }
 
         // ✅ CONDITIONALLY save to database
@@ -234,12 +223,10 @@ export const createActivityLog = async (req: AuthRequest, res: Response) => {
                 [device_id, event_type, typeof payload === 'string' ? payload : JSON.stringify(payload || {}), new Date()]
             );
             activityId = (result as ResultSetHeader).insertId;
-            console.log(`✅ Activity saved: device ${device_id}, event: ${event_type}`);
+            console.log(formatLog('✓', 'Activity data saved'));
             
             // ✅ UPDATE DEVICE STATUS with sensor data for real-time tracking
             await updateDeviceStatus(device_id, event_type, parsedPayload);
-        } else {
-            console.log(`⏩ Activity skipped (debounced): ${reason}`);
         }
 
         res.status(201).json({
@@ -253,7 +240,7 @@ export const createActivityLog = async (req: AuthRequest, res: Response) => {
             timestamp: new Date().toISOString()
         });
     } catch (error) {
-        console.error('[createActivityLog ERROR]', error);
+        console.error(formatLog('❌', 'Activity creation failed'));
         res.status(500).json({
             success: false,
             message: 'Failed to create activity log',

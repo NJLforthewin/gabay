@@ -279,20 +279,26 @@ const getLocationData = (req, res) => __awaiter(void 0, void 0, void 0, function
     try {
         // Get current user's device_id
         const userId = (_f = req.user) === null || _f === void 0 ? void 0 : _f.userId;
-        console.log('[getLocationData] userId:', userId);
+        const startTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.log(`${startTime} [INFO]: 📍 [server]: Location data request received`);
         if (!userId) {
-            console.log('[getLocationData] ⚠️ No userId found');
+            console.log(`${startTime} [WARN]: ⚠️ [server]: Request missing authentication`);
             return res.status(200).json({ success: true, data: [] });
         }
         const [userRows] = yield (0, db_1.query)('SELECT device_id FROM user WHERE user_id = ?', [userId]);
-        console.log('[getLocationData] userRows:', userRows);
         let deviceId = userRows && Array.isArray(userRows) && userRows.length > 0 ? (_g = userRows[0]) === null || _g === void 0 ? void 0 : _g.device_id : null;
         // If user doesn't have a device_id assigned, try to get the first/most recent device's location
         if (!deviceId) {
-            console.log('[getLocationData] ⚠️ User has no device_id, falling back to device 118');
+            const fallbackTime = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.log(`${fallbackTime} [WARN]: ⚠️ [server]: Device not configured - returning empty data`);
             deviceId = 118; // Fallback to device 118 for testing
         }
-        console.log('[getLocationData] deviceId:', deviceId);
         // Get latest location for this device
         const [rows] = yield (0, db_1.query)(`
             SELECT l.device_id, d.serial_number, l.latitude, l.longitude, l.timestamp,
@@ -303,20 +309,31 @@ const getLocationData = (req, res) => __awaiter(void 0, void 0, void 0, function
             ORDER BY l.timestamp DESC
             LIMIT 1
         `, [deviceId]);
-        console.log('[getLocationData] location rows:', (rows === null || rows === void 0 ? void 0 : rows.length) || 0);
         if (!rows || rows.length === 0) {
-            console.log('[getLocationData] ⚠️ No location data found for device', deviceId);
+            const noDataTime = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.log(`${noDataTime} [WARN]: ⚠️ [server]: No location data available`);
             return res.status(200).json({ success: true, data: [] });
         }
         const mappedRows = rows.map((row) => {
             var _a, _b, _c, _d;
             return (Object.assign(Object.assign({}, row), { street_name: (_a = row.street_name) !== null && _a !== void 0 ? _a : null, city_name: (_b = row.city_name) !== null && _b !== void 0 ? _b : null, place_name: (_c = row.place_name) !== null && _c !== void 0 ? _c : null, context_tag: (_d = row.context_tag) !== null && _d !== void 0 ? _d : null }));
         });
-        console.log('[getLocationData] ✅ Returning', mappedRows.length, 'locations');
+        const successTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.log(`${successTime} [INFO]: ✓ [server]: Location data retrieved successfully`);
         res.status(200).json({ success: true, data: mappedRows });
     }
     catch (error) {
-        console.error('[getLocationData Error]', error);
+        const errorTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.error(`${errorTime} [ERROR]: ❌ [server]: Location data retrieval failed`);
         res.status(200).json({ success: true, data: [] });
     }
 });

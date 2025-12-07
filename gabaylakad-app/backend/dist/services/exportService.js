@@ -240,30 +240,30 @@ const generateSpeedAnalysisChart = (journeys) => {
 const generateHistoryPDF = (options) => __awaiter(void 0, void 0, void 0, function* () {
     const { userId, startDate, endDate, adminEmail = process.env.ADMIN_EMAIL || 'gabaylakad.admin@example.com' } = options;
     // 1. Fetch Data
-    const userResult = yield (0, db_1.query)('SELECT device_id, first_name, last_name, blind_full_name FROM user WHERE user_id = ?', [userId]);
-    const userRows = Array.isArray(userResult.rows) ? userResult.rows : [];
-    if (!userRows.length)
+    const [userRows] = yield (0, db_1.query)('SELECT device_id, first_name, last_name, blind_full_name FROM user WHERE user_id = ?', [userId]);
+    const userArray = Array.isArray(userRows) ? userRows : [];
+    if (!userArray.length)
         throw new Error('User not found');
-    const deviceId = userRows[0].device_id;
-    const caregiverName = `${userRows[0].first_name} ${userRows[0].last_name}`.trim() || "Caregiver";
-    const blindPersonName = userRows[0].blind_full_name || "Smart Cane User";
+    const deviceId = userArray[0].device_id;
+    const caregiverName = `${userArray[0].first_name} ${userArray[0].last_name}`.trim() || "Caregiver";
+    const blindPersonName = userArray[0].blind_full_name || "Smart Cane User";
     if (!deviceId)
         throw new Error('No device assigned to user');
     // Fetch device serial number
-    const deviceResult = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [deviceId]);
-    const deviceRows = Array.isArray(deviceResult.rows) ? deviceResult.rows : [];
-    const deviceSerialNumber = deviceRows.length > 0 ? deviceRows[0].serial_number : 'Unknown';
+    const [deviceRows] = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [deviceId]);
+    const deviceArray = Array.isArray(deviceRows) ? deviceRows : [];
+    const deviceSerialNumber = deviceArray.length > 0 ? deviceArray[0].serial_number : 'Unknown';
     const dateFilter = startDate && endDate ? ` AND timestamp BETWEEN '${startDate} 00:00:00' AND '${endDate} 23:59:59'` : '';
-    const [sensorRes, emergencyRes, locationRes, activityRes] = yield Promise.all([
+    const [sensorResRows, emergencyResRows, locationResRows, activityResRows] = yield Promise.all([
         (0, db_1.query)(`SELECT event_type, payload, timestamp FROM activity_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
         (0, db_1.query)(`SELECT event_type, triggered_by, status, timestamp FROM emergency_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
         (0, db_1.query)(`SELECT street_name, place_name, barangay, city_name, timestamp, latitude, longitude FROM location_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
         (0, db_1.query)(`SELECT event_type, timestamp FROM activity_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId])
     ]);
-    const sensorLogs = (Array.isArray(sensorRes.rows) ? sensorRes.rows : []);
-    const emergencyLogs = (Array.isArray(emergencyRes.rows) ? emergencyRes.rows : []);
-    const locationLogs = (Array.isArray(locationRes.rows) ? locationRes.rows : []);
-    const activityLogs = (Array.isArray(activityRes.rows) ? activityRes.rows : []);
+    const sensorLogs = (Array.isArray(sensorResRows) ? sensorResRows : []);
+    const emergencyLogs = (Array.isArray(emergencyResRows) ? emergencyResRows : []);
+    const locationLogs = (Array.isArray(locationResRows) ? locationResRows : []);
+    const activityLogs = (Array.isArray(activityResRows) ? activityResRows : []);
     // 2. Calculate Statistics
     const { stats, journeys } = calculateStatistics(sensorLogs, emergencyLogs, locationLogs, activityLogs);
     // 3. PDF Setup

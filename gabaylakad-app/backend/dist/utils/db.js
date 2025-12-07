@@ -24,8 +24,12 @@ const retryDelay = 2000; // 2 seconds (faster retry)
 function initializePool() {
     return __awaiter(this, void 0, void 0, function* () {
         connectionAttempts++;
+        const now = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
         try {
-            console.log(`[DB-TS] Connection attempt ${connectionAttempts}/${maxRetries + 1} to ${db_config_1.default.host}:${db_config_1.default.port}/${db_config_1.default.database}...`);
+            console.log(`${now} [INFO]: 🔄 [server]: Connection attempt ${connectionAttempts}/${maxRetries + 1}`);
             pool = promise_1.default.createPool({
                 host: db_config_1.default.host,
                 user: db_config_1.default.user,
@@ -39,38 +43,38 @@ function initializePool() {
                 keepAliveInitialDelay: 0
             });
             // Test connection
-            console.log('[DB-TS] Testing connection...');
+            console.log(`${now} [INFO]: 🧪 [server]: Testing connection...`);
             const connection = yield pool.getConnection();
             yield connection.ping();
             connection.release();
             isConnected = true;
-            console.log('[DB-TS] ✓ Successfully connected to database');
-            console.log(`[DB-TS] Connected to: ${db_config_1.default.user}@${db_config_1.default.host}:${db_config_1.default.port}/${db_config_1.default.database}`);
+            console.log(`${now} [INFO]: ✓ [server]: Successfully connected to database`);
             return true;
         }
         catch (err) {
-            console.error('[DB-TS] ✗ Connection failed:', {
-                message: err.message,
-                code: err.code,
-                errno: err.errno,
-                address: db_config_1.default.host,
-                port: db_config_1.default.port
+            const errorTime = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
             });
+            console.error(`${errorTime} [ERROR]: ❌ [server]: Connection failed - ${err.code || err.message}`);
             isConnected = false;
             pool = null;
             // Retry logic
             if (connectionAttempts < maxRetries + 1) {
-                console.warn(`[DB-TS] Retrying in ${retryDelay}ms... (${connectionAttempts}/${maxRetries + 1})`);
+                const retryTime = new Date().toLocaleString('en-US', {
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+                });
+                console.warn(`${retryTime} [WARN]: ⏳ [server]: Retrying (${connectionAttempts}/${maxRetries + 1})`);
                 yield new Promise(resolve => setTimeout(resolve, retryDelay));
                 return initializePool();
             }
             // After all retries, graceful degradation
-            console.error('[DB-TS] ✗ All connection attempts failed. Running in degraded mode.');
-            console.error('[DB-TS] Diagnostics:');
-            console.error('  - Check database host is reachable:', db_config_1.default.host);
-            console.error('  - Check database port is open:', db_config_1.default.port);
-            console.error('  - Check credentials are correct');
-            console.error('  - Check database exists:', db_config_1.default.database);
+            const failTime = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.error(`${failTime} [ERROR]: ❌ [server]: All connection attempts failed. Running in degraded mode.`);
             return false;
         }
     });
@@ -80,7 +84,11 @@ initializePool().catch(console.error);
 const query = (sql, params) => __awaiter(void 0, void 0, void 0, function* () {
     // If database is not connected, return empty result
     if (!isConnected || !pool) {
-        console.warn('[DB-TS] Query attempted without database connection:', sql.substring(0, 50));
+        const warnTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.warn(`${warnTime} [WARN]: ⚠️ [server]: Database connection unavailable`);
         return [[], { insertId: null }];
     }
     const connection = yield pool.getConnection();
@@ -106,7 +114,11 @@ const query = (sql, params) => __awaiter(void 0, void 0, void 0, function* () {
     }
     catch (err) {
         if (err.code === 'ETIMEDOUT' || err.code === 'ECONNREFUSED') {
-            console.error('[DB-TS] Connection timeout/refused:', err.code);
+            const errorTime = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.error(`${errorTime} [ERROR]: ❌ [server]: Database connection lost`);
             isConnected = false;
             // Return empty result instead of throwing
             return [[], { insertId: null }];

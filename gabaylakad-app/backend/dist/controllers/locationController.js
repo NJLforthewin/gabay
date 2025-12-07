@@ -20,6 +20,16 @@ const HEARTBEAT_THRESHOLD_MINUTES = 5; // Force save every 5 minutes
  * Helper: Convert kilometers to meters
  */
 const kmToMeters = (km) => km * 1000;
+/**
+ * Helper: Format logs with timestamp
+ */
+const formatLog = (emoji, message) => {
+    const now = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    return `${now} [INFO]: ${emoji} [server]: ${message}`;
+};
 const getDeviceInfoById = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6;
     const { deviceId } = req.params;
@@ -45,7 +55,7 @@ const getDeviceInfoById = (req, res) => __awaiter(void 0, void 0, void 0, functi
             }
         }
         catch (statusErr) {
-            console.error('[getDeviceInfoById - status fetch error]', statusErr);
+            console.error(formatLog('⚠️', 'Status data unavailable'));
         }
         // Also attempt to fetch latest location entry for this device (if any)
         try {
@@ -70,13 +80,13 @@ const getDeviceInfoById = (req, res) => __awaiter(void 0, void 0, void 0, functi
             }
         }
         catch (locErr) {
-            console.error('[getDeviceInfoById - location fetch error]', locErr);
+            console.error(formatLog('⚠️', 'Location data unavailable'));
             // continue without location data
         }
         res.status(200).json(Object.assign(Object.assign({}, device), { street_name: (_2 = device.street_name) !== null && _2 !== void 0 ? _2 : null, place_name: (_3 = device.place_name) !== null && _3 !== void 0 ? _3 : null, context_tag: (_4 = device.context_tag) !== null && _4 !== void 0 ? _4 : null, city_name: (_5 = device.city_name) !== null && _5 !== void 0 ? _5 : null, serial_number: (_6 = device.serial_number) !== null && _6 !== void 0 ? _6 : null }));
     }
     catch (error) {
-        console.error('[getDeviceInfoById Error]', error);
+        console.error(formatLog('❌', 'Device information retrieval failed'));
         return res.status(500).json({ message: 'Failed to fetch device info by id' });
     }
 });
@@ -98,7 +108,7 @@ const getLocationHistoryBySerial = (req, res) => __awaiter(void 0, void 0, void 
         return res.json({ success: true, data: mapped });
     }
     catch (error) {
-        console.error('[LocationHistoryBySerial SQL Error]', error);
+        console.error(formatLog('❌', 'Location history retrieval failed'));
         return res.status(500).json({ success: false, message: 'Failed to fetch location history by serial' });
     }
 });
@@ -159,7 +169,7 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
             }
         }
         catch (statusErr) {
-            console.error('[getDeviceInfo - status fetch error]', statusErr);
+            console.error(formatLog('⚠️', 'Status data unavailable'));
         }
         // Get latest location
         try {
@@ -171,7 +181,7 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
             }
         }
         catch (locErr) {
-            console.error('[getDeviceInfo - location fetch error]', locErr);
+            console.error(formatLog('⚠️', 'Location data unavailable'));
         }
         res.status(200).json(Object.assign(Object.assign({}, device), { street_name: (_8 = device.street_name) !== null && _8 !== void 0 ? _8 : null, place_name: (_9 = device.place_name) !== null && _9 !== void 0 ? _9 : null, context_tag: (_10 = device.context_tag) !== null && _10 !== void 0 ? _10 : null, city_name: (_11 = device.city_name) !== null && _11 !== void 0 ? _11 : null, serial_number: (_12 = device.serial_number) !== null && _12 !== void 0 ? _12 : null }));
     }
@@ -199,7 +209,7 @@ const getLocationHistory = (req, res) => __awaiter(void 0, void 0, void 0, funct
         return res.json({ success: true, data: rows });
     }
     catch (error) {
-        console.error('[LocationHistory SQL Error]', error);
+        console.error(formatLog('❌', 'Location history retrieval failed'));
         return res.status(500).json({ success: false, message: 'Failed to fetch location history' });
     }
 });
@@ -226,27 +236,6 @@ const getLocationById = (req, res) => __awaiter(void 0, void 0, void 0, function
     }
     catch (error) {
         res.status(500).json({ message: 'Database error', error });
-        // Get latest device info including POI fields
-        const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-            const { deviceId } = req.params;
-            if (!deviceId) {
-                return res.status(400).json({ message: 'Missing deviceId parameter' });
-            }
-            try {
-                // Get latest location log for device
-                const sql = `SELECT * FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`;
-                const [rows] = yield (0, db_1.query)(sql, [deviceId]);
-                if (!rows || rows.length === 0) {
-                    return res.status(404).json({ message: 'No location found for device' });
-                }
-                // Return all fields including POI
-                return res.json(rows[0]);
-            }
-            catch (error) {
-                console.error('[getDeviceInfo Error]', error);
-                return res.status(500).json({ message: 'Failed to fetch device info' });
-            }
-        });
     }
 });
 exports.getLocationById = getLocationById;
@@ -269,7 +258,7 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
             }
         }
         catch (err) {
-            console.error('[SerialNumber Fetch Error]', err);
+            console.error(formatLog('⚠️', 'Serial number lookup failed'));
             serial_number = null;
         }
         // ============================================
@@ -313,21 +302,13 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
             }
         }
         catch (filterErr) {
-            console.error('[SmartFilter Error]', filterErr);
+            console.error(formatLog('⚠️', 'Smart filter processing failed'));
             shouldSave = true; // Default to save on error
         }
         // Log the filter decision
-        console.log('[SmartFilter Decision]', {
-            device_id,
-            distanceMoved_m: `${distanceMoved_m.toFixed(1)}m`,
-            minutesSinceLast: `${minutesSinceLast.toFixed(2)}min`,
-            shouldSave,
-            reason: filterReason,
-            thresholds: {
-                distance: `${DISTANCE_THRESHOLD_METERS}m`,
-                heartbeat: `${HEARTBEAT_THRESHOLD_MINUTES}min`
-            }
-        });
+        if (!shouldSave) {
+            console.log(formatLog('⏩', 'Location data filtered'));
+        }
         // ============================================
         // STEP 4: CONDITIONAL GEOCODING (Only if saving)
         // ============================================
@@ -370,26 +351,17 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
                     poi_lat = null;
                     poi_lon = null;
                 }
-                console.log('[Geocoding Completed]', {
-                    device_id,
-                    street: finalStreet,
-                    city: finalCity,
-                    poi: poi_name
-                });
+                console.log(formatLog('📍', 'Location data enriched'));
             }
             catch (geoErr) {
-                console.error('[Geocoding Error]', geoErr);
+                console.error(formatLog('⚠️', 'Location enrichment partial'));
                 // Continue with partial data
                 finalStreet = finalStreet || 'Unknown Street';
             }
         }
         else {
             // Skipping geocoding - use null/placeholder values
-            console.log('[Geocoding Skipped]', {
-                device_id,
-                reason: filterReason,
-                optimization: 'Geocoding avoided to save API calls and server time'
-            });
+            console.log(formatLog('ℹ️', 'Location processing optimized'));
         }
         // ============================================
         // STEP 5: BUILD LOCATION OBJECT
@@ -462,26 +434,15 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
                 ];
                 const result = yield (0, db_1.query)(insertQuery, insertValues);
                 insertId = result.insertId || null;
-                console.log('[LocationLog] ✅ SAVED', {
-                    log_id: insertId,
-                    device_id,
-                    distanceMoved_m: `${distanceMoved_m.toFixed(1)}m`,
-                    reason: filterReason
-                });
+                console.log(formatLog('✓', 'Location data saved successfully'));
             }
             catch (insertErr) {
-                console.error('[LocationLog Insert Error]', insertErr);
+                console.error(formatLog('❌', 'Location data save failed'));
                 throw insertErr;
             }
         }
         else {
-            console.log('[LocationLog] ⏩ SKIPPED', {
-                device_id,
-                distanceMoved_m: `${distanceMoved_m.toFixed(1)}m`,
-                minutesSinceLast: `${minutesSinceLast.toFixed(2)}min`,
-                reason: filterReason,
-                savings: 'Geocoding call avoided (1-2 seconds + API quota saved)'
-            });
+            console.log(formatLog('⏩', 'Location update skipped'));
         }
         // ============================================
         // STEP 7: SOCKET.IO EMIT (ALWAYS RUNS)
@@ -508,7 +469,7 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
                     _is_saved: shouldSave,
                     _filter_reason: filterReason
                 });
-                console.log(`📡 Emitted location_update for device ${device_id}`);
+                console.log(formatLog('📡', 'Location update transmitted'));
             }
         }
         // ============================================
@@ -531,7 +492,7 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
         });
     }
     catch (error) {
-        console.error('[createLocation Error]', error);
+        console.error(formatLog('❌', 'Location request processing failed'));
         return res.status(500).json({
             message: 'Database error',
             error: error instanceof Error ? error.message : 'Unknown error'

@@ -10,9 +10,13 @@ let retryDelay = 5000; // 5 seconds
 // Initialize pool with connection test and retry logic
 async function initializePool() {
     connectionAttempts++;
+    const now = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
     
     try {
-        console.log(`[DB] Connection attempt ${connectionAttempts}/${maxRetries + 1} to ${config.host}:${config.port}/${config.database}...`);
+        console.log(`${now} [INFO]: 🔄 [server]: Connection attempt ${connectionAttempts}/${maxRetries + 1}`);
         
         pool = mysql.createPool({
             host: config.host,
@@ -28,41 +32,41 @@ async function initializePool() {
         });
 
         // Test connection
-        console.log('[DB] Testing connection...');
+        console.log(`${now} [INFO]: 🧪 [server]: Testing connection...`);
         const connection = await pool.promise().getConnection();
         await connection.ping();
         connection.release();
         
         isConnected = true;
-        console.log('[DB] ✓ Successfully connected to database');
-        console.log(`[DB] Connected to: ${config.user}@${config.host}:${config.port}/${config.database}`);
+        console.log(`${now} [INFO]: ✓ [server]: Successfully connected to database`);
         return true;
     } catch (err) {
-        console.error('[DB] ✗ Connection failed:', {
-            message: err.message,
-            code: err.code,
-            errno: err.errno,
-            address: config.host,
-            port: config.port
+        const errorTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
         });
+        console.error(`${errorTime} [ERROR]: ❌ [server]: Connection failed - ${err.code || err.message}`);
         
         isConnected = false;
         pool = null;
         
         // Retry logic
         if (connectionAttempts < maxRetries + 1) {
-            console.warn(`[DB] Retrying in ${retryDelay}ms... (${connectionAttempts}/${maxRetries + 1})`);
+            const retryTime = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.warn(`${retryTime} [WARN]: ⏳ [server]: Retrying (${connectionAttempts}/${maxRetries + 1})`);
             await new Promise(resolve => setTimeout(resolve, retryDelay));
             return initializePool();
         }
         
         // After all retries, graceful degradation
-        console.error('[DB] ✗ All connection attempts failed. Running in degraded mode.');
-        console.error('[DB] Diagnostics:');
-        console.error('  - Check database host is reachable:', config.host);
-        console.error('  - Check database port is open:', config.port);
-        console.error('  - Check credentials are correct');
-        console.error('  - Check database exists:', config.database);
+        const failTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.error(`${failTime} [ERROR]: ❌ [server]: All connection attempts failed. Running in degraded mode.`);
         return false;
     }
 }

@@ -14,6 +14,16 @@ const db_1 = require("../utils/db");
 const smartFilters_1 = require("../utils/smartFilters");
 const reflectorController_1 = require("./reflectorController");
 /**
+ * Helper: Format logs with timestamp
+ */
+const formatLog = (emoji, message) => {
+    const now = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    return `${now} [INFO]: ${emoji} [server]: ${message}`;
+};
+/**
  * Helper function to update device_status table based on sensor events
  * This keeps real-time status synchronized with latest sensor readings
  */
@@ -78,24 +88,17 @@ function updateDeviceStatus(device_id, event_type, payload) {
                 yield (0, db_1.query)(`INSERT INTO device_status (device_id, ${Object.keys(updateFields).join(', ')})
          VALUES (?, ${Object.keys(updateFields).map(() => '?').join(', ')})
          ON DUPLICATE KEY UPDATE ${setClause}`, [device_id, ...values, ...values]);
-                console.log(`✅ Device status updated for device ${device_id}:`, updateFields);
+                console.log(formatLog('✅', 'Device status updated'));
             }
         }
         catch (error) {
-            console.error(`⚠️ Failed to update device status for device ${device_id}:`, error);
+            console.error(formatLog('⚠️', 'Device status update failed'));
             // Don't throw - this shouldn't block activity logging
         }
     });
 }
 const getActivityLogs = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    console.log('==============================');
-    console.log('[ACTIVITY ENDPOINT HIT]', {
-        time: new Date().toISOString(),
-        method: req.method,
-        url: req.originalUrl,
-        query: req.query,
-        user: req.user || null
-    });
+    console.log(formatLog('📊', 'Activity logs requested'));
     try {
         const { startDate, endDate, deviceId, serial_number, eventType } = req.query;
         // Get device_id from authenticated user if not provided
@@ -126,26 +129,17 @@ const getActivityLogs = (req, res) => __awaiter(void 0, void 0, void 0, function
             params.push(startDate, endDate);
         }
         queryStr += ' ORDER BY al.timestamp DESC LIMIT 100';
-        console.log('[ACTIVITY SQL]', { queryStr, params });
         const [rows] = yield (0, db_1.query)(queryStr, params);
-        console.log('[ACTIVITY RESULT]', { rowCount: rows.length });
         res.json({ success: true, data: rows });
     }
     catch (error) {
-        console.error('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
-        console.error('[getActivityLogs ERROR]', {
-            error,
-            queryParams: req.query,
-            time: new Date().toISOString()
-        });
-        console.error('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
+        console.error(formatLog('❌', 'Activity logs retrieval failed'));
         res.status(500).json({
             success: false,
             message: 'Failed to fetch activity logs',
             error: (error && typeof error === 'object' && 'message' in error) ? error.message : String(error)
         });
     }
-    console.log('==============================');
 });
 exports.getActivityLogs = getActivityLogs;
 const createActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -174,13 +168,9 @@ const createActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, functi
         const serial_number = Array.isArray(deviceRowsArray) && deviceRowsArray.length > 0 ? deviceRowsArray[0].serial_number : null;
         // ✅ SMART FILTER: Debounce duplicate events
         const { shouldSave, reason, lastEventTime } = yield (0, smartFilters_1.shouldSaveActivity)(device_id, event_type);
-        console.log('[Activity Smart Filter]', {
-            device_id,
-            event_type,
-            shouldSave,
-            reason,
-            lastEventTime
-        });
+        if (!shouldSave) {
+            console.log(formatLog('⏩', 'Activity data filtered'));
+        }
         // ✅ ALWAYS emit socket event (real-time dashboard needs to know)
         const io = req.app.get('io');
         let parsedPayload = {};
@@ -199,19 +189,16 @@ const createActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, functi
                 details: JSON.stringify(parsedPayload),
                 timestamp: new Date().toISOString()
             });
-            console.log(`📡 Activity event emitted for device ${device_id}, type: ${event_type}`);
+            console.log(formatLog('📡', 'Activity event transmitted'));
         }
         // ✅ CONDITIONALLY save to database
         let activityId = null;
         if (shouldSave) {
             const [result] = yield (0, db_1.query)(`INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`, [device_id, event_type, typeof payload === 'string' ? payload : JSON.stringify(payload || {}), new Date()]);
             activityId = result.insertId;
-            console.log(`✅ Activity saved: device ${device_id}, event: ${event_type}`);
+            console.log(formatLog('✓', 'Activity data saved'));
             // ✅ UPDATE DEVICE STATUS with sensor data for real-time tracking
             yield updateDeviceStatus(device_id, event_type, parsedPayload);
-        }
-        else {
-            console.log(`⏩ Activity skipped (debounced): ${reason}`);
         }
         res.status(201).json({
             success: true,
@@ -225,7 +212,7 @@ const createActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, functi
         });
     }
     catch (error) {
-        console.error('[createActivityLog ERROR]', error);
+        console.error(formatLog('❌', 'Activity creation failed'));
         res.status(500).json({
             success: false,
             message: 'Failed to create activity log',

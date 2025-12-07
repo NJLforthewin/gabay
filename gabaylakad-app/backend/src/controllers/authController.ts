@@ -9,6 +9,17 @@ import { sendResetEmail } from '../utils/email';
 import { blacklistToken, setSession, getSession, deleteSession } from '../utils/redisHelpers';
 import { logUserActivity } from '../utils/userActivityLogger';
 
+/**
+ * Helper: Format logs with timestamp
+ */
+const formatLog = (emoji: string, message: string): string => {
+    const now = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    return `${now} [INFO]: ${emoji} [server]: ${message}`;
+};
+
 export const checkDevice = async (req: Request, res: Response) => {
     const { serial_number } = req.body;
     
@@ -32,7 +43,11 @@ export const checkDevice = async (req: Request, res: Response) => {
         
         return res.status(200).json({ exists: true, inUse });
     } catch (err) {
-        console.error('[CHECK-DEVICE] Error:', err);
+        const errorTime = new Date().toLocaleString('en-US', {
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.error(formatLog('❌', 'Device check failed'));
         return res.status(500).json({ message: 'Device check failed', error: err });
     }
 };
@@ -134,8 +149,7 @@ export const login = async (req: Request, res: Response) => {
         
         // CRITICAL: User MUST have device_id assigned - this happens during email verification
         if (!user.device_id) {
-            console.error(`[LOGIN] ❌ CRITICAL: User ${user.user_id} (${user.email}) has no device_id assigned!`);
-            console.error(`[LOGIN] User must complete email verification with a valid device serial.`);
+            console.error(formatLog('❌', 'Account device not assigned'));
             return res.status(403).json({ 
                 message: 'Your account is not properly registered. Please contact support or re-register.',
                 token: null 
@@ -151,15 +165,27 @@ export const login = async (req: Request, res: Response) => {
                 const [deviceRows] = await query('SELECT serial_number, device_id FROM device WHERE device_id = ?', [user.device_id]);
                 if (deviceRows && deviceRows.length > 0) {
                     deviceSerial = (deviceRows[0] as any).serial_number;
-                    console.log(`[LOGIN] Device found: user_id=${user.user_id}, device_id=${deviceId}, serial=${deviceSerial}`);
+                    const deviceTime = new Date().toLocaleString('en-US', {
+                      year: 'numeric', month: '2-digit', day: '2-digit',
+                      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+                    });
+                    console.log(formatLog('✓', 'Device verified and loaded'));
                 }
             } catch (deviceErr) {
-                console.error(`[LOGIN] Error fetching device serial:`, deviceErr);
+                const errorTime = new Date().toLocaleString('en-US', {
+                  year: 'numeric', month: '2-digit', day: '2-digit',
+                  hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+                });
+                console.error(formatLog('❌', 'Device verification failed'));
             }
         } else {
             // User must have completed registration and email verification to have a device_id
             // Do NOT assign a default device - this was causing the GL001 bug
-            console.warn(`[LOGIN] User ${user.user_id} (${user.email}) has no device_id assigned. They may not have completed email verification.`);
+            const warningTime = new Date().toLocaleString('en-US', {
+              year: 'numeric', month: '2-digit', day: '2-digit',
+              hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.warn(`${warningTime} [WARN]: ⚠️ [server]: User account incomplete - device not configured`);
         }
         
         const token = jwt.sign({ userId: user.user_id, email: user.email }, process.env.JWT_SECRET || 'your_secret_key', { expiresIn: '10m' });
@@ -167,7 +193,7 @@ export const login = async (req: Request, res: Response) => {
         await query('UPDATE user SET refresh_token = ? WHERE user_id = ?', [refreshToken, user.user_id]);
         const hashedRefresh = hashRefreshToken(refreshToken);
         await setSession(`refresh:${hashedRefresh}`, String(user.user_id), 30 * 24 * 60 * 60); // 30 days
-        res.setHeader('X-Login-Info', '[LOGIN] JWT token generated');
+        res.setHeader('X-Login-Info', '[server] Login successful');
         
         // Log user activity
         await logUserActivity(user.user_id, 'login', { email, timestamp: new Date().toISOString() }, req.app);
@@ -235,7 +261,7 @@ export const register = async (req: Request, res: Response) => {
     } = req.body;
     const name = `${firstName} ${lastName}`.trim();
     
-    console.log('[REGISTER] Starting registration for:', { email: email?.toLowerCase(), serial_number });
+    console.log(formatLog('🔐', 'Registration request received'));
     
     if (!firstName || !lastName || !email || !phone_number || !impairment_level || !password || !blind_full_name || !blind_age || !serial_number) {
         return res.status(400).json({ message: 'Please fill in all required fields' });
@@ -260,7 +286,6 @@ export const register = async (req: Request, res: Response) => {
     }
 
     try {
-        console.log('[REGISTER] Checking email existence...');
         // Check if email is already registered (verified users only)
         const [emailRows] = await query('SELECT user_id, is_verified FROM user WHERE email = ?', [normalizedEmail]);
         if (emailRows && emailRows.length > 0) {
@@ -270,7 +295,6 @@ export const register = async (req: Request, res: Response) => {
             }
         }
 
-        console.log('[REGISTER] Checking serial number...');
         // Check if serial number exists in database
         const [deviceRows] = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
         
@@ -285,7 +309,6 @@ export const register = async (req: Request, res: Response) => {
             return res.status(409).json({ message: 'This device serial number is already in use by another account.' });
         }
 
-        console.log('[REGISTER] Generating verification code and hashing password...');
         // Check if there's already a pending registration for this email (within 24 hours)
         let verificationCode: string;
         let isDuplicateAttempt = false;
@@ -296,11 +319,11 @@ export const register = async (req: Request, res: Response) => {
             const existingData = JSON.parse(existingRegistrationData) as any;
             verificationCode = existingData.verification_code;
             isDuplicateAttempt = true;
-            console.log('[REGISTER] Reusing existing verification code for pending registration');
+
         } else {
             // New registration - generate new code
             verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
-            console.log('[REGISTER] Generated new verification code');
+
         }
         
         const hashedPassword = await bcrypt.hash(password, 10);
@@ -321,24 +344,19 @@ export const register = async (req: Request, res: Response) => {
             verification_code: verificationCode
         };
 
-        console.log('[REGISTER] Storing registration data in Redis...');
         // Store in Redis with email as key, expires in 86400 seconds (24 hours)
         await setSession(`registration:${normalizedEmail}`, JSON.stringify(registrationData), 86400);
-        console.log('[REGISTER] Registration data stored in Redis');
 
-        console.log('[REGISTER] Sending verification email to:', normalizedEmail);
         // Send verification email completely asynchronously in background
         // Queue email send for next event loop iteration to not block response
         setImmediate(() => {
             sendResetEmail(normalizedEmail, verificationCode)
-                .then(() => console.log('[REGISTER] Verification email sent successfully'))
+                .then(() => console.log(formatLog('✓', 'Verification email sent')))
                 .catch((err) => {
-                    console.error('[REGISTER] Verification email failed:', err.message);
+                    console.error(formatLog('⚠️', 'Verification email send failed'));
                     // Still log it but don't block the registration response
                 });
         });
-        
-        console.log('[REGISTER] Returning success response');
         const response: any = { 
             message: 'Registration initiated. Please check your email for the verification code.', 
             serial_number 
@@ -351,7 +369,7 @@ export const register = async (req: Request, res: Response) => {
         
         return res.status(201).json(response);
     } catch (error) {
-        console.error('[REGISTER] Error:', error);
+        console.error(formatLog('❌', 'Registration processing failed'));
         return res.status(500).json({ 
             message: 'Registration failed. Please try again.', 
             error: error instanceof Error ? error.message : String(error)
@@ -362,24 +380,16 @@ export const verifyEmail = async (req: Request, res: Response) => {
     const { email, code, serial_number } = req.body;
     const normalizedEmail = email.trim().toLowerCase();
     
-    console.log(`[VERIFY] Starting email verification: email=${normalizedEmail}, serial=${serial_number}`);
+    console.log(formatLog('✉️', 'Email verification requested'));
 
     if (!normalizedEmail || !code || !serial_number) {
-        console.error(`[VERIFY] Missing required fields`);
-        return res.status(400).json({ message: 'Please provide email, code, and serial number.' });
-    }
-
-    if (!normalizedEmail || !code || !serial_number) {
-        console.error(`[VERIFY] Missing required fields: email=${!!normalizedEmail}, code=${!!code}, serial=${!!serial_number}`);
         return res.status(400).json({ message: 'Please provide email, code, and serial number.' });
     }
 
     try {
         // Get registration data from Redis
         const registrationData = await getSession(`registration:${normalizedEmail}`);
-        
-        console.log(`[VERIFY] Registration data found: ${registrationData ? 'YES' : 'NO'}`);
-        
+
         if (!registrationData) {
             return res.status(400).json({ message: 'Registration session expired. Please register again.' });
         }
@@ -418,11 +428,11 @@ export const verifyEmail = async (req: Request, res: Response) => {
         const userId = (insertResult as any).insertId;
         
         if (!userId) {
-            console.error(`[VERIFY] ❌ User insertion failed!`);
+            console.error(formatLog('❌', 'User creation failed'));
             return res.status(500).json({ message: 'Failed to create user account' });
         }
         
-        console.log(`[VERIFY] ✓ User created: userId=${userId}`);
+        console.log(formatLog('✓', 'User account created'));
 
         // Register the device after user creation
         const [existingDeviceRows] = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
@@ -430,13 +440,13 @@ export const verifyEmail = async (req: Request, res: Response) => {
         let deviceId: number;
         if (existingDeviceRows && existingDeviceRows.length > 0) {
             deviceId = existingDeviceRows[0].device_id;
-            console.log(`[VERIFY] Device found in database: serial=${serial_number}, device_id=${deviceId}`);
+            console.log(formatLog('📑', 'Device found'));
             
             // Check if this device is already assigned to another verified user
             const [existingUsers] = await query('SELECT user_id, email FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
             
             if (existingUsers && existingUsers.length > 0) {
-                console.error(`[VERIFY] Device already in use: serial=${serial_number}, existing_user=${existingUsers[0].email}`);
+                console.error(formatLog('❌', 'Device already in use'));
                 // Delete the user we just created since the device is taken
                 await query('DELETE FROM user WHERE user_id = ?', [userId]);
                 return res.status(409).json({ 
@@ -447,12 +457,12 @@ export const verifyEmail = async (req: Request, res: Response) => {
             const deviceResult = await query('INSERT INTO device (serial_number) VALUES (?)', [serial_number]);
             const [, meta] = deviceResult as any;
             deviceId = meta.insertId;
-            console.log(`[VERIFY] Device created: serial=${serial_number}, device_id=${deviceId}`);
+            console.log(formatLog('✓', 'Device created'));
         }
 
         // Associate device with user
         await query('UPDATE user SET device_id = ? WHERE user_id = ?', [deviceId, userId]);
-        console.log(`[VERIFY] ✓ User linked to device: userId=${userId}, deviceId=${deviceId}`);
+        console.log(formatLog('✓', 'User linked to device'));
 
         // Delete registration data from Redis
         await deleteSession(`registration:${normalizedEmail}`);
@@ -463,7 +473,7 @@ export const verifyEmail = async (req: Request, res: Response) => {
 
         return res.status(200).json({ message: 'Email verified successfully. Account created.' });
     } catch (error) {
-        console.error('Email verification error:', error);
+        console.error(formatLog('❌', 'Email verification failed'));
         return res.status(500).json({ message: 'Verification failed', error });
     }
 };
@@ -475,7 +485,7 @@ function hashToken(token: string) {
 export const forgotPassword = async (req: Request, res: Response) => {
     const { email } = req.body;
     if (!email || typeof email !== 'string' || email.trim() === '') {
-        console.error('Forgot password error: Missing or invalid email');
+        console.error(formatLog('⚠️', 'Email not provided'));
         return res.status(400).json({ message: 'If your email exists, you will receive a reset link.' });
     }
     try {
@@ -501,7 +511,7 @@ export const forgotPassword = async (req: Request, res: Response) => {
     await sendResetEmail(email, rawToken, 'reset');
         return res.status(200).json({ message: 'If your email exists, you will receive a reset link.' });
     } catch (error) {
-        console.error('Forgot password DB error:', error);
+        console.error(formatLog('❌', 'Password reset failed'));
         return res.status(500).json({ message: 'Database error occurred', error });
     }
 };
@@ -544,7 +554,7 @@ export const getTestVerificationCode = async (req: Request, res: Response) => {
 
     try {
         const normalizedEmail = email.trim().toLowerCase();
-        console.log('[TEST] Retrieving verification code for:', normalizedEmail);
+        console.log(formatLog('🔍', 'Verification code lookup'));
 
         // Get registration data from Redis
         const registrationData = await getSession(`registration:${normalizedEmail}`);
@@ -557,7 +567,7 @@ export const getTestVerificationCode = async (req: Request, res: Response) => {
         }
 
         const data = JSON.parse(registrationData) as any;
-        console.log('[TEST] Retrieved verification code:', data.verification_code);
+        console.log(formatLog('✓', 'Verification code retrieved'));
 
         return res.status(200).json({
             message: 'Verification code retrieved (TEST MODE ONLY)',
@@ -566,7 +576,7 @@ export const getTestVerificationCode = async (req: Request, res: Response) => {
             expires_in_hours: 24
         });
     } catch (error) {
-        console.error('[TEST] Error retrieving verification code:', error);
+        console.error(formatLog('❌', 'Verification code lookup failed'));
         return res.status(500).json({ 
             message: 'Error retrieving verification code', 
             error: error instanceof Error ? error.message : String(error)

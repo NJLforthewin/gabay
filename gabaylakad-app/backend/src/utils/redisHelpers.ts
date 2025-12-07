@@ -32,7 +32,11 @@ export async function blacklistToken(token: string, secretKey: string) {
 export async function setSession(key: string, value: string, ttlSeconds: number) {
   try {
     if (!redisClient) {
-      console.warn('[REDIS] setSession: Redis client not available for key:', key);
+      const warnTime = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
+      console.warn(`${warnTime} [WARN]: ⚠️ [server]: Session storage unavailable`);
       return; // Redis not available
     }
     
@@ -46,11 +50,19 @@ export async function setSession(key: string, value: string, ttlSeconds: number)
       timeoutPromise
     ]);
     
-    console.log('[REDIS] setSession successful for key:', key);
+    const successTime = new Date().toLocaleString('en-US', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    console.log(`${successTime} [INFO]: ✓ [server]: Session established`);
     return result;
   } catch (err: any) {
     // Log the error for debugging
-    console.error('[REDIS] setSession error for key', key, ':', err.message);
+    const errorTime = new Date().toLocaleString('en-US', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    console.error(`${errorTime} [ERROR]: ❌ [server]: Session operation failed`);
     
     // Silently fail if Redis is unavailable - sessions won't be cached but app continues
     if (err.message?.includes('Redis') || err.message?.includes('ECONNREFUSED') || err.message?.includes('timeout')) {
@@ -67,7 +79,11 @@ export async function setSession(key: string, value: string, ttlSeconds: number)
 export async function getSession(key: string) {
   try {
     if (!redisClient) {
-      console.warn('[REDIS] getSession: Redis client not available for key:', key);
+      const warnTime = new Date().toLocaleString('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
+      console.warn(`${warnTime} [WARN]: ⚠️ [server]: Session storage unavailable`);
       return null; // Redis not available
     }
     
@@ -81,11 +97,19 @@ export async function getSession(key: string) {
       timeoutPromise
     ]);
     
-    console.log('[REDIS] getSession successful for key:', key, 'found:', !!session);
+    const successTime = new Date().toLocaleString('en-US', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    console.log(`${successTime} [INFO]: ✓ [server]: Session retrieved`);
     return session as string | null;
   } catch (err: any) {
     // Log the error for debugging
-    console.error('[REDIS] getSession error for key', key, ':', err.message);
+    const errorTime = new Date().toLocaleString('en-US', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    });
+    console.error(`${errorTime} [ERROR]: ❌ [server]: Session retrieval failed`);
     
     // Silently fail if Redis is unavailable - return null to allow app to continue
     if (err.message?.includes('Redis') || err.message?.includes('ECONNREFUSED') || err.message?.includes('timeout')) {
