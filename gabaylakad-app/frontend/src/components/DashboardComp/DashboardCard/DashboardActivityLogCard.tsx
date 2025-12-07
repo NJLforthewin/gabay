@@ -67,7 +67,7 @@ const DashboardActivityLogCard: React.FC = () => {
   }, []);
 
   // Real-time Socket.IO updates for new activity
-  const { isConnected } = useActivityUpdates((newActivity: any) => {
+  useActivityUpdates((newActivity: any) => {
     if (newActivity) {
       setLogs((prevLogs) => {
         const updated = [newActivity, ...(prevLogs || [])];

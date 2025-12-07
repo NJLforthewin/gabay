@@ -10,12 +10,9 @@ import {
   Tabs,
   Tab,
   useTheme,
-  InputAdornment,
   alpha,
   useMediaQuery
 } from "@mui/material";
-
-import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
 
@@ -97,7 +94,7 @@ export default function HistoryPage() {
   const [historyStats, setHistoryStats] = useState<HistoryStatsResponse | null>(null);
   const [summaryCards, setSummaryCards] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error] = useState("");
 
   const { sensorLogs: newSensorLogs, emergencyAlerts: newEmergencyAlerts, locations: newLocations, activities: newActivities } = useHistorySocket();
 

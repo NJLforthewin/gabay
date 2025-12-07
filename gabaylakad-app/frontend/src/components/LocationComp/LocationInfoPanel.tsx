@@ -19,7 +19,6 @@ import AccessTimeFilledIcon from '@mui/icons-material/AccessTimeFilled';
 import WifiIcon from '@mui/icons-material/Wifi';
 import WifiOffIcon from '@mui/icons-material/WifiOff';
 import WarningIcon from '@mui/icons-material/Warning'; // Obstacle warning
-import SignalCellularAltIcon from '@mui/icons-material/SignalCellularAlt';
 import { keyframes } from '@emotion/react';
 
 // --- Animations ---

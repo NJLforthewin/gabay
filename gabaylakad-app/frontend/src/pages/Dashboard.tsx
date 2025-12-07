@@ -130,7 +130,6 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
   
   useEffect(() => {
     const userSerial = user?.serial_number;
-    const storedDeviceSerial = sessionStorage.getItem('deviceSerial') || localStorage.getItem('deviceSerial');
     
     if (userSerial) {
       sessionStorage.setItem('lastSerial', userSerial);
