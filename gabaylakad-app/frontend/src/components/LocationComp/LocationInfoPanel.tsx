@@ -18,6 +18,8 @@ import FlagIcon from '@mui/icons-material/Flag';
 import AccessTimeFilledIcon from '@mui/icons-material/AccessTimeFilled';
 import WifiIcon from '@mui/icons-material/Wifi';
 import WifiOffIcon from '@mui/icons-material/WifiOff';
+import WarningIcon from '@mui/icons-material/Warning'; // Obstacle warning
+import SignalCellularAltIcon from '@mui/icons-material/SignalCellularAlt';
 import { keyframes } from '@emotion/react';
 
 // --- Animations ---
@@ -45,6 +47,15 @@ export interface LocationInfoPanelData {
   timestamp?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  // Obstacle detection data
+  obstacle_distance?: number | null;
+  obstacle_severity?: string | null;
+  obstacle_history?: Array<{
+    id: number;
+    distance: number;
+    direction?: string | null;
+    timestamp: string;
+  }> | null;
 }
 
 interface LocationInfoPanelProps {
@@ -236,6 +247,40 @@ const LocationInfoPanel: React.FC<LocationInfoPanelProps> = ({ data, onClose, is
         display: 'flex',
         flexDirection: 'column'
       }}>
+        
+        {/* Obstacle Detection Section */}
+        {(data.obstacle_distance !== null && data.obstacle_distance !== undefined) && (
+          <>
+            <Box sx={{ position: 'relative', minHeight: 64 }}>
+              <InfoRow 
+                icon={<WarningIcon fontSize="small" sx={{ 
+                  color: data.obstacle_severity === 'critical' ? '#FF3B30' : 
+                         data.obstacle_severity === 'high' ? '#FF9500' : 
+                         data.obstacle_severity === 'medium' ? '#FFCC00' : '#34C759'
+                }} />}
+                label="Obstacle Detection"
+                value={`${data.obstacle_distance} cm (${data.obstacle_severity})`}
+                valueColor={data.obstacle_severity === 'critical' ? IOS_RED : 
+                           data.obstacle_severity === 'high' ? '#FF9500' :
+                           data.obstacle_severity === 'medium' ? '#FFCC00' : IOS_GREEN}
+              />
+            </Box>
+            {data.obstacle_history && data.obstacle_history.length > 0 && (
+              <Box sx={{ px: 1.5, py: 1, borderTop: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #E5E5EA', bgcolor: isDark ? alpha('#000', 0.2) : alpha('#000', 0.02) }}>
+                <Typography variant="caption" sx={{ color: isDark ? 'rgba(255,255,255,0.5)' : '#8E8E93', fontWeight: 600, fontSize: '0.7rem', textTransform: 'uppercase', display: 'block', mb: 1 }}>
+                  Recent Events
+                </Typography>
+                <Stack spacing={0.5}>
+                  {data.obstacle_history.slice(0, 3).map((event, idx) => (
+                    <Typography key={idx} variant="caption" sx={{ color: isDark ? 'rgba(255,255,255,0.7)' : '#555', fontSize: '0.8rem' }}>
+                      • {event.distance}cm {event.direction ? `(${event.direction})` : ''} - {new Date(event.timestamp).toLocaleTimeString()}
+                    </Typography>
+                  ))}
+                </Stack>
+              </Box>
+            )}
+          </>
+        )}
         
         {/* 1. Landmark */}
         <Box sx={{ position: 'relative', minHeight: 64 }}>

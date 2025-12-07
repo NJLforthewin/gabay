@@ -115,9 +115,11 @@ export default function AccountThreePanelLayout({ user, setUser, onClose }: { us
             first_name: data.first_name || '',
             last_name: data.last_name || '',
             email: data.email || '',
-            phone: data.phone || '',
+            phone: data.phone_number || '',
             serial_number: data.serial_number || '',
           });
+        } else {
+          console.error('[AccountThreePanelLayout] Failed to load profile. Status:', res.status);
         }
       } catch (error) {
         console.error("Failed to load profile", error);

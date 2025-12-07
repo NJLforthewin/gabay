@@ -9,7 +9,9 @@ import {
   getRecentAlerts,
   getReflectorStatus,
   getActivitySummary,
-  getWaterDetectorStatus
+  getWaterDetectorStatus,
+  getUserActivitySummary,
+  getUserActivityLog
 } from '../controllers/dashboardController';
 
 const router = Router();
@@ -28,16 +30,22 @@ import {
   getNightReflectorStatus,
   getActivityLog,
   getLocationData,
-  getSensorLog
+  getSensorLog,
+  getObstacleStatus
 } from '../controllers/dashboardController';
 
 router.get('/emergency', authenticateToken, getEmergencyStatus);
 router.get('/nightreflector', authenticateToken, getNightReflectorStatus);
 router.get('/activitylog', authenticateToken, getActivityLog);
 router.get('/location', authenticateToken, getLocationData);
+router.get('/obstacle', authenticateToken, getObstacleStatus);
 
 // New: Sensor log endpoint for dashboard
 router.get('/sensor', authenticateToken, getSensorLog);
+
+// New: User activity endpoints for Recent Activity card
+router.get('/user-activity-summary', authenticateToken, getUserActivitySummary);
+router.get('/user-activity', authenticateToken, getUserActivityLog);
 
 
 import { getDeviceInfo, getDeviceInfoById } from '../controllers/locationController';

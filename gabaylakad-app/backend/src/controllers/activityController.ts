@@ -1,8 +1,95 @@
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
-import pool from '../../db/db';
+import { query as dbQuery } from '../utils/db';
 import { ResultSetHeader } from 'mysql2';
 import { shouldSaveActivity } from '../utils/smartFilters';
+import { saveNightReflectorEvent } from './reflectorController';
+
+/**
+ * Helper function to update device_status table based on sensor events
+ * This keeps real-time status synchronized with latest sensor readings
+ */
+async function updateDeviceStatus(
+  device_id: number,
+  event_type: string,
+  payload: any
+) {
+  try {
+    let updateFields: any = {};
+
+    switch (event_type) {
+      case 'obstacle':
+        // Calculate severity based on distance (in cm)
+        const distance = payload?.distance ?? 0;
+        let severity = 'normal';
+        if (distance < 20) severity = 'critical';
+        else if (distance < 50) severity = 'high';
+        else if (distance < 100) severity = 'medium';
+
+        updateFields = {
+          obstacle_distance: distance,
+          obstacle_severity: severity,
+          updated_at: new Date()
+        };
+        break;
+
+      case 'button_press':
+        updateFields = {
+          button_action: payload?.button ?? null,
+          updated_at: new Date()
+        };
+        break;
+
+      case 'vibration':
+        updateFields = {
+          vibration_pattern: payload?.pattern ?? null,
+          vibration_duration: payload?.duration_ms ?? null,
+          updated_at: new Date()
+        };
+        break;
+
+      case 'gsm_status':
+        updateFields = {
+          gsm_connected: payload?.connected ? 1 : 0,
+          gsm_signal_strength: payload?.signal_strength ?? null,
+          updated_at: new Date()
+        };
+        break;
+
+      case 'water_detected':
+        updateFields = {
+          water_detected: payload?.detected ? 1 : 0,
+          water_sensor_value: payload?.sensor_value ?? null,
+          updated_at: new Date()
+        };
+        break;
+
+      default:
+        return; // No status update for other event types
+    }
+
+    if (Object.keys(updateFields).length > 0) {
+      // Use INSERT ... ON DUPLICATE KEY UPDATE to handle new devices
+      const setClause = Object.keys(updateFields)
+        .map(key => `${key} = ?`)
+        .join(', ');
+      const values = Object.values(updateFields);
+
+      await dbQuery(
+        `INSERT INTO device_status (device_id, ${Object.keys(updateFields).join(', ')})
+         VALUES (?, ${Object.keys(updateFields).map(() => '?').join(', ')})
+         ON DUPLICATE KEY UPDATE ${setClause}`,
+        [device_id, ...values, ...values]
+      );
+
+      console.log(`✅ Device status updated for device ${device_id}:`, updateFields);
+    }
+  } catch (error) {
+    console.error(`⚠️ Failed to update device status for device ${device_id}:`, error);
+    // Don't throw - this shouldn't block activity logging
+  }
+}
+
 
 export const getActivityLogs = async (req: AuthRequest, res: Response) => {
     console.log('==============================');
@@ -50,7 +137,7 @@ export const getActivityLogs = async (req: AuthRequest, res: Response) => {
         queryStr += ' ORDER BY al.timestamp DESC LIMIT 100';
         
         console.log('[ACTIVITY SQL]', { queryStr, params });
-        const [rows]: [any[], any] = await pool.query(queryStr, params);
+        const [rows]: [any[], any] = await dbQuery(queryStr, params);
         console.log('[ACTIVITY RESULT]', { rowCount: rows.length });
         
         res.json({ success: true, data: rows });
@@ -82,17 +169,31 @@ export const createActivityLog = async (req: AuthRequest, res: Response) => {
             });
         }
 
-        const [deviceRows]: [any[], any] = await pool.query(
+        // ❌ REJECT night reflector events from activity_log
+        // Night reflector events (dark_detected, light_detected) are handled by reflectorController
+        if (event_type === 'dark_detected' || event_type === 'light_detected') {
+            // Delegate to reflectorController to save to night_reflector_status table
+            const saved = await saveNightReflectorEvent(device_id, event_type, payload);
+            
+            return res.status(201).json({
+                success: true,
+                message: saved ? 'Night reflector event stored' : 'Night reflector event received (storage failed)',
+                event_type,
+                device_id
+            });
+        }
+
+        const [deviceRows] = await dbQuery(
             'SELECT serial_number FROM device WHERE device_id = ?',
             [device_id]
         );
-        const serial_number = deviceRows && deviceRows.length > 0 ? deviceRows[0].serial_number : null;
+        const deviceRowsArray = Array.isArray(deviceRows) ? deviceRows : [];
+        const serial_number = Array.isArray(deviceRowsArray) && deviceRowsArray.length > 0 ? deviceRowsArray[0].serial_number : null;
 
         // ✅ SMART FILTER: Debounce duplicate events
         const { shouldSave, reason, lastEventTime } = await shouldSaveActivity(
             device_id,
-            event_type,
-            pool
+            event_type
         );
 
         console.log('[Activity Smart Filter]', {
@@ -105,14 +206,15 @@ export const createActivityLog = async (req: AuthRequest, res: Response) => {
 
         // ✅ ALWAYS emit socket event (real-time dashboard needs to know)
         const io = req.app.get('io');
-        if (io) {
-            let parsedPayload = {};
-            try {
-                parsedPayload = typeof payload === 'string' ? JSON.parse(payload) : (payload || {});
-            } catch (e) {
-                parsedPayload = {};
-            }
+        
+        let parsedPayload = {};
+        try {
+            parsedPayload = typeof payload === 'string' ? JSON.parse(payload) : (payload || {});
+        } catch (e) {
+            parsedPayload = {};
+        }
 
+        if (io) {
             io.emit('sensor_log', {
                 id: undefined,
                 device_id,
@@ -127,26 +229,17 @@ export const createActivityLog = async (req: AuthRequest, res: Response) => {
         // ✅ CONDITIONALLY save to database
         let activityId = null;
         if (shouldSave) {
-            const activityData = {
-                device_id,
-                serial_number: serial_number || null,
-                event_type,
-                payload: typeof payload === 'string' ? payload : JSON.stringify(payload || {}),
-                timestamp: new Date()
-            };
-
-            const [result] = await pool.query('INSERT INTO activity_log SET ?', [activityData]);
+            const [result] = await dbQuery(
+                `INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`,
+                [device_id, event_type, typeof payload === 'string' ? payload : JSON.stringify(payload || {}), new Date()]
+            );
             activityId = (result as ResultSetHeader).insertId;
             console.log(`✅ Activity saved: device ${device_id}, event: ${event_type}`);
+            
+            // ✅ UPDATE DEVICE STATUS with sensor data for real-time tracking
+            await updateDeviceStatus(device_id, event_type, parsedPayload);
         } else {
             console.log(`⏩ Activity skipped (debounced): ${reason}`);
-        }
-
-        let parsedPayload = {};
-        try {
-            parsedPayload = typeof payload === 'string' ? JSON.parse(payload) : (payload || {});
-        } catch (e) {
-            parsedPayload = {};
         }
 
         res.status(201).json({

@@ -10,12 +10,12 @@ const fetchActivity = async () => {
   try {
     const res = await fetchWithAuth('/api/dashboard/activity');
     if (!res.ok) {
-      if (res.status === 404) return { data: [] };
+      if (res.status === 404) return { data: null };
       throw new Error(`HTTP ${res.status}`);
     }
     return await res.json();
   } catch (err) {
-    return { data: [] };
+    return { data: null };
   }
 };
 
@@ -47,10 +47,11 @@ const DashboardActivityCard: React.FC = () => {
     return () => { mounted = false; clearInterval(interval); };
   }, [t]);
 
-  const act = Array.isArray(data?.data) ? data.data[0] : Array.isArray(data) ? data[0] : data;
-  const rawActivity = act?.activity_type || act?.event_type || act?.last_activity || act?.activity;
-  const activity = rawActivity ? rawActivity : null;
-  const steps = act?.payload?.steps !== undefined && act?.payload?.steps !== null ? act.payload.steps : null;
+  const act = data?.data || data;
+  // Get the latest activity (first item in array) from device activities
+  const latestActivity = Array.isArray(act) ? act[0] : act;
+  const hasActivity = latestActivity && latestActivity.displayText;
+  const activity = latestActivity?.displayText || latestActivity?.event_type || null;
 
   return (
     <DashboardCardBoundary>
@@ -100,25 +101,19 @@ const DashboardActivityCard: React.FC = () => {
               {loading && !refreshing ? <Skeleton width="60%" /> : (activity === null ? 'Syncing...' : activity)}
             </Typography>
 
-            {/* Slot C: FOOTER (Skeleton inside) */}
-            <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
-              {loading && !refreshing ? (
-                <Skeleton width="90%" />
-              ) : (
-                <Stack direction="row" alignItems="baseline" spacing={0.5}>
-                  <Typography variant="h6" fontWeight={700} sx={{ color: '#FF9500', lineHeight: 1 }}>
-                    {steps !== null ? steps : '--'}
-                  </Typography>
-                  <Typography variant="caption" fontWeight={600} color={isDark ? '#AEAEB2' : '#8E8E93'} sx={{ lineHeight: 1 }}>
-                    {t('dashboard.stepsToday')}
-                  </Typography>
-                </Stack>
-              )}
+            {/* Slot C: Timestamp (Device activities show when action occurred) */}
+            <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden' }}>
+              <Typography variant="caption" sx={{ 
+                color: isDark ? '#8E8E93' : '#A9A9AE', fontWeight: 400, lineHeight: 1, overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center'
+              }}>
+                {loading && !refreshing ? <Skeleton width="70%" /> : (hasActivity && latestActivity?.timestamp ? new Date(latestActivity.timestamp).toLocaleTimeString() : 'Waiting for device...')}
+              </Typography>
             </Box>
         </Box>
       </Paper>
     </DashboardCardBoundary>
   );
 };
+
 
 export default DashboardActivityCard;

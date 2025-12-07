@@ -18,8 +18,12 @@ router.get('/emergency', authMiddleware_1.authenticateToken, dashboardController
 router.get('/nightreflector', authMiddleware_1.authenticateToken, dashboardController_3.getNightReflectorStatus);
 router.get('/activitylog', authMiddleware_1.authenticateToken, dashboardController_3.getActivityLog);
 router.get('/location', authMiddleware_1.authenticateToken, dashboardController_3.getLocationData);
+router.get('/obstacle', authMiddleware_1.authenticateToken, dashboardController_3.getObstacleStatus);
 // New: Sensor log endpoint for dashboard
 router.get('/sensor', authMiddleware_1.authenticateToken, dashboardController_3.getSensorLog);
+// New: User activity endpoints for Recent Activity card
+router.get('/user-activity-summary', authMiddleware_1.authenticateToken, dashboardController_2.getUserActivitySummary);
+router.get('/user-activity', authMiddleware_1.authenticateToken, dashboardController_2.getUserActivityLog);
 const locationController_1 = require("../controllers/locationController");
 const dashboardController_4 = require("../controllers/dashboardController");
 // New: Allow fetching device info for any deviceId (admin/flexible)

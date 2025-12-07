@@ -156,7 +156,7 @@ const createWaterDetectionEvent = (req, res) => __awaiter(void 0, void 0, void 0
         const serial_number = deviceRows[0].serial_number;
         const statusInt = detected ? 1 : 0;
         // ✅ SMART FILTER: Check if status changed
-        const { shouldSave, reason, lastStatus } = yield (0, smartFilters_1.shouldSaveWaterStatus)(device_id, statusInt, db_1.default);
+        const { shouldSave, reason, lastStatus } = yield (0, smartFilters_1.shouldSaveWaterStatus)(device_id, statusInt);
         console.log('[Water Smart Filter]', {
             device_id,
             currentStatus: statusInt === 1 ? 'Wet' : 'Dry',

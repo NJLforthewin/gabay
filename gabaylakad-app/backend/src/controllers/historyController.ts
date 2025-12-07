@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
-import pool from '../../db/db';
+import { query } from '../utils/db';
 import { RowDataPacket } from 'mysql2';
 import { calculateTotalDistance } from '../utils/distanceCalculations';
 
@@ -34,7 +34,7 @@ export const getHistoryStats = async (req: AuthRequest, res: Response) => {
     // Determine device_id from either deviceId or serialNumber
     let device_id = deviceId;
     if (!device_id && serialNumber) {
-      const [deviceRows] = await pool.query(
+      const [deviceRows] = await query(
         'SELECT device_id FROM device WHERE serial_number = ?',
         [serialNumber]
       );
@@ -93,7 +93,7 @@ async function getPeakActivityTime(
   endDate: string
 ): Promise<any> {
   try {
-    const [rows] = await pool.query(
+    const [rows] = await query(
       `
       SELECT HOUR(timestamp) as hour, COUNT(*) as count
       FROM activity_log
@@ -139,7 +139,7 @@ async function getDistanceMetrics(
   endDate: string
 ): Promise<any> {
   try {
-    const [locationRows] = await pool.query(
+    const [locationRows] = await query(
       `
       SELECT latitude, longitude, timestamp
       FROM location_log
@@ -203,7 +203,7 @@ async function getMostFrequentLocation(
   endDate: string
 ): Promise<any> {
   try {
-    const [rows] = await pool.query(
+    const [rows] = await query(
       `
       SELECT 
         COALESCE(place_name, street_name, city_name, 'Unknown') as location_name,
@@ -229,7 +229,7 @@ async function getMostFrequentLocation(
     }
 
     // Get total records for percentage calculation
-    const [totalRows] = await pool.query(
+    const [totalRows] = await query(
       `
       SELECT COUNT(*) as total
       FROM location_log
@@ -270,7 +270,7 @@ async function getDeviceUptime(
 ): Promise<any> {
   try {
     // Get distinct days with activity from both activity_log and location_log
-    const [activeDaysRows] = await pool.query(
+    const [activeDaysRows] = await query(
       `
       SELECT COUNT(DISTINCT DATE(timestamp)) as active_days
       FROM (

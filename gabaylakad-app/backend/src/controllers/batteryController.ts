@@ -112,8 +112,7 @@ export const logBatteryStatus = async (req: Request, res: Response) => {
         // ✅ SMART FILTER: Check if we should save
         const { shouldSave, reason, lastLevel } = await shouldSaveBattery(
             device_id,
-            numLevel,
-            pool
+            numLevel
         );
 
         console.log('[Battery Smart Filter]', {

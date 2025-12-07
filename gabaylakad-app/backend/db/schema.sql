@@ -283,6 +283,21 @@ CREATE TABLE IF NOT EXISTS activity_log (
   CONSTRAINT activity_log_ibfk_1 FOREIGN KEY (device_id) REFERENCES device (device_id)
 ) ENGINE=InnoDB AUTO_INCREMENT=1417 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ----------------------------------------------------
+-- Table: user_activity_log
+-- ----------------------------------------------------
+CREATE TABLE IF NOT EXISTS user_activity_log (
+  id int NOT NULL AUTO_INCREMENT,
+  user_id int NOT NULL,
+  action_type varchar(64) NOT NULL COMMENT 'login, logout, register, verifyEmail, changePassword, resetPassword, forgotPassword, profile_updated, avatar_changed, relationship_updated, blind_profile_updated, emergency_alert_triggered',
+  payload json DEFAULT NULL COMMENT 'Additional context data (e.g., old/new values, IP address, device info)',
+  timestamp datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_user_activity_time (user_id, timestamp),
+  KEY idx_action_type (action_type),
+  CONSTRAINT user_activity_log_ibfk_1 FOREIGN KEY (user_id) REFERENCES user (user_id) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- ==========================================
 -- 3. VIEWS (Create these last)
 -- ==========================================

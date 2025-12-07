@@ -37,8 +37,22 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
         const res = await fetchLocation();
         if (mounted && res) {
             const deviceData = Array.isArray(res.data) ? res.data[0] : null;
-            if (deviceData) setData(deviceData);
+            if (deviceData) {
+              console.log('📊 [DASHBOARD-REST] Fetched location data:', {
+                street_name: deviceData.street_name,
+                city_name: deviceData.city_name,
+                place_name: deviceData.place_name,
+                latitude: deviceData.latitude,
+                longitude: deviceData.longitude,
+                timestamp: new Date().toISOString()
+              });
+              setData(deviceData);
+            } else {
+              console.warn('📊 [DASHBOARD-REST] No data in response');
+            }
         }
+      } catch (error) {
+        console.error('📊 [DASHBOARD-REST] Fetch error:', error);
       } finally {
         if (mounted) { setLoading(false); setRefreshing(false); }
       }
@@ -49,8 +63,23 @@ const DashboardLocationCard: React.FC<{ serialNumber: string }> = ({ serialNumbe
   }, [serialNumber]);
 
   const info = useMemo(() => {
-      if (socketLocation) return { ...socketLocation, street_name: socketLocation.street_name, place_name: socketLocation.place_name };
-      if (data) return { ...data, street_name: data.street_name, place_name: data.place_name };
+      if (socketLocation) {
+        console.log('📱 [DASHBOARD-SOCKET] Using socket location:', {
+          street_name: socketLocation.street_name,
+          place_name: socketLocation.place_name,
+          city_name: socketLocation.city_name
+        });
+        return { ...socketLocation, street_name: socketLocation.street_name, place_name: socketLocation.place_name };
+      }
+      if (data) {
+        console.log('📱 [DASHBOARD-REST-DISPLAY] Using REST location:', {
+          street_name: data.street_name,
+          place_name: data.place_name,
+          city_name: data.city_name
+        });
+        return { ...data, street_name: data.street_name, place_name: data.place_name };
+      }
+      console.log('📱 [DASHBOARD-DISPLAY] No location data available');
       return null;
   }, [socketLocation, data]);
 

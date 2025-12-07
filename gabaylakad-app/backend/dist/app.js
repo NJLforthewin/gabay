@@ -114,7 +114,6 @@ app.post('/api/log', (req, res) => {
     res.status(200).json({ status: 'ok' });
 });
 app.use('/api/auth', authRoutes_1.default);
-app.use('/api', mainRoutes_1.default);
 app.use('/api/devices', deviceRoutes_1.default);
 app.use('/api/alerts', alertRoutes_1.default);
 app.use('/api/batteries', batteryRoutes_1.default);
@@ -128,6 +127,7 @@ app.use('/api/dashboard', dashboardRoutes_1.default);
 app.use('/api/dashboard/sensor', sensorRoutes_1.default);
 app.use('/api/history', historyRoutes_1.default);
 app.use('/api/legal', legalRoutes_1.default);
+app.use('/api', mainRoutes_1.default);
 app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'ok', message: 'API is running' });
 });

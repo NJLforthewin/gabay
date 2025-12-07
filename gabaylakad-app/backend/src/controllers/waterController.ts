@@ -176,8 +176,7 @@ export const createWaterDetectionEvent = async (req: AuthRequest, res: Response)
     // ✅ SMART FILTER: Check if status changed
     const { shouldSave, reason, lastStatus } = await shouldSaveWaterStatus(
       device_id,
-      statusInt,
-      pool
+      statusInt
     );
 
     console.log('[Water Smart Filter]', {

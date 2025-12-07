@@ -17,9 +17,28 @@ export async function fetchWithAuth(input: RequestInfo, init: RequestInit = {}) 
     console.log(`[fetchWithAuth] URL TRANSFORMATION: "${input}" → "${fullUrl}"`);
   }
   
+  // DEBUG: Log token availability
+  console.log('[fetchWithAuth] Token Check:', {
+    hasSessionToken: !!sessionStorage.getItem('accessToken'),
+    hasLocalToken: !!localStorage.getItem('accessToken'),
+    tokenExists: !!token,
+    tokenLength: token ? token.length : 0,
+    tokenPreview: token ? token.substring(0, 30) + '...' : 'null',
+    endpoint: typeof input === 'string' ? input : 'complex',
+    method: init.method || 'GET'
+  });
+  
   if (!init.headers) init.headers = {};
   if (token) {
     (init.headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
+    console.log('[fetchWithAuth] ✓ Authorization header SET');
+  } else {
+    console.warn('[fetchWithAuth] ⚠️ NO TOKEN FOUND - Authorization header NOT set. Profile fetch will fail with 401');
+    // List what's in storage for debugging
+    console.log('[fetchWithAuth] Storage contents:', {
+      localStorageKeys: Object.keys(localStorage),
+      sessionStorageKeys: Object.keys(sessionStorage)
+    });
   }
   
   let response: Response;

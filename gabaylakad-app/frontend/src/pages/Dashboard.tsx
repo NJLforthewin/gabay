@@ -25,8 +25,10 @@ interface DashboardProps {
 }
 
 function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(window.innerWidth <= 600);
+  const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
+    // Immediate check
+    setIsMobile(window.innerWidth <= 600);
     const handleResize = () => setIsMobile(window.innerWidth <= 600);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -35,15 +37,7 @@ function useIsMobile() {
 }
 
 function useResponsiveLayout() {
-  const [layout, setLayout] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const width = window.innerWidth;
-      if (width < 700) return 'mobile';
-      if (width < 1400) return 'tablet-mobile';
-      return 'desktop-full';
-    }
-    return 'desktop-full';
-  });
+  const [layout, setLayout] = useState('desktop-full');
 
   useEffect(() => {
     const determineLayout = () => {
@@ -52,8 +46,8 @@ function useResponsiveLayout() {
       else if (width < 1400) setLayout('tablet-mobile');
       else setLayout('desktop-full');
     };
-
-    setTimeout(determineLayout, 0);
+    // Run immediately, no timeout
+    determineLayout();
     window.addEventListener('resize', determineLayout);
     return () => window.removeEventListener('resize', determineLayout);
   }, []);
@@ -65,32 +59,16 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
   const headerRef = useRef<HTMLDivElement>(null);
   const locationCardRef = useRef<HTMLDivElement>(null);
   const [tourStep, setTourStep] = useState<'none' | 'header' | 'location'>('none');
-  const [dashboardHeight, setDashboardHeight] = useState<string>('100%');
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
   const isMobile = useIsMobile();
   const responsiveLayout = useResponsiveLayout();
 
-  // Set document title
   useEffect(() => {
     document.title = 'Dashboard | GabayLakad';
   }, []);
 
-  useEffect(() => {
-    const calculateHeight = () => {
-      const screenHeight = window.innerHeight;
-      const headerElement = document.querySelector('[role="banner"]') || document.getElementById('app-header');
-      const actualHeaderHeight = headerElement ? headerElement.clientHeight : 60;
-      const availableHeight = screenHeight - actualHeaderHeight;
-      setDashboardHeight(`${availableHeight}px`);
-    };
-
-    setTimeout(calculateHeight, 100);
-    window.addEventListener('resize', calculateHeight);
-    return () => window.removeEventListener('resize', calculateHeight);
-  }, []);
-  
   useEffect(() => {
     if (!isMobile) {
       document.body.style.overflow = 'clip';
@@ -151,20 +129,12 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
     : (user?.first_name || '') + (user?.last_name ? ` ${user.last_name}` : '');
   
   useEffect(() => {
-    // CRITICAL: Serial number MUST be available from user profile
     const userSerial = user?.serial_number;
     const storedDeviceSerial = sessionStorage.getItem('deviceSerial') || localStorage.getItem('deviceSerial');
     
     if (userSerial) {
-      // Logic to persist serial, state variable removed to fix lint warning
       sessionStorage.setItem('lastSerial', userSerial);
-      console.log('[Dashboard] Serial from user profile:', userSerial);
-    } else if (storedDeviceSerial) {
-      console.log('[Dashboard] Serial from storage (profile missing):', storedDeviceSerial);
-    } else {
-      // CRITICAL ERROR: No serial available
-      console.error('[Dashboard] ❌ CRITICAL: No serial number available from profile or storage!');
-    }
+    } 
   }, [user?.serial_number]);
 
   if (responsiveLayout === 'mobile') {
@@ -173,13 +143,11 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
   const initials = (displayName || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
   const isOnline = user?.device_active;
 
-  // CRITICAL: Require serial number - no fallback logic, must come from profile
   const serialToShow = user?.serial_number 
     || sessionStorage.getItem('deviceSerial') 
     || localStorage.getItem('deviceSerial')
     || '--';
   
-  // Format serial with GL prefix for display (e.g., "005" -> "GL005")
   const displaySerial = serialToShow && serialToShow !== '--' 
     ? `GL${serialToShow}` 
     : serialToShow;
@@ -189,7 +157,8 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
       display: 'flex', 
       flexDirection: 'column', 
       bgcolor: isDark ? '#000000' : '#F2F2F7',
-      height: dashboardHeight, 
+      // FIX: Use CSS Calc instead of JS height state. Instant and stable.
+      height: 'calc(100vh - 70px)', 
       overflow: 'hidden',
       transition: 'background-color 0.2s ease'
     }}>
@@ -336,44 +305,8 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
             </Box>
           </Box>
         ) : (
-          // Mobile Mode
-          <Box 
-            sx={{ 
-              mt: 1.5,
-              flex: '0 0 auto',
-              width: '100%',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(2, 1fr)',
-              gap: 1.5,
-              overflow: 'visible'
-            }}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <div ref={locationCardRef} style={{ height: '100%' }}>
-                <DashboardLocationCard serialNumber={displaySerial} />
-              </div>
-            </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <div style={{ height: '100%' }}>
-                <DashboardBatteryCard />
-              </div>
-            </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <div style={{ height: '100%' }}>
-                <DashboardActivityCard />
-              </div>
-            </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <div style={{ height: '100%' }}>
-                <DashboardEmergencyCard />
-              </div>
-            </Box>
-            <Box sx={{ minWidth: 0, gridColumn: '1 / -1' }}>
-              <div style={{ height: '100%' }}>
-                <DashboardNightReflectorCard />
-              </div>
-            </Box>
-          </Box>
+          // Mobile Mode (Fallback if responsiveLayout logic slips)
+          <Box/>
         )}
 
         {/* Desktop-Full Bottom Section */}

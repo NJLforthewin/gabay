@@ -12,6 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.exportHistory = exports.history = exports.getUserProfile = exports.dashboard = exports.updateProfile = void 0;
 const db_1 = require("../utils/db");
 const exportService_1 = require("../services/exportService");
+const userActivityLogger_1 = require("../utils/userActivityLogger");
 const updateProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     var _a;
     try {
@@ -20,10 +21,13 @@ const updateProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* 
             return res.status(401).json({ message: 'Unauthorized' });
         }
         let { first_name, last_name, phone_number, email, relationship, blind_full_name, blind_phone_number, blind_age, impairment_level, serial_number, avatar } = req.body;
-        let device_id = null;
+        // First, fetch the current user profile to compare changes
+        const [currentUserRows] = yield (0, db_1.query)('SELECT * FROM user WHERE user_id = ?', [userId]);
+        const currentUser = currentUserRows[0] || {};
+        // Only update device_id if serial_number is provided; otherwise keep existing device_id
+        let device_id = currentUser.device_id;
         if (serial_number) {
-            const deviceRes = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
-            const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
+            const [deviceRows] = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
             if (deviceRows.length > 0) {
                 device_id = deviceRows[0].device_id;
             }
@@ -45,10 +49,36 @@ const updateProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* 
             });
         }
         // Update user profile fields including avatar
-        yield (0, db_1.query)(`UPDATE user SET first_name = ?, last_name = ?, phone_number = ?, email = ?, relationship = ?, blind_full_name = ?, blind_phone_number = ?, blind_age = ?, impairment_level = ?, device_id = ?, avatar = ? WHERE user_id = ?`, [first_name, last_name, phone_number, email, relationship, blind_full_name, blind_phone_number, blind_age, impairment_level, device_id, avatar, userId]);
+        yield (0, db_1.query)(`UPDATE user SET first_name = ?, last_name = ?, phone_number = ?, email = ?, relationship = ?, impairment_level = ?, device_id = ?, avatar = ? WHERE user_id = ?`, [first_name, last_name, phone_number, email, relationship, impairment_level, device_id, avatar, userId]);
+        // Log user activities ONLY for fields that actually changed
+        const changedFields = {};
+        const timestamp = new Date().toISOString();
+        // Check if profile fields were changed (compare with original values)
+        if (first_name !== currentUser.first_name)
+            changedFields.first_name = first_name;
+        if (last_name !== currentUser.last_name)
+            changedFields.last_name = last_name;
+        if (phone_number !== currentUser.phone_number)
+            changedFields.phone_number = phone_number;
+        if (email !== currentUser.email)
+            changedFields.email = email;
+        if (impairment_level !== currentUser.impairment_level)
+            changedFields.impairment_level = impairment_level;
+        // Log profile_updated ONLY if profile fields changed
+        if (Object.keys(changedFields).length > 0) {
+            yield (0, userActivityLogger_1.logUserActivity)(userId, 'profile_updated', Object.assign(Object.assign({}, changedFields), { timestamp }), req.app);
+        }
+        // Log avatar_changed ONLY if avatar was actually changed
+        if (avatar && avatar !== currentUser.avatar) {
+            yield (0, userActivityLogger_1.logUserActivity)(userId, 'avatar_changed', { avatar, timestamp }, req.app);
+        }
+        // Log relationship_updated ONLY if relationship was actually changed
+        if (relationship && relationship !== currentUser.relationship) {
+            yield (0, userActivityLogger_1.logUserActivity)(userId, 'relationship_updated', { relationship, timestamp }, req.app);
+        }
         // Return updated profile
-        const result = yield (0, db_1.query)('SELECT * FROM user WHERE user_id = ?', [userId]);
-        const user = Array.isArray(result.rows) ? result.rows[0] : null;
+        const [userRows] = yield (0, db_1.query)('SELECT * FROM user WHERE user_id = ?', [userId]);
+        const user = userRows[0] || null;
         res.json(user);
     }
     catch (error) {
@@ -74,7 +104,7 @@ const dashboard = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
             res.setHeader('X-Login-Error', '[DASHBOARD] DB error on user lookup');
             return res.status(500).json({ message: 'Database error', error: dbErr });
         }
-        const userRows = Array.isArray(userResult.rows) ? userResult.rows : [];
+        const [userRows] = userResult;
         const user = userRows[0];
         if (!user) {
             return res.status(404).json({ message: 'User not found' });
@@ -83,8 +113,7 @@ const dashboard = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         let serial_number = null;
         if (user && user.device_id) {
             try {
-                const deviceRes = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
-                const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
+                const [deviceRows] = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
                 if (deviceRows.length > 0) {
                     serial_number = deviceRows[0].serial_number;
                 }
@@ -97,10 +126,10 @@ const dashboard = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         // Example: Get recent history (limit 5)
         let recent = [];
         try {
-            const historyResult = yield (0, db_1.query)('SELECT action, date FROM history WHERE user_id = ? ORDER BY date DESC LIMIT 5', [userId]);
+            const [historyResult] = yield (0, db_1.query)('SELECT action, date FROM history WHERE user_id = ? ORDER BY date DESC LIMIT 5', [userId]);
             // Ensure result is always an array of {action, date}
-            if (Array.isArray(historyResult.rows)) {
-                recent = historyResult.rows.map((row) => {
+            if (Array.isArray(historyResult) && historyResult.length > 0) {
+                recent = historyResult.map((row) => {
                     var _a, _b;
                     return ({
                         action: (_a = row.action) !== null && _a !== void 0 ? _a : '',
@@ -140,11 +169,16 @@ const getUserProfile = (req, res) => __awaiter(void 0, void 0, void 0, function*
         console.log(`[PROFILE-API] ❌ GET PROFILE | Unauthorized | No userId in token | Email: ${userEmail}`);
         return res.status(401).json({ message: 'Unauthorized' });
     }
-    console.log(`[PROFILE-API] 🔍 GET PROFILE | UserId: ${userId} | Email: ${userEmail} | Starting database lookup...`);
+    console.log(`[PROFILE-API] 🔍 GET PROFILE | UserId: ${userId} (type: ${typeof userId}) | Email: ${userEmail} | Starting database lookup...`);
     try {
-        const result = yield (0, db_1.query)('SELECT * FROM user WHERE user_id = ?', [userId]);
-        const userRows = Array.isArray(result.rows) ? result.rows : [];
+        const [userRows] = yield (0, db_1.query)('SELECT * FROM user WHERE user_id = ?', [userId]);
         const user = userRows[0] || null;
+        console.log(`[PROFILE-API] 📊 QUERY RESULT | UserId: ${userId} | RowsReturned: ${userRows.length} | Result:`, JSON.stringify({
+            rowsLength: userRows.length,
+            userIdType: typeof userId,
+            userIdValue: userId,
+            firstRowKeys: user ? Object.keys(user).slice(0, 10) : 'N/A'
+        }));
         if (!user) {
             console.log(`[PROFILE-API] ❌ USER NOT FOUND | UserId: ${userId} | Email: ${userEmail}`);
             return res.status(404).json({ message: 'User not found' });
@@ -180,8 +214,7 @@ const history = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         params.push(startDate, endDate);
     }
     try {
-        const result = yield (0, db_1.query)(queryStr, params);
-        const records = Array.isArray(result.rows) ? result.rows : [];
+        const [records] = yield (0, db_1.query)(queryStr, params);
         res.json({ success: true, data: records });
     }
     catch (error) {

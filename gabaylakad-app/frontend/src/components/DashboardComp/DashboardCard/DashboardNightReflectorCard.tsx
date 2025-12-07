@@ -44,17 +44,80 @@ const DashboardNightReflectorCard: React.FC = () => {
   }, []);
 
   const refl = Array.isArray(data?.data) ? data.data[0] : Array.isArray(data) ? data[0] : data;
-  const rawStatus = refl ? (refl.status || refl.reflector_status) : null;
-  const lastChecked = refl ? refl.last_checked : null;
+  const eventType = refl ? refl.event_type : null;
+  const status = refl ? refl.status : null;  // NEW: Get status field from database
+  const detectedAt = refl ? (refl.detected_at || refl.timestamp) : null;
   
-  let statusLabel = null;
-  if (rawStatus) {
-     const s = String(rawStatus).toLowerCase();
-     if (s === 'on' || s === 'active') statusLabel = 'On';
-     else if (s === 'off' || s === 'inactive') statusLabel = 'Off';
-     else statusLabel = String(rawStatus);
+  // Calculate how old the data is
+  let dataAgeMinutes = null;
+  let isDataStale = false;
+  if (detectedAt) {
+    const detectedTime = new Date(detectedAt).getTime();
+    const nowTime = new Date().getTime();
+    dataAgeMinutes = Math.floor((nowTime - detectedTime) / (1000 * 60));
+    isDataStale = dataAgeMinutes > 5; // Data older than 5 minutes is stale
   }
-  const isOn = statusLabel === 'On';
+  
+  // Get LED status from payload if available
+  let ledStatus = null;
+  let payloadData = null;
+  
+  if (refl && refl.payload) {
+    try {
+      payloadData = typeof refl.payload === 'string' ? JSON.parse(refl.payload) : refl.payload;
+      ledStatus = payloadData?.led_status; // "ON" or "OFF"
+      console.log('[NightReflectorCard] Payload parsed:', payloadData);
+      console.log('[NightReflectorCard] LED Status:', ledStatus);
+    } catch (e) {
+      console.error('Error parsing payload:', e);
+    }
+  }
+  
+  // Determine display based on LED status (what device actually did)
+  // LED ON = device detected DARK = Status: ON
+  // LED OFF = device detected LIGHT = Status: OFF
+  let statusLabel = null;
+  let displayText = null;
+  let isOn = false;
+  
+  if (ledStatus) {
+    if (ledStatus?.toUpperCase() === 'ON') {
+      statusLabel = 'ON';
+      isOn = true;
+      displayText = `🌙 Dark detected: ${detectedAt ? new Date(detectedAt).toLocaleTimeString() : 'Unknown'}`;
+    } else if (ledStatus?.toUpperCase() === 'OFF') {
+      statusLabel = 'OFF';
+      isOn = false;
+      displayText = `☀️ Light detected: ${detectedAt ? new Date(detectedAt).toLocaleTimeString() : 'Unknown'}`;
+    }
+  } else if (status) {
+    // Use status field from database (matches enum: 'on'/'off')
+    if (status?.toLowerCase() === 'on') {
+      statusLabel = 'ON';
+      isOn = true;
+      displayText = `🌙 Dark detected: ${detectedAt ? new Date(detectedAt).toLocaleTimeString() : 'Unknown'}`;
+    } else if (status?.toLowerCase() === 'off') {
+      statusLabel = 'OFF';
+      isOn = false;
+      displayText = `☀️ Light detected: ${detectedAt ? new Date(detectedAt).toLocaleTimeString() : 'Unknown'}`;
+    }
+  } else if (eventType) {
+    // Fallback: use event type if neither ledStatus nor status available
+    if (eventType === 'dark_detected') {
+      statusLabel = 'ON';
+      isOn = true;
+      displayText = `🌙 Dark detected: ${detectedAt ? new Date(detectedAt).toLocaleTimeString() : 'Unknown'}`;
+    } else if (eventType === 'light_detected') {
+      statusLabel = 'OFF';
+      isOn = false;
+      displayText = `☀️ Light detected: ${detectedAt ? new Date(detectedAt).toLocaleTimeString() : 'Unknown'}`;
+    }
+  }
+  
+  // Add staleness indicator
+  if (isDataStale && displayText) {
+    displayText += ` (${dataAgeMinutes} min ago)`;
+  }
 
   return (
     <DashboardCardBoundary>
@@ -95,7 +158,7 @@ const DashboardNightReflectorCard: React.FC = () => {
             {/* SLOT A: LABEL (Always Visible) */}
             <Box sx={{ minHeight: 20, mb: 0.75, overflow: 'hidden' }}>
               <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} sx={{ textTransform: 'uppercase', display: 'block', lineHeight: 1 }}>
-                {t('dashboard.mode')}
+                Status
               </Typography>
             </Box>
 
@@ -116,21 +179,23 @@ const DashboardNightReflectorCard: React.FC = () => {
               )}
             </Typography>
 
-            {/* SLOT C: FOOTER (The Fix: We render the Typography ALWAYS) */}
+            {/* SLOT C: EVENT DISPLAY (Only shows LATEST event - either dark OR light) */}
             <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden' }}>
                 <Typography variant="caption" sx={{ 
-                    color: isDark ? '#8E8E93' : '#A9A9AE', 
-                    fontWeight: 400, 
-                    lineHeight: 1, 
-                    display: 'flex', // Ensures skeleton behaves like text block
-                    alignItems: 'center'
+                    color: isDataStale ? (isDark ? '#FF6B6B' : '#FF4444') : (isDark ? '#8E8E93' : '#A9A9AE'), 
+                    fontWeight: isDataStale ? 600 : 400, 
+                    lineHeight: 1.4, 
+                    display: 'block'
                 }}>
                     {loading && !refreshing ? (
                          <Skeleton width="70%" />
                     ) : (
-                        lastChecked !== null && lastChecked !== undefined 
-                            ? `${t('dashboard.checked')}: ${lastChecked}` 
-                            : (refl?.last_updated || refl?.timestamp ? `${t('dashboard.lastUpdated')}: ${refl.last_updated || refl.timestamp}` : 'Waiting for device...')
+                        displayText || 'Waiting for device...'
+                    )}
+                    {isDataStale && displayText && (
+                      <Box component="span" sx={{ display: 'block', mt: 0.5, fontSize: '0.7rem', opacity: 0.8 }}>
+                        ⚠️ Device hasn't updated in {dataAgeMinutes} minutes
+                      </Box>
                     )}
                 </Typography>
             </Box>

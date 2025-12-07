@@ -129,7 +129,7 @@ const logBatteryStatus = (req, res) => __awaiter(void 0, void 0, void 0, functio
         }
         const serial_number = deviceRows[0].serial_number;
         // ✅ SMART FILTER: Check if we should save
-        const { shouldSave, reason, lastLevel } = yield (0, smartFilters_1.shouldSaveBattery)(device_id, numLevel, db_1.default);
+        const { shouldSave, reason, lastLevel } = yield (0, smartFilters_1.shouldSaveBattery)(device_id, numLevel);
         console.log('[Battery Smart Filter]', {
             device_id,
             currentLevel: battery_level,

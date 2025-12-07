@@ -1,4 +1,5 @@
 import { Pool } from 'mysql2/promise';
+import { query as dbQuery } from './db';
 
 /**
  * Battery Smart Filter - Deadband approach
@@ -9,11 +10,10 @@ import { Pool } from 'mysql2/promise';
  */
 export const shouldSaveBattery = async (
   deviceId: number,
-  currentLevel: number,
-  pool: Pool
+  currentLevel: number
 ): Promise<{ shouldSave: boolean; reason: string; lastLevel: number | null }> => {
   try {
-    const [lastRows]: [any[], any] = await pool.query(
+    const [lastRows]: [any[], any] = await dbQuery(
       `SELECT battery_level, timestamp FROM battery_status 
        WHERE device_id = ? 
        ORDER BY timestamp DESC LIMIT 1`,
@@ -70,11 +70,10 @@ export const shouldSaveBattery = async (
  */
 export const shouldSaveWaterStatus = async (
   deviceId: number,
-  currentStatus: number,
-  pool: Pool
+  currentStatus: number
 ): Promise<{ shouldSave: boolean; reason: string; lastStatus: number | null }> => {
   try {
-    const [lastRows]: [any[], any] = await pool.query(
+    const [lastRows]: [any[], any] = await dbQuery(
       `SELECT detected FROM water_detector_status 
        WHERE device_id = ? 
        ORDER BY timestamp DESC LIMIT 1`,
@@ -121,13 +120,12 @@ export const shouldSaveWaterStatus = async (
  */
 export const shouldSaveActivity = async (
   deviceId: number,
-  eventType: string,
-  pool: Pool
+  eventType: string
 ): Promise<{ shouldSave: boolean; reason: string; lastEventTime: Date | null }> => {
   const DEBOUNCE_SECONDS = 2;
 
   try {
-    const [lastRows]: [any[], any] = await pool.query(
+    const [lastRows]: [any[], any] = await dbQuery(
       `SELECT event_type, timestamp FROM activity_log 
        WHERE device_id = ? 
        ORDER BY timestamp DESC LIMIT 1`,

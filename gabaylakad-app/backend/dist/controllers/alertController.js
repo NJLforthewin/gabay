@@ -14,6 +14,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.deleteAlert = exports.updateAlert = exports.createAlert = exports.getAlertById = exports.getAllAlerts = void 0;
 const db_1 = __importDefault(require("../../db/db"));
+const userActivityLogger_1 = require("../utils/userActivityLogger");
 const getAllAlerts = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     var _a;
     try {
@@ -65,6 +66,14 @@ const createAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* ()
                     alert.status || null,
                     alert.trigger_type || null
                 ]);
+                // Log user activity for emergency alert
+                yield (0, userActivityLogger_1.logUserActivity)(userId, 'emergency_alert_triggered', {
+                    device_id: alert.device_id,
+                    alert_type: alert.alert_type,
+                    status: alert.status || null,
+                    trigger_type: alert.trigger_type || null,
+                    timestamp: new Date().toISOString()
+                }, req.app);
                 // Emit real-time emergency alert via socket
                 const io = req.app.get('io');
                 if (io) {

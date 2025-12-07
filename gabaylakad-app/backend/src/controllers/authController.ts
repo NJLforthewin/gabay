@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import { query } from '../utils/db';
 import { sendResetEmail } from '../utils/email';
 import { blacklistToken, setSession, getSession, deleteSession } from '../utils/redisHelpers';
+import { logUserActivity } from '../utils/userActivityLogger';
 
 export const checkDevice = async (req: Request, res: Response) => {
     const { serial_number } = req.body;
@@ -17,19 +18,17 @@ export const checkDevice = async (req: Request, res: Response) => {
     
     try {
         // Check if device exists
-        const deviceRes = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
-        const deviceRows = Array.isArray(deviceRes.rows) ? (deviceRes.rows as any[]) : [];
+        const [deviceRows] = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
         
-        if (deviceRows.length === 0) {
+        if (!deviceRows || deviceRows.length === 0) {
             return res.status(200).json({ exists: false, inUse: false });
         }
         
         const deviceId = deviceRows[0].device_id;
         
         // Check if device is already assigned to a verified user
-        const userRes = await query('SELECT user_id FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
-        const userRows = Array.isArray(userRes.rows) ? (userRes.rows as any[]) : [];
-        const inUse = userRows.length > 0;
+        const [userRows] = await query('SELECT user_id FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
+        const inUse = userRows && userRows.length > 0;
         
         return res.status(200).json({ exists: true, inUse });
     } catch (err) {
@@ -45,9 +44,8 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
         return res.status(400).json({ message: 'Missing required fields' });
     }
     try {
-        const result = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
-        const rows = Array.isArray(result.rows) ? result.rows : [];
-        const user = rows[0] as any;
+        const [rows] = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
+        const user = rows && rows[0] as any;
         if (!user) {
             return res.status(404).json({ message: 'User not found' });
         }
@@ -55,9 +53,13 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
         if (!isPasswordValid) {
             return res.status(401).json({ message: 'Current password is incorrect' });
         }
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await query('UPDATE user SET password = ?, password_changed_at = NOW() WHERE user_id = ?', [hashedPassword, userId]);
-    return res.status(200).json({ message: 'Password changed successfully!' });
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
+        await query('UPDATE user SET password = ?, password_changed_at = NOW() WHERE user_id = ?', [hashedPassword, userId]);
+        
+        // Log user activity
+        await logUserActivity(userId, 'changePassword', { timestamp: new Date().toISOString() }, req.app);
+        
+        return res.status(200).json({ message: 'Password changed successfully!' });
     } catch (error) {
         return res.status(500).json({ message: 'Database error', error });
     }
@@ -75,11 +77,21 @@ export const logout = async (req: Request, res: Response) => {
         return res.status(400).json({ message: 'No token provided for logout.' });
     }
     try {
+        // Extract user ID from token to log activity
+        const decoded: any = jwt.decode(token);
+        const userId = decoded?.userId;
+        
         await blacklistToken(token, process.env.JWT_SECRET || 'your_secret_key');
         if (refreshToken) {
             const hashedRefresh = hashRefreshToken(refreshToken);
             await setSession(`refresh:${hashedRefresh}`, '', 1); 
         }
+        
+        // Log user activity
+        if (userId) {
+            await logUserActivity(userId, 'logout', { timestamp: new Date().toISOString() }, req.app);
+        }
+        
         return res.status(200).json({ message: 'Logout successful! Token and refresh token blacklisted.' });
     } catch (err) {
         return res.status(500).json({ message: 'Logout failed. Could not blacklist token.', error: err });
@@ -101,9 +113,8 @@ export const login = async (req: Request, res: Response) => {
         return res.status(400).json({ message: 'Please fill in all fields' });
     }
     try {
-        const result = await query('SELECT * FROM user WHERE email = ?', [email]);
-        const rows = Array.isArray(result.rows) ? result.rows : [];
-        const user = rows[0] as any;
+        const [rows] = await query('SELECT * FROM user WHERE email = ?', [email]);
+        const user = rows && rows[0] as any;
         if (!user) {
             const msg = 'User not found';
             res.setHeader('X-Login-Error', msg);
@@ -137,9 +148,8 @@ export const login = async (req: Request, res: Response) => {
         if (user.device_id) {
             deviceId = user.device_id;
             try {
-                const deviceRes = await query('SELECT serial_number, device_id FROM device WHERE device_id = ?', [user.device_id]);
-                const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
-                if (deviceRows.length > 0) {
+                const [deviceRows] = await query('SELECT serial_number, device_id FROM device WHERE device_id = ?', [user.device_id]);
+                if (deviceRows && deviceRows.length > 0) {
                     deviceSerial = (deviceRows[0] as any).serial_number;
                     console.log(`[LOGIN] Device found: user_id=${user.user_id}, device_id=${deviceId}, serial=${deviceSerial}`);
                 }
@@ -158,6 +168,10 @@ export const login = async (req: Request, res: Response) => {
         const hashedRefresh = hashRefreshToken(refreshToken);
         await setSession(`refresh:${hashedRefresh}`, String(user.user_id), 30 * 24 * 60 * 60); // 30 days
         res.setHeader('X-Login-Info', '[LOGIN] JWT token generated');
+        
+        // Log user activity
+        await logUserActivity(user.user_id, 'login', { email, timestamp: new Date().toISOString() }, req.app);
+        
         return res.status(200).json({ 
             message: 'Login successful!', 
             token, 
@@ -187,8 +201,8 @@ export const handleRefreshToken = async (req: Request, res: Response) => {
         if (!userId) {
             return res.status(401).json({ message: 'Invalid or expired refresh token' });
         }
-        const { rows } = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
-        const user = Array.isArray(rows) ? rows[0] as any : undefined;
+        const [rows] = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
+        const user = rows && rows[0] as any;
         if (!user) {
             return res.status(401).json({ message: 'User not found for refresh token' });
         }
@@ -248,9 +262,8 @@ export const register = async (req: Request, res: Response) => {
     try {
         console.log('[REGISTER] Checking email existence...');
         // Check if email is already registered (verified users only)
-        const emailCheckResult = await query('SELECT user_id, is_verified FROM user WHERE email = ?', [normalizedEmail]);
-        const emailRows = Array.isArray(emailCheckResult.rows) ? emailCheckResult.rows : [];
-        if (emailRows.length > 0) {
+        const [emailRows] = await query('SELECT user_id, is_verified FROM user WHERE email = ?', [normalizedEmail]);
+        if (emailRows && emailRows.length > 0) {
             const existingUser = emailRows[0] as any;
             if (existingUser.is_verified) {
                 return res.status(409).json({ message: 'An account with this email already exists.' });
@@ -259,18 +272,16 @@ export const register = async (req: Request, res: Response) => {
 
         console.log('[REGISTER] Checking serial number...');
         // Check if serial number exists in database
-        const deviceRes = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
-        const deviceRows = Array.isArray(deviceRes.rows) ? (deviceRes.rows as any[]) : [];
+        const [deviceRows] = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
         
-        if (deviceRows.length === 0) {
+        if (!deviceRows || deviceRows.length === 0) {
             return res.status(404).json({ message: `Device with serial number ${serial_number} does not exist in the system.` });
         }
 
         // Check if serial number is already in use by a verified user
         const deviceId = deviceRows[0].device_id;
-        const userRes = await query('SELECT user_id FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
-        const userRows = Array.isArray(userRes.rows) ? (userRes.rows as any[]) : [];
-        if (userRows.length > 0) {
+        const [userRows] = await query('SELECT user_id FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
+        if (userRows && userRows.length > 0) {
             return res.status(409).json({ message: 'This device serial number is already in use by another account.' });
         }
 
@@ -414,19 +425,17 @@ export const verifyEmail = async (req: Request, res: Response) => {
         console.log(`[VERIFY] ✓ User created: userId=${userId}`);
 
         // Register the device after user creation
-        const existingDevice = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
-        const deviceRows = Array.isArray(existingDevice.rows) ? (existingDevice.rows as any[]) : [];
+        const [existingDeviceRows] = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
 
         let deviceId: number;
-        if (deviceRows.length > 0) {
-            deviceId = deviceRows[0].device_id;
+        if (existingDeviceRows && existingDeviceRows.length > 0) {
+            deviceId = existingDeviceRows[0].device_id;
             console.log(`[VERIFY] Device found in database: serial=${serial_number}, device_id=${deviceId}`);
             
             // Check if this device is already assigned to another verified user
-            const existingUserRes = await query('SELECT user_id, email FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
-            const existingUsers = Array.isArray(existingUserRes.rows) ? (existingUserRes.rows as any[]) : [];
+            const [existingUsers] = await query('SELECT user_id, email FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
             
-            if (existingUsers.length > 0) {
+            if (existingUsers && existingUsers.length > 0) {
                 console.error(`[VERIFY] Device already in use: serial=${serial_number}, existing_user=${existingUsers[0].email}`);
                 // Delete the user we just created since the device is taken
                 await query('DELETE FROM user WHERE user_id = ?', [userId]);
@@ -436,7 +445,8 @@ export const verifyEmail = async (req: Request, res: Response) => {
             }
         } else {
             const deviceResult = await query('INSERT INTO device (serial_number) VALUES (?)', [serial_number]);
-            deviceId = (deviceResult as any).insertId;
+            const [, meta] = deviceResult as any;
+            deviceId = meta.insertId;
             console.log(`[VERIFY] Device created: serial=${serial_number}, device_id=${deviceId}`);
         }
 
@@ -446,6 +456,10 @@ export const verifyEmail = async (req: Request, res: Response) => {
 
         // Delete registration data from Redis
         await deleteSession(`registration:${normalizedEmail}`);
+        
+        // Log user activity
+        await logUserActivity(userId, 'register', { email: normalizedEmail, device_serial: serial_number, timestamp: new Date().toISOString() }, req.app);
+        await logUserActivity(userId, 'verifyEmail', { email: normalizedEmail, timestamp: new Date().toISOString() }, req.app);
 
         return res.status(200).json({ message: 'Email verified successfully. Account created.' });
     } catch (error) {
@@ -465,9 +479,8 @@ export const forgotPassword = async (req: Request, res: Response) => {
         return res.status(400).json({ message: 'If your email exists, you will receive a reset link.' });
     }
     try {
-        const result = await query('SELECT * FROM user WHERE email = ?', [email.trim()]);
-        const rows = Array.isArray(result.rows) ? result.rows : [];
-        const user = rows[0] as any;
+        const [rows] = await query('SELECT * FROM user WHERE email = ?', [email.trim()]);
+        const user = rows && rows[0] as any;
         if (!user) {
             return res.status(200).json({ message: 'If your email exists, you will receive a reset link.' });
         }
@@ -479,6 +492,12 @@ export const forgotPassword = async (req: Request, res: Response) => {
             return res.status(500).json({ message: 'Internal error: missing parameters for password reset.' });
         }
         await query('UPDATE user SET reset_token = ?, reset_token_expires = ? WHERE user_id = ?', [hashedToken, expires, userId]);
+    
+    // Log user activity
+    if (user && user.user_id) {
+        await logUserActivity(user.user_id, 'forgotPassword', { email: email.trim(), timestamp: new Date().toISOString() }, req.app);
+    }
+    
     await sendResetEmail(email, rawToken, 'reset');
         return res.status(200).json({ message: 'If your email exists, you will receive a reset link.' });
     } catch (error) {
@@ -494,14 +513,17 @@ export const resetPassword = async (req: Request, res: Response) => {
     }
     try {
         const hashedToken = hashToken(resetToken);
-        const result = await query('SELECT * FROM user WHERE reset_token = ?', [hashedToken]);
-        const rows = Array.isArray(result.rows) ? result.rows : [];
-        const user = rows[0] as any;
+        const [rows] = await query('SELECT * FROM user WHERE reset_token = ?', [hashedToken]);
+        const user = rows && rows[0] as any;
         if (!user || !user.reset_token_expires || new Date(user.reset_token_expires) < new Date()) {
             return res.status(400).json({ message: 'Invalid or expired token' });
         }
         const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await query('UPDATE user SET password = ?, reset_token = NULL, reset_token_expires = NULL WHERE user_id = ?', [hashedPassword, user.user_id]);
+    await query('UPDATE user SET password = ?, password_changed_at = NOW(), reset_token = NULL, reset_token_expires = NULL WHERE user_id = ?', [hashedPassword, user.user_id]);
+        
+        // Log user activity
+        await logUserActivity(user.user_id, 'resetPassword', { timestamp: new Date().toISOString() }, req.app);
+        
         return res.status(200).json({ message: 'Password reset successful!' });
     } catch (error) {
         return res.status(400).json({ message: 'Invalid or expired token', error });

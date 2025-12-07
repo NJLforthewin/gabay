@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import pool from '../../db/db';
 import { ResultSetHeader } from 'mysql2';
+import { logUserActivity } from '../utils/userActivityLogger';
 
 export const getAllAlerts = async (req: AuthRequest, res: Response) => {
     try {
@@ -50,6 +51,15 @@ export const createAlert = async (req: AuthRequest, res: Response) => {
                         alert.trigger_type || null
                     ]
                 );
+
+                // Log user activity for emergency alert
+                await logUserActivity(userId, 'emergency_alert_triggered', {
+                    device_id: alert.device_id,
+                    alert_type: alert.alert_type,
+                    status: alert.status || null,
+                    trigger_type: alert.trigger_type || null,
+                    timestamp: new Date().toISOString()
+                }, req.app);
 
                 // Emit real-time emergency alert via socket
                 const io = req.app.get('io');

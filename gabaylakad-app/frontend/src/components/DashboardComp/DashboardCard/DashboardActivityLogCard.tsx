@@ -8,17 +8,18 @@ import DirectionsWalkIcon from '@mui/icons-material/DirectionsWalk';
 import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
 import ErrorIcon from '@mui/icons-material/Error';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
+import { useActivityUpdates } from '../../../hooks/useActivityUpdates';
 
 const fetchActivityLog = async () => {
   try {
-    const res = await fetchWithAuth('/api/dashboard/activitylog');
+    const res = await fetchWithAuth('/api/dashboard/user-activity');
     if (!res.ok) {
-      if (res.status === 404) return { logs: [] };
+      if (res.status === 404) return { data: [] };
       throw new Error(`HTTP ${res.status}`);
     }
     return await res.json();
   } catch (error) {
-    return { logs: [] };
+    return { data: [] };
   }
 };
 
@@ -51,7 +52,7 @@ const DashboardActivityLogCard: React.FC = () => {
       try {
         const res = await fetchActivityLog();
         if (mounted) {
-          const newLogs = Array.isArray(res?.logs) ? res.logs : Array.isArray(res?.data) ? res.data : [];
+          const newLogs = Array.isArray(res?.data) ? res.data : Array.isArray(res?.logs) ? res.logs : [];
           setLogs(newLogs);
         }
       } catch (error) {
@@ -65,26 +66,59 @@ const DashboardActivityLogCard: React.FC = () => {
     return () => { mounted = false; clearInterval(interval); };
   }, []);
 
+  // Real-time Socket.IO updates for new activity
+  const { isConnected } = useActivityUpdates((newActivity: any) => {
+    if (newActivity) {
+      setLogs((prevLogs) => {
+        const updated = [newActivity, ...(prevLogs || [])];
+        return updated.slice(0, 50); // Keep last 50 activities
+      });
+    }
+  }, true);
+
   const isLoadingState = loading && !refreshing;
   const shouldUseNativeScroll = isMobile || isTablet;
   const mobileHeight = isMobile ? '250px' : `${Math.max(200, windowSize.height - 450)}px`;
   const itemsToShow = isMobile ? 5 : isTablet ? 8 : 0;
 
   const renderLogItem = (log: any, idx: number) => {
-    const action = log.activity_type ?? log.event_type ?? log.action ?? 'Unknown';
+    const action = log.message ?? log.action_type ?? 'Unknown';
     const date = log.timestamp ?? '';
     let icon = <AccessTimeIcon sx={{ color: '#007AFF' }} />;
     let bgColor = alpha('#007AFF', 0.1);
-    if (/walk|run/i.test(action)) { icon = <DirectionsWalkIcon sx={{ color: '#34C759' }} />; bgColor = alpha('#34C759', 0.1); } 
-    else if (/idle|rest/i.test(action)) { icon = <PauseCircleOutlineIcon sx={{ color: '#FF9500' }} />; bgColor = alpha('#FF9500', 0.1); } 
-    else if (/error/i.test(action)) { icon = <ErrorIcon sx={{ color: '#FF3B30' }} />; bgColor = alpha('#FF3B30', 0.1); }
+    let displayText = action;
+    
+    // Extract details from payload if available
+    if (log.payload && typeof log.payload === 'object') {
+      const payload = log.payload;
+      
+      // For profile updates, show which fields changed
+      if (/profile.*update/i.test(action) && Object.keys(payload).length > 1) {
+        const changedFields = Object.keys(payload).filter(k => k !== 'timestamp').join(', ');
+        if (changedFields) displayText = `Profile: ${changedFields}`;
+      }
+      // For avatar changes, show avatar changed
+      else if (/avatar.*change/i.test(action)) {
+        displayText = 'Avatar updated';
+      }
+      // For relationship changes
+      else if (/relationship.*update/i.test(action)) {
+        displayText = `Relationship: ${payload.relationship || 'updated'}`;
+      }
+    }
+    
+    // Map action types to icons and colors
+    if (/login/i.test(action)) { icon = <DirectionsWalkIcon sx={{ color: '#34C759' }} />; bgColor = alpha('#34C759', 0.1); } 
+    else if (/logout|logged out/i.test(action)) { icon = <PauseCircleOutlineIcon sx={{ color: '#FF9500' }} />; bgColor = alpha('#FF9500', 0.1); } 
+    else if (/password|reset|changed/i.test(action)) { icon = <ErrorIcon sx={{ color: '#FF3B30' }} />; bgColor = alpha('#FF3B30', 0.1); }
+    else if (/profile|avatar|relationship|updated/i.test(action)) { icon = <AccessTimeIcon sx={{ color: '#5856D6' }} />; bgColor = alpha('#5856D6', 0.1); }
 
     return (
       <ListItem key={idx} sx={{ bgcolor: isDark ? alpha(bgColor, 0.05) : '#F2F2F7', borderRadius: '12px', mb: 1.5, border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.02)'}` }}>
         <ListItemIcon sx={{ minWidth: 44 }}>
           <Box sx={{ p: 1, borderRadius: '8px', bgcolor: isDark ? 'rgba(255,255,255,0.05)' : '#FFFFFF', display: 'flex' }}>{icon}</Box>
         </ListItemIcon>
-        <ListItemText primary={<Typography variant="body2" fontWeight="600">{action}</Typography>} secondary={<Typography variant="caption" color="text.secondary">{date}</Typography>} />
+        <ListItemText primary={<Typography variant="body2" fontWeight="600">{displayText}</Typography>} secondary={<Typography variant="caption" color="text.secondary">{date}</Typography>} />
       </ListItem>
     );
   };
@@ -92,10 +126,10 @@ const DashboardActivityLogCard: React.FC = () => {
   // --- CONTENT RENDERER ---
   let content;
   if (isLoadingState) {
-      // FORCE 25 SKELETONS
+      // FIX: Reduced to 6. This ensures the skeleton state is roughly the same height as the loaded content.
       content = (
         <List sx={{ p: 0 }}>
-          {Array.from({ length: 25 }).map((_, i) => (
+          {Array.from({ length: 6 }).map((_, i) => (
               <ListItem key={i} sx={{ mb: 1.5, display: 'flex', alignItems: 'flex-start', width: '100%', px: 0 }}>
                 <Skeleton variant="circular" width={40} height={40} sx={{ mr: 2, flexShrink: 0 }} />
                 <Box sx={{ flex: 1, width: '100%' }}>
@@ -132,9 +166,7 @@ const DashboardActivityLogCard: React.FC = () => {
            )}
         </Stack>
         
-        {/* Main Content Wrapper */}
         <Box sx={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}>
-          
           {shouldUseNativeScroll ? (
              <Box sx={{ 
                overflowY: isLoadingState ? 'hidden' : 'auto', 
@@ -146,7 +178,7 @@ const DashboardActivityLogCard: React.FC = () => {
                 {content}
              </Box>
           ) : (
-             <Box sx={{ width: '100%', height: '100%', overflow: isLoadingState ? 'hidden' : 'hidden' }}>
+             <Box sx={{ width: '100%', height: '100%', overflow: 'hidden' }}>
                 {isLoadingState ? (
                     <Box sx={{ width: '100%', height: '100%', overflow: 'hidden' }}>{content}</Box>
                 ) : (
@@ -158,7 +190,6 @@ const DashboardActivityLogCard: React.FC = () => {
           )}
         </Box>
       
-      {/* Desktop Modal */}
       <Dialog open={modalOpen} onClose={() => setModalOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           {t('dashboard.recentActivity')}

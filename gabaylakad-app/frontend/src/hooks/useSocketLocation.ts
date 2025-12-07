@@ -29,23 +29,39 @@ export function useSocketLocation(serialNumber: string) {
 
   useEffect(() => {
     const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+    console.log(`🎯 [useSocketLocation] Initializing for serial: ${serialNumber}, backend: ${backendUrl}`);
     const socket: Socket = io(backendUrl, { transports: ['websocket'] });
+    
     socket.on('connect', () => {
+      console.log(`✅ [useSocketLocation] Connected for serial ${serialNumber}`);
       setConnected(true);
     });
+    
     socket.on('disconnect', (reason) => {
+      console.warn(`⚠️ [useSocketLocation] Disconnected - reason: ${reason}`);
       setConnected(false);
     });
+    
     socket.on('connect_error', (err) => {
+      console.error(`❌ [useSocketLocation] Connection error:`, err);
     });
+    
     socket.on('error', (err) => {
+      console.error(`❌ [useSocketLocation] Socket error:`, err);
     });
+    
     socket.on('location_update', (data: LocationUpdate) => {
+      console.log(`📍 [useSocketLocation] Received update - serial: ${data.serial_number}, lat: ${data.latitude}, lon: ${data.longitude}`);
       if (data.serial_number === serialNumber) {
+        console.log(`   ✅ Serial matches (${serialNumber}), updating state`);
         setLocation(data);
+      } else {
+        console.log(`   ⏭️ Serial mismatch - listening for ${serialNumber}, received ${data.serial_number}`);
       }
     });
+    
     return () => {
+      console.log(`🔌 [useSocketLocation] Cleaning up socket for ${serialNumber}`);
       socket.disconnect();
     };
   }, [serialNumber]);

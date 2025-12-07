@@ -12,8 +12,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteReflector = exports.updateReflector = exports.createReflector = exports.getReflectorById = exports.getAllReflectors = void 0;
+exports.saveNightReflectorEvent = exports.deleteReflector = exports.updateReflector = exports.createReflector = exports.getReflectorById = exports.getAllReflectors = void 0;
 const db_1 = __importDefault(require("../../db/db"));
+const db_2 = require("../utils/db");
 // TODO: integrate with IoT device data stream
 const getAllReflectors = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     var _a;
@@ -101,3 +102,35 @@ const deleteReflector = (req, res) => __awaiter(void 0, void 0, void 0, function
     }
 });
 exports.deleteReflector = deleteReflector;
+// ==================== NIGHT REFLECTOR EVENT HANDLING ====================
+/**
+ * Save night reflector event (dark_detected or light_detected)
+ * Called from /api/activity endpoint when Arduino sends night reflector events
+ *
+ * Logic:
+ * - dark_detected: Saved to night_reflector_status table (LED ON)
+ * - light_detected: Saved to night_reflector_status table + logged to activity_log (LED OFF - state change)
+ */
+const saveNightReflectorEvent = (device_id, event_type, payload) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        // Use lowercase 'on'/'off' to match the database enum
+        const status = event_type === 'dark_detected' ? 'on' : 'off';
+        // Save to night_reflector_status table
+        yield (0, db_2.query)(`INSERT INTO night_reflector_status (device_id, status, timestamp) VALUES (?, ?, ?)`, [device_id, status, new Date()]);
+        console.log(`🌙 Night reflector event saved: device ${device_id}, event: ${event_type}, status: ${status}`);
+        // Log BOTH dark_detected and light_detected to activity_log for Sensor Logs display
+        // Use the actual payload from Arduino instead of hardcoding it
+        const payloadToLog = payload || {
+            led_status: event_type === 'dark_detected' ? 'ON' : 'OFF',
+            brightness_level: event_type === 'dark_detected' ? 'low' : 'high'
+        };
+        yield (0, db_2.query)(`INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`, [device_id, event_type, JSON.stringify(payloadToLog), new Date()]);
+        console.log(`📡 Night reflector event logged to activity_log: device ${device_id}, event: ${event_type}`);
+        return true;
+    }
+    catch (error) {
+        console.error(`⚠️ Failed to save night reflector event:`, error);
+        return false;
+    }
+});
+exports.saveNightReflectorEvent = saveNightReflectorEvent;

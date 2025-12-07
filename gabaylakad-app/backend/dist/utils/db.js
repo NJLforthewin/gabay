@@ -81,10 +81,7 @@ const query = (sql, params) => __awaiter(void 0, void 0, void 0, function* () {
     // If database is not connected, return empty result
     if (!isConnected || !pool) {
         console.warn('[DB-TS] Query attempted without database connection:', sql.substring(0, 50));
-        return {
-            rows: [],
-            insertId: null
-        };
+        return [[], { insertId: null }];
     }
     const connection = yield pool.getConnection();
     try {
@@ -104,17 +101,15 @@ const query = (sql, params) => __awaiter(void 0, void 0, void 0, function* () {
             rows = result;
             insertId = null;
         }
-        return { rows, insertId };
+        // Return tuple for destructuring: const [rows] = await query(...)
+        return [rows, { insertId }];
     }
     catch (err) {
         if (err.code === 'ETIMEDOUT' || err.code === 'ECONNREFUSED') {
             console.error('[DB-TS] Connection timeout/refused:', err.code);
             isConnected = false;
             // Return empty result instead of throwing
-            return {
-                rows: [],
-                insertId: null
-            };
+            return [[], { insertId: null }];
         }
         throw err;
     }

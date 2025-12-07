@@ -12,11 +12,13 @@ import {
 
 const router = Router();
 
+// Device POST endpoint - allows both user and device tokens
+router.post('/', authenticateToken, createLocation);
 
+// User GET endpoints - requires user token
 router.get('/', authenticateToken, getAllLocations);
 router.get('/history/serial/:serial_number', authenticateToken, getLocationHistoryBySerial);
 router.get('/:id', authenticateToken, getLocationById);
-router.post('/', authenticateToken, createLocation);
 router.put('/:id', authenticateToken, updateLocation);
 router.delete('/:id', authenticateToken, deleteLocation);
 router.get('/history/:device_id', authenticateToken, getLocationHistory);

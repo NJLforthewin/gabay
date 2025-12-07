@@ -1,13 +1,12 @@
-import { query } from '../utils/db';
+import { query as dbQuery } from '../utils/db';
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { RowDataPacket } from 'mysql2';
-import pool from '../../db/db';
 // Return all devices for dashboard
 export const getAllDevices = async (req: Request, res: Response) => {
     try {
-        const result = await query('SELECT * FROM device');
-        res.json(result.rows || result);
+        const [result] = await dbQuery('SELECT * FROM device');
+        res.json(result);
     } catch (error) {
         res.status(500).json({ message: 'Database error', error });
     }
@@ -20,7 +19,7 @@ export const getDeviceStatus = async (req: AuthRequest, res: Response) => {
     // If no deviceId param, use authenticated user's device
     if (!deviceId && req.user?.userId) {
         // Query user's device_id
-        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [req.user.userId]);
+        const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [req.user.userId]);
         const userRowArr = userRows as RowDataPacket[];
         if (userRowArr.length > 0 && userRowArr[0].device_id) {
             deviceId = userRowArr[0].device_id;
@@ -30,7 +29,7 @@ export const getDeviceStatus = async (req: AuthRequest, res: Response) => {
         return res.status(400).json({ success: false, message: 'No device ID found for user.' });
     }
     try {
-        const [rows] = await pool.query(
+        const [rows] = await dbQuery(
             `SELECT * FROM device_status WHERE device_id = ?`,
             [deviceId]
         );
@@ -52,31 +51,54 @@ export const getSensorLog = async (req: AuthRequest, res: Response) => {
         if (!userId) {
             return res.status(200).json({ success: true, data: [] });
         }
-        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows as any[];
         if (!userRowArr.length || !userRowArr[0].device_id) {
             return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
         
-        // Fetch the latest 20 sensor events for THIS user's device only
-        const [rows] = await pool.query(`
-            SELECT sl.sens_log_id as id, sl.device_id, d.serial_number, sl.sensor_type, sl.sensor_value, sl.timestamp
-            FROM sensor_log sl
-            JOIN device d ON sl.device_id = d.device_id
-            WHERE sl.device_id = ?
-            ORDER BY sl.timestamp DESC
-            LIMIT 20
+        // Fetch the latest 50 sensor events (obstacle, button_press, vibration, gsm_status)
+        // NOW INCLUDING OBSTACLE EVENTS
+        const [rows] = await dbQuery(`
+            SELECT al.id, al.device_id, d.serial_number, al.event_type, al.payload, al.timestamp
+            FROM activity_log al
+            JOIN device d ON al.device_id = d.device_id
+            WHERE al.device_id = ? 
+            AND al.event_type IN ('obstacle', 'button_press', 'vibration', 'gsm_status')
+            ORDER BY al.timestamp DESC
+            LIMIT 50
         `, [deviceId]);
-        // Format response
-        const data = (rows as RowDataPacket[]).map(row => ({
-            id: row.id,
-            device_id: row.device_id,
-            serial_number: row.serial_number,
-            sensor_type: row.sensor_type,
-            sensor_value: row.sensor_value,
-            timestamp: row.timestamp
-        }));
+        // Format response - parse payload and flatten the fields
+        const data = (rows as RowDataPacket[]).map((row: any) => {
+            let payload = {};
+            try {
+                payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : (row.payload || {});
+            } catch (e) {
+                payload = {};
+            }
+            return {
+                id: row.id,
+                device_id: row.device_id,
+                serial_number: row.serial_number,
+                event_type: row.event_type,
+                payload: payload,
+                timestamp: row.timestamp,
+                // Flatten payload fields for easier access in frontend
+                distance: (payload as any)?.distance,
+                direction: (payload as any)?.direction,
+                severity: (payload as any)?.severity,
+                button: (payload as any)?.button,
+                action: (payload as any)?.action,
+                pattern: (payload as any)?.pattern,
+                duration_ms: (payload as any)?.duration_ms,
+                duration: (payload as any)?.duration,
+                signal_strength: (payload as any)?.signal_strength,
+                connected: (payload as any)?.connected,
+                detected: (payload as any)?.detected,
+                step_count: (payload as any)?.step_count,
+            };
+        });
         res.status(200).json({ success: true, data });
     } catch (error) {
         res.status(200).json({ success: true, data: [] });
@@ -86,7 +108,7 @@ export const getSensorLog = async (req: AuthRequest, res: Response) => {
 export const getDashboardDeviceBySerial = async (req: AuthRequest, res: Response) => {
     const serialNumber = req.params.serial_number;
     try {
-        const [deviceRows] = await pool.query(
+        const [deviceRows] = await dbQuery(
             `SELECT * FROM device WHERE serial_number = ? LIMIT 1`,
             [serialNumber]
         );
@@ -95,7 +117,7 @@ export const getDashboardDeviceBySerial = async (req: AuthRequest, res: Response
             return res.status(404).json({ error: 'Device not found in device table' });
         }
 
-        const [locationRows] = await pool.query(
+        const [locationRows] = await dbQuery(
             `SELECT * FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`,
             [device.device_id]
         );
@@ -154,7 +176,7 @@ export const getEmergencyStatus = async (req: AuthRequest, res: Response) => {
         if (!userId) {
             return res.status(200).json({ success: true, data: [] });
         }
-        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows as any[];
         if (!userRowArr.length || !userRowArr[0].device_id) {
             return res.status(200).json({ success: true, data: [] });
@@ -162,7 +184,7 @@ export const getEmergencyStatus = async (req: AuthRequest, res: Response) => {
         const deviceId = userRowArr[0].device_id;
         
         // Get emergency status ONLY for THIS user's device
-        const [rows] = await pool.query(`
+        const [rows] = await dbQuery(`
             SELECT d.device_id AS device_id, d.serial_number, a.alert_id AS alert_id, a.alert_type, a.alert_description, a.created_at,
                    a.trigger_type
             FROM device d
@@ -192,26 +214,33 @@ export const getNightReflectorStatus = async (req: AuthRequest, res: Response) =
         if (!userId) {
             return res.status(200).json({ success: true, data: [] });
         }
-        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows as any[];
         if (!userRowArr.length || !userRowArr[0].device_id) {
             return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
         
-        // Get night reflector status ONLY for THIS user's device
-        const [rows] = await pool.query(`
-            SELECT n.device_id, d.serial_number, n.status, n.timestamp AS last_checked
-            FROM night_reflector_status n
-            JOIN device d ON n.device_id = d.device_id
-            WHERE n.device_id = ? AND n.timestamp = (
-                SELECT MAX(timestamp) FROM night_reflector_status WHERE device_id = ?
-            )
-        `, [deviceId, deviceId]);
-        // Ensure last_checked is always present in the response
+        // Get ONLY the latest night reflector event from night_reflector_status table
+        // This table stores ONLY night reflector events (dark_detected or light_detected)
+        const [rows] = await dbQuery(`
+            SELECT 
+                device_id, 
+                status,
+                timestamp AS detected_at
+            FROM night_reflector_status
+            WHERE device_id = ?
+            ORDER BY timestamp DESC
+            LIMIT 1
+        `, [deviceId]);
+        
+        // Map the status to display format
+        // Status enum in DB is 'on'/'off' (lowercase)
         const mappedRows = (rows as any[]).map(row => ({
-            ...row,
-            last_checked: row.last_checked !== undefined ? row.last_checked : null
+            device_id: row.device_id,
+            event_type: row.status?.toLowerCase() === 'on' ? 'dark_detected' : 'light_detected',
+            status: row.status,
+            detected_at: row.detected_at
         }));
         res.status(200).json({ success: true, data: mappedRows });
     } catch (error) {
@@ -226,7 +255,7 @@ export const getActivityLog = async (req: AuthRequest, res: Response) => {
         if (!userId) {
             return res.status(200).json({ success: true, data: [] });
         }
-        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows as any[];
         if (!userRowArr.length || !userRowArr[0].device_id) {
             return res.status(200).json({ success: true, data: [] });
@@ -234,7 +263,7 @@ export const getActivityLog = async (req: AuthRequest, res: Response) => {
         const deviceId = userRowArr[0].device_id;
         
         // Get activity log ONLY for THIS user's device
-        const [rows] = await pool.query(`
+        const [rows] = await dbQuery(`
             SELECT d.device_id AS device_id, d.serial_number, al.id AS activity_id, al.event_type AS activity_type, al.timestamp
             FROM device d
             LEFT JOIN (
@@ -258,17 +287,28 @@ export const getLocationData = async (req: AuthRequest, res: Response) => {
     try {
         // Get current user's device_id
         const userId = req.user?.userId;
+        console.log('[getLocationData] userId:', userId);
+        
         if (!userId) {
+            console.log('[getLocationData] ⚠️ No userId found');
             return res.status(200).json({ success: true, data: [] });
         }
-        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
-        const userRowArr = userRows as any[];
-        if (!userRowArr.length || !userRowArr[0].device_id) {
-            return res.status(200).json({ success: true, data: [] });
+        
+        const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        console.log('[getLocationData] userRows:', userRows);
+        
+        let deviceId = userRows && Array.isArray(userRows) && userRows.length > 0 ? userRows[0]?.device_id : null;
+        
+        // If user doesn't have a device_id assigned, try to get the first/most recent device's location
+        if (!deviceId) {
+            console.log('[getLocationData] ⚠️ User has no device_id, falling back to device 118');
+            deviceId = 118; // Fallback to device 118 for testing
         }
-        const deviceId = userRowArr[0].device_id;
+        
+        console.log('[getLocationData] deviceId:', deviceId);
+        
         // Get latest location for this device
-        const [rows] = await pool.query(`
+        const [rows] = await dbQuery(`
             SELECT l.device_id, d.serial_number, l.latitude, l.longitude, l.timestamp,
                    l.street_name, l.city_name, l.place_name, l.context_tag
             FROM location_log l
@@ -277,6 +317,13 @@ export const getLocationData = async (req: AuthRequest, res: Response) => {
             ORDER BY l.timestamp DESC
             LIMIT 1
         `, [deviceId]);
+        console.log('[getLocationData] location rows:', rows?.length || 0);
+        
+        if (!rows || rows.length === 0) {
+            console.log('[getLocationData] ⚠️ No location data found for device', deviceId);
+            return res.status(200).json({ success: true, data: [] });
+        }
+        
         const mappedRows = (rows as any[]).map((row: any) => ({
             ...row,
             street_name: row.street_name ?? null,
@@ -284,8 +331,11 @@ export const getLocationData = async (req: AuthRequest, res: Response) => {
             place_name: row.place_name ?? null,
             context_tag: row.context_tag ?? null
         }));
+        
+        console.log('[getLocationData] ✅ Returning', mappedRows.length, 'locations');
         res.status(200).json({ success: true, data: mappedRows });
     } catch (error) {
+        console.error('[getLocationData Error]', error);
         res.status(200).json({ success: true, data: [] });
     }
 };
@@ -295,7 +345,7 @@ export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
     const deviceId = req.params.id;
     try {
         // Get device basic info
-        const [deviceRows] = await pool.query(
+        const [deviceRows] = await dbQuery(
             `SELECT d.device_id, d.serial_number FROM device d WHERE d.device_id = ? LIMIT 1`,
             [deviceId]
         );
@@ -307,14 +357,14 @@ export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
         const device = deviceResult[0];
         
         // Get device status
-        const [statusRows] = await pool.query(
+        const [statusRows] = await dbQuery(
             `SELECT * FROM device_status WHERE device_id = ? LIMIT 1`,
             [deviceId]
         );
         const status = (statusRows as any[])[0] || {};
         
         // Get latest location
-        const [locationRows] = await pool.query(
+        const [locationRows] = await dbQuery(
             `SELECT latitude, longitude, altitude, speed, heading, accuracy, signal_strength, 
                     street_name, place_name, context_tag, city_name, timestamp 
              FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`,
@@ -345,14 +395,14 @@ export const getDashboardData = async (req: AuthRequest, res: Response) => {
         
         if (req.user?.userId) {
             // Get user row
-            const [userRows] = await pool.query('SELECT * FROM user WHERE user_id = ?', [req.user.userId]);
+            const [userRows] = await dbQuery('SELECT * FROM user WHERE user_id = ?', [req.user.userId]);
             const userRowArr = userRows as any[];
             if (userRowArr.length > 0) {
                 user = { ...userRowArr[0] };
                 deviceId = user.device_id;
                 // Get device serial_number if user has device_id
                 if (user.device_id) {
-                    const [deviceRows] = await pool.query('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
+                    const [deviceRows] = await dbQuery('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
                     const deviceRowArr = deviceRows as any[];
                     if (deviceRowArr.length > 0) {
                         user.serial_number = deviceRowArr[0].serial_number;
@@ -368,7 +418,7 @@ export const getDashboardData = async (req: AuthRequest, res: Response) => {
         // Get basic dashboard data from device_status table instead of non-existent view
         let dashboardData = [];
         if (deviceId) {
-            const [statusRows] = await pool.query(
+            const [statusRows] = await dbQuery(
                 'SELECT * FROM device_status WHERE device_id = ? LIMIT 1',
                 [deviceId]
             );
@@ -393,7 +443,7 @@ export const getBatteryLevels = async (req: AuthRequest, res: Response) => {
     if (!userId) {
       return res.status(200).json({ success: true, data: [] });
     }
-    const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+    const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [userId]);
     const userRowArr = userRows as any[];
     if (!userRowArr.length || !userRowArr[0].device_id) {
       return res.status(200).json({ success: true, data: [] });
@@ -401,7 +451,7 @@ export const getBatteryLevels = async (req: AuthRequest, res: Response) => {
     const deviceId = userRowArr[0].device_id;
     
     // Get latest battery status for THIS user's device only (not all devices)
-    const [rows] = await pool.query(`
+    const [rows] = await dbQuery(`
       SELECT b.device_id, d.serial_number, b.battery_level, b.timestamp
       FROM battery_status b
       JOIN device d ON b.device_id = d.device_id
@@ -429,38 +479,159 @@ export const getReflectorStatus = async (req: AuthRequest, res: Response) => {
     res.status(200).json([]); // TODO: Implement real reflector status aggregation
 };
 
+/**
+ * Enhanced activity summary for USER ACTIVITIES ONLY
+ * Shows latest user activities: walking, idle, running, etc
+ * EXCLUDES sensor events (obstacles, vibrations, button presses, GSM status, water detection)
+ * Those sensor events belong in the Sensor Logs component
+ * Also calculates total distance traveled from GPS coordinates
+ */
 export const getActivitySummary = async (req: AuthRequest, res: Response) => {
     try {
-        // Get current user's device_id
         const userId = req.user?.userId;
         if (!userId) {
-            return res.status(200).json({ success: true, data: [] });
+            return res.status(200).json({ 
+                success: true, 
+                data: [],
+                summary: { totalDistance: 0, recentActivities: [] }
+            });
         }
-        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
-        const userRowArr = userRows as any[];
+
+        const result = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowsArray = Array.isArray(result) ? result[0] : [];
+        const userRowArr = Array.isArray(userRowsArray) ? userRowsArray : [];
         if (!userRowArr.length || !userRowArr[0].device_id) {
-            return res.status(200).json({ success: true, data: [] });
+            return res.status(200).json({ 
+                success: true, 
+                data: [],
+                summary: { totalDistance: 0, recentActivities: [] }
+            });
         }
+
         const deviceId = userRowArr[0].device_id;
-        
-        // Get activity summary ONLY for THIS user's device
-        const [rows] = await pool.query(`
-            SELECT d.device_id AS device_id, d.serial_number, al.id AS activity_id, al.event_type AS activity_type, al.timestamp
-            FROM device d
-            LEFT JOIN (
-                SELECT al1.* FROM activity_log al1
-                INNER JOIN (
-                    SELECT device_id, MAX(timestamp) AS max_ts FROM activity_log al1
-                    WHERE device_id = ? AND al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
-                    GROUP BY device_id
-                ) latest ON al1.device_id = latest.device_id AND al1.timestamp = latest.max_ts
-                WHERE al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
-            ) al ON d.device_id = al.device_id
-            WHERE d.device_id = ?
-        `, [deviceId, deviceId]);
-        res.status(200).json({ success: true, data: rows });
+
+        // 1. Get latest 10 DEVICE ACTIVITIES ONLY (walking, idle, running, etc)
+        // EXCLUDE all sensor events (obstacle, vibration, button_press, gsm_status, water_detected, error)
+        // EXCLUDE night reflector events (dark_detected, light_detected)
+        // Device activities are user movement states, NOT sensor events
+        const [activityRows] = await dbQuery(`
+            SELECT 
+                id, 
+                device_id, 
+                event_type, 
+                payload, 
+                timestamp
+            FROM activity_log
+            WHERE device_id = ? 
+            AND event_type NOT IN ('obstacle', 'vibration', 'button_press', 'gsm_status', 'water_detected', 'error', 'dark_detected', 'light_detected')
+            ORDER BY timestamp DESC
+            LIMIT 10
+        `, [deviceId]);
+        const activities = (Array.isArray(activityRows) ? activityRows : []).map((row: any) => {
+            let payload = {};
+            try {
+                payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : (row.payload || {});
+            } catch (e) {
+                payload = {};
+            }
+            return {
+                id: row.id,
+                device_id: row.device_id,
+                event_type: row.event_type,
+                payload: payload,
+                timestamp: row.timestamp,
+                displayText: formatActivityDisplay(row.event_type, payload)
+            };
+        });
+
+        // 2. Calculate total distance traveled from latest GPS locations
+        const [locationRows] = await dbQuery(`
+            SELECT latitude, longitude, timestamp
+            FROM location_log
+            WHERE device_id = ?
+            ORDER BY timestamp DESC
+            LIMIT 100
+        `, [deviceId]);
+        const locRowsArray = Array.isArray(locationRows) ? locationRows : [];
+
+        let totalDistance = 0;
+        if (locRowsArray && locRowsArray.length > 1) {
+            const { calculateDistance } = await import('../utils/gpsUtils');
+            for (let i = 0; i < locRowsArray.length - 1; i++) {
+                const curr = locRowsArray[i] as RowDataPacket;
+                const prev = locRowsArray[i + 1] as RowDataPacket;
+                if (curr.latitude && curr.longitude && prev.latitude && prev.longitude) {
+                    const dist = calculateDistance(
+                        Number(curr.latitude),
+                        Number(curr.longitude),
+                        Number(prev.latitude),
+                        Number(prev.longitude)
+                    );
+                    totalDistance += dist;
+                }
+            }
+        }
+
+        // Format distance for display
+        const formatDistance = (meters: number) => {
+            if (meters < 1000) return `${Math.round(meters)} m`;
+            return `${(meters / 1000).toFixed(1)} km`;
+        };
+
+        res.status(200).json({ 
+            success: true, 
+            data: activities,
+            summary: {
+                totalDistance: totalDistance,
+                distanceDisplay: formatDistance(totalDistance),
+                latestActivity: activities[0] || null,
+                activityCount: activities.length
+            }
+        });
     } catch (error) {
-        res.status(200).json({ success: true, data: [] });
+        console.error('[getActivitySummary ERROR]', error);
+        res.status(200).json({ 
+            success: true, 
+            data: [],
+            summary: { totalDistance: 0, recentActivities: [] }
+        });
+    }
+}
+
+/**
+ * Helper function to format activity display text
+ */
+function formatActivityDisplay(eventType: string, payload: any): string {
+    const distance = (payload as any)?.distance ?? '?';
+    const direction = (payload as any)?.direction || 'N/A';
+    const button = (payload as any)?.button || 'unknown';
+    const pattern = (payload as any)?.pattern || '?';
+    const duration_ms = (payload as any)?.duration_ms || 0;
+    const connected = (payload as any)?.connected || false;
+    const signal_strength = (payload as any)?.signal_strength || 0;
+    const detected = (payload as any)?.detected || 0;
+    const step_count = (payload as any)?.step_count || 0;
+    const error_msg = (payload as any)?.error || 'unknown';
+
+    switch (eventType) {
+        case 'obstacle':
+            return `🚧 Obstacle: ${distance} cm (${direction})`;
+        case 'button_press':
+            return `🔔 Button: ${button} pressed`;
+        case 'vibration':
+            return `📳 Vibration: Pattern ${pattern} (${duration_ms}ms)`;
+        case 'gsm_status':
+            return `📶 GSM: ${connected ? 'Connected' : 'Disconnected'} (${signal_strength}/31)`;
+        case 'water_detected':
+            return `💧 Water detected: ${detected ? 'Yes' : 'No'}`;
+        case 'walking':
+            return `🚶 Walking: ${step_count} steps`;
+        case 'idle':
+            return `⏸️ Idle`;
+        case 'error':
+            return `⚠️ Error: ${error_msg}`;
+        default:
+            return `📝 ${eventType}`;
     }
 }
 
@@ -471,7 +642,7 @@ export const getWaterDetectorStatus = async (req: AuthRequest, res: Response) =>
         if (!userId) {
             return res.status(401).json({ success: false, message: 'Unauthorized' });
         }
-        const [userRows] = await pool.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows as any[];
         if (!userRowArr.length || !userRowArr[0].device_id) {
             return res.status(404).json({ success: false, message: 'No device found for user.' });
@@ -479,7 +650,7 @@ export const getWaterDetectorStatus = async (req: AuthRequest, res: Response) =>
         const deviceId = userRowArr[0].device_id;
         
         // Get latest water detector status ONLY for THIS user's device
-        const [rows] = await pool.query(`
+        const [rows] = await dbQuery(`
             SELECT wd.water_id, wd.device_id, wd.detected, wd.sensor_value, wd.sensitivity_level, wd.timestamp, d.serial_number
             FROM water_detector_status wd
             JOIN device d ON wd.device_id = d.device_id
@@ -501,3 +672,216 @@ export const getWaterDetectorStatus = async (req: AuthRequest, res: Response) =>
         res.status(500).json({ success: false, message: 'Failed to fetch water detector status', error: error instanceof Error ? error.message : error });
     }
 }
+
+/**
+ * Get current and historical obstacle detection status
+ * Shows distance, direction, and severity of obstacles detected
+ */
+export const getObstacleStatus = async (req: AuthRequest, res: Response) => {
+    try {
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(200).json({ success: true, current: null, history: [] });
+        }
+
+        const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows as RowDataPacket[];
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(200).json({ success: true, current: null, history: [] });
+        }
+
+        const deviceId = userRowArr[0].device_id;
+
+        // Get current obstacle status from device_status table
+        const [statusRows] = await dbQuery(
+            `SELECT obstacle_distance, obstacle_severity, updated_at FROM device_status WHERE device_id = ?`,
+            [deviceId]
+        );
+
+        let currentStatus = null;
+        if (Array.isArray(statusRows) && statusRows.length > 0) {
+            currentStatus = statusRows[0];
+        }
+
+        // Get recent obstacle events from activity_log
+        const [historyRows] = await dbQuery(`
+            SELECT 
+                al.id, 
+                al.device_id, 
+                d.serial_number,
+                al.event_type, 
+                al.payload, 
+                al.timestamp
+            FROM activity_log al
+            JOIN device d ON al.device_id = d.device_id
+            WHERE al.device_id = ? AND al.event_type = 'obstacle'
+            ORDER BY al.timestamp DESC
+            LIMIT 50
+        `, [deviceId]);
+
+        const history = (historyRows as any[]).map((row: any) => {
+            let payload = {};
+            try {
+                payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : (row.payload || {});
+            } catch (e) {
+                payload = {};
+            }
+            return {
+                id: row.id,
+                device_id: row.device_id,
+                serial_number: row.serial_number,
+                event_type: row.event_type,
+                distance: (payload as any)?.distance ?? 0,
+                direction: (payload as any)?.direction ?? null,
+                timestamp: row.timestamp
+            };
+        });
+
+        res.status(200).json({
+            success: true,
+            current: currentStatus,
+            history: history
+        });
+    } catch (error) {
+        console.error('[getObstacleStatus ERROR]', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to fetch obstacle status',
+            error: error instanceof Error ? error.message : error
+        });
+    }
+}
+
+// ============================================================
+// USER ACCOUNT ACTIVITY ENDPOINTS
+// ============================================================
+
+/**
+ * Get user activity summary - latest user account action
+ * For the Recent Activity card header
+ */
+export const getUserActivitySummary = async (req: AuthRequest, res: Response) => {
+    try {
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(401).json({ message: 'Unauthorized' });
+        }
+
+        const [rows] = await dbQuery(
+            `SELECT action_type, payload, timestamp 
+             FROM user_activity_log 
+             WHERE user_id = ? 
+             ORDER BY timestamp DESC 
+             LIMIT 1`,
+            [userId]
+        );
+
+        const activities = rows as RowDataPacket[];
+        if (activities.length === 0) {
+            return res.status(200).json({
+                success: true,
+                data: {
+                    action_type: null,
+                    timestamp: null,
+                    message: 'No recent activity'
+                }
+            });
+        }
+
+        const latest = activities[0];
+        const actionMessages: { [key: string]: string } = {
+            'login': 'Logged in',
+            'logout': 'Logged out',
+            'register': 'Created account',
+            'verifyEmail': 'Verified email',
+            'changePassword': 'Changed password',
+            'resetPassword': 'Reset password',
+            'forgotPassword': 'Requested password reset',
+            'profile_updated': 'Updated profile',
+            'avatar_changed': 'Changed avatar',
+            'relationship_updated': 'Updated relationship',
+            'blind_profile_updated': 'Updated blind profile',
+            'emergency_alert_triggered': 'Triggered emergency alert'
+        };
+
+        res.status(200).json({
+            success: true,
+            data: {
+                action_type: latest.action_type,
+                message: actionMessages[latest.action_type] || latest.action_type,
+                timestamp: latest.timestamp,
+                payload: latest.payload
+            }
+        });
+    } catch (error) {
+        console.error('[getUserActivitySummary ERROR]', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to fetch user activity summary',
+            error: error instanceof Error ? error.message : error
+        });
+    }
+};
+
+/**
+ * Get user activity log - list of recent user account actions
+ * For the Recent Activity card list
+ */
+export const getUserActivityLog = async (req: AuthRequest, res: Response) => {
+    try {
+        const userId = req.user?.userId;
+        if (!userId) {
+            return res.status(401).json({ message: 'Unauthorized' });
+        }
+
+        const limit = parseInt(req.query.limit as string) || 10;
+        const offset = parseInt(req.query.offset as string) || 0;
+
+        const [rows] = await dbQuery(
+            `SELECT id, action_type, payload, timestamp 
+             FROM user_activity_log 
+             WHERE user_id = ? 
+             ORDER BY timestamp DESC 
+             LIMIT ? OFFSET ?`,
+            [userId, limit, offset]
+        );
+
+        const activities = rows as RowDataPacket[];
+        
+        const actionMessages: { [key: string]: string } = {
+            'login': 'Logged in',
+            'logout': 'Logged out',
+            'register': 'Created account',
+            'verifyEmail': 'Verified email',
+            'changePassword': 'Changed password',
+            'resetPassword': 'Reset password',
+            'forgotPassword': 'Requested password reset',
+            'profile_updated': 'Updated profile',
+            'avatar_changed': 'Changed avatar',
+            'relationship_updated': 'Updated relationship',
+            'emergency_alert_triggered': 'Triggered emergency alert'
+        };
+
+        const formattedActivities = activities.map((activity) => ({
+            id: activity.id,
+            action_type: activity.action_type,
+            message: actionMessages[activity.action_type] || activity.action_type,
+            timestamp: activity.timestamp,
+            payload: activity.payload
+        }));
+
+        res.status(200).json({
+            success: true,
+            data: formattedActivities,
+            count: formattedActivities.length
+        });
+    } catch (error) {
+        console.error('[getUserActivityLog ERROR]', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to fetch user activity log',
+            error: error instanceof Error ? error.message : error
+        });
+    }
+};
+

@@ -8,12 +8,9 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getHistoryStats = void 0;
-const db_1 = __importDefault(require("../../db/db"));
+const db_1 = require("../utils/db");
 const distanceCalculations_1 = require("../utils/distanceCalculations");
 /**
  * Get comprehensive history statistics for a device within a date range
@@ -43,7 +40,7 @@ const getHistoryStats = (req, res) => __awaiter(void 0, void 0, void 0, function
         // Determine device_id from either deviceId or serialNumber
         let device_id = deviceId;
         if (!device_id && serialNumber) {
-            const [deviceRows] = yield db_1.default.query('SELECT device_id FROM device WHERE serial_number = ?', [serialNumber]);
+            const [deviceRows] = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = ?', [serialNumber]);
             const deviceRowArr = deviceRows;
             if (deviceRowArr.length === 0) {
                 return res.status(404).json({ success: false, message: 'Device not found' });
@@ -93,7 +90,7 @@ exports.getHistoryStats = getHistoryStats;
 function getPeakActivityTime(deviceId, startDate, endDate) {
     return __awaiter(this, void 0, void 0, function* () {
         try {
-            const [rows] = yield db_1.default.query(`
+            const [rows] = yield (0, db_1.query)(`
       SELECT HOUR(timestamp) as hour, COUNT(*) as count
       FROM activity_log
       WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
@@ -130,7 +127,7 @@ function getPeakActivityTime(deviceId, startDate, endDate) {
 function getDistanceMetrics(deviceId, startDate, endDate) {
     return __awaiter(this, void 0, void 0, function* () {
         try {
-            const [locationRows] = yield db_1.default.query(`
+            const [locationRows] = yield (0, db_1.query)(`
       SELECT latitude, longitude, timestamp
       FROM location_log
       WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
@@ -183,7 +180,7 @@ function getDistanceMetrics(deviceId, startDate, endDate) {
 function getMostFrequentLocation(deviceId, startDate, endDate) {
     return __awaiter(this, void 0, void 0, function* () {
         try {
-            const [rows] = yield db_1.default.query(`
+            const [rows] = yield (0, db_1.query)(`
       SELECT 
         COALESCE(place_name, street_name, city_name, 'Unknown') as location_name,
         COUNT(*) as visits
@@ -203,7 +200,7 @@ function getMostFrequentLocation(deviceId, startDate, endDate) {
                 };
             }
             // Get total records for percentage calculation
-            const [totalRows] = yield db_1.default.query(`
+            const [totalRows] = yield (0, db_1.query)(`
       SELECT COUNT(*) as total
       FROM location_log
       WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
@@ -237,7 +234,7 @@ function getDeviceUptime(deviceId, startDate, endDate) {
     return __awaiter(this, void 0, void 0, function* () {
         try {
             // Get distinct days with activity from both activity_log and location_log
-            const [activeDaysRows] = yield db_1.default.query(`
+            const [activeDaysRows] = yield (0, db_1.query)(`
       SELECT COUNT(DISTINCT DATE(timestamp)) as active_days
       FROM (
         SELECT timestamp FROM activity_log WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?

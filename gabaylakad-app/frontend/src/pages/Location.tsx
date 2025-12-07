@@ -76,38 +76,6 @@ const LocationPage: React.FC = () => {
     document.title = 'Location | GabayLakad';
   }, []);
   
-  // Make Mapbox logo responsive when panel opens/closes or viewport resizes
-  useEffect(() => {
-    const updateLogoPosition = () => {
-      if (!mapContainerRef.current) return;
-      
-      const logoButton = mapContainerRef.current.querySelector('.mapboxgl-ctrl-logo') as HTMLElement;
-      if (logoButton) {
-        const isMobile = window.innerWidth < 1200;
-        
-        if (panelInfo && isMobile) {
-          // Panel open on mobile - move logo up so it's not covered
-          logoButton.style.position = 'fixed';
-          logoButton.style.bottom = 'calc(100vh - 50vh )';
-          logoButton.style.left = '8px';
-          logoButton.style.zIndex = '1100';
-        } else {
-          // Panel closed or desktop - reset to normal (inside map)
-          logoButton.style.position = 'absolute';
-          logoButton.style.bottom = '8px';
-          logoButton.style.left = '8px';
-          logoButton.style.zIndex = 'auto';
-        }
-      }
-    };
-
-    updateLogoPosition();
-
-    // Add resize listener to handle viewport changes
-    window.addEventListener('resize', updateLogoPosition);
-    return () => window.removeEventListener('resize', updateLogoPosition);
-  }, [panelInfo]);
-  
   // Handler for reload button - refresh location data with shimmer effect ONLY
   const handleRefresh = async () => {
     // Always show shimmer effect even on rapid clicks
@@ -171,13 +139,16 @@ const LocationPage: React.FC = () => {
     socketRef.current = socket;
 
     socket.on('connect', () => {
+      console.log('🔗 [SOCKET] Connected to backend');
       if (pollingRef.current) {
         clearInterval(pollingRef.current);
         pollingRef.current = null;
+        console.log('📊 [POLL] Stopped fallback polling - using socket');
       }
     });
 
     socket.on('disconnect', () => {
+      console.warn('⚠️ [SOCKET] Disconnected - starting fallback polling');
       if (!pollingRef.current) {
         load();
         pollingRef.current = setInterval(load, 10000);
@@ -185,25 +156,76 @@ const LocationPage: React.FC = () => {
     });
 
     socket.on('location_update', (data: DeviceLocation) => {
+      console.log('📍 [LOCATION_UPDATE] Received:', {
+        device_id: (data as any).device_id,
+        serial_number: (data as any).serial_number,
+        latitude: data.latitude,
+        longitude: data.longitude,
+        street_name: (data as any).street_name,
+        city_name: (data as any).city_name,
+        place_name: (data as any).place_name,
+        timestamp: new Date().toISOString(),
+        fullData: data
+      });
+      
       const id = (data as any).device_id ?? (data as any).serial_number ?? null;
       if (id && typeof data.latitude === 'number' && typeof data.longitude === 'number') {
+        console.log(`✅ [LOCATION_UPDATE] Valid data for device ${id}, updating state`);
         setDevices((prev) => {
           const now = Date.now();
           const idx = prev.findIndex((d) => String(d.device_id) === String(id));
           if (idx !== -1) {
+            console.log(`   🔄 Updating existing device ${id}`);
             const updated = [...prev];
             updated[idx] = { ...updated[idx], ...data, device_id: (data as any).device_id ?? updated[idx].device_id, lastSeen: now } as DeviceLocationWithLastSeen;
             return updated;
           } else {
+            console.log(`   ➕ Adding new device ${id}`);
             const entry = { ...data, device_id: (data as any).device_id ?? (data as any).serial_number, lastSeen: now } as DeviceLocationWithLastSeen;
             return [...prev, entry];
           }
         });
+      } else {
+        console.warn(`❌ [LOCATION_UPDATE] Invalid data - missing id or coordinates`, { id, lat: data.latitude, lng: data.longitude });
+      }
+    });
+
+    // Listen for sensor events (including obstacle detection)
+    socket.on('sensor_log', (data: any) => {
+      console.log('📊 [SENSOR_LOG] Received:', data);
+      if (data.event_type === 'obstacle' && panelInfo) {
+        // Update panel with new obstacle data if panel is open
+        try {
+          const details = typeof data.details === 'string' ? JSON.parse(data.details) : (data.details || {});
+          setPanelInfo((prev) => prev ? {
+            ...prev,
+            obstacle_distance: details.distance ?? prev.obstacle_distance,
+            obstacle_severity: details.severity ?? prev.obstacle_severity,
+            obstacle_history: prev.obstacle_history 
+              ? [{
+                  id: data.id ?? Date.now(),
+                  distance: details.distance ?? 0,
+                  direction: details.direction ?? null,
+                  timestamp: data.timestamp ?? new Date().toISOString()
+                }, ...prev.obstacle_history.slice(0, 9)]
+              : [{
+                  id: data.id ?? Date.now(),
+                  distance: details.distance ?? 0,
+                  direction: details.direction ?? null,
+                  timestamp: data.timestamp ?? new Date().toISOString()
+                }]
+          } : prev);
+          console.log('✅ Panel updated with new obstacle data');
+        } catch (err) {
+          console.error('Error parsing sensor event:', err);
+        }
       }
     });
 
     socket.on('connect_error', (error: any) => {
+      console.error('❌ [SOCKET] Connection error:', error);
       if (!pollingRef.current) {
+        console.log('📊 [POLL] Starting fallback polling');
         load();
         pollingRef.current = setInterval(load, 10000);
       }
@@ -216,7 +238,7 @@ const LocationPage: React.FC = () => {
       socket.disconnect();
       if (pollingRef.current) clearInterval(pollingRef.current);
     };
-  }, []);
+  }, [panelInfo]);
 
   // Handle theme changes - update map style
   useEffect(() => {
@@ -243,7 +265,7 @@ const LocationPage: React.FC = () => {
         zoom: 13,
         minZoom: 12,
         maxZoom: 17,
-        attributionControl: false,
+        attributionControl: true,
       });
 
       map.on('error', (e: any) => {
@@ -419,16 +441,32 @@ const LocationPage: React.FC = () => {
   const handleInfoClickSilent = async (deviceId: string | number) => {
     // NO setIsPanelLoading - fetch silently without shimmer
     try {
-      const res = await fetchWithAuth(`/api/dashboard/device/${deviceId}`, {
-        headers: { 'Content-Type': 'application/json' }
-      });
-      if (!res.ok) throw new Error(`Failed to fetch device info: ${res.statusText}`);
-      const raw = await res.json();
+      const [deviceRes, obstacleRes] = await Promise.all([
+        fetchWithAuth(`/api/dashboard/device/${deviceId}`, {
+          headers: { 'Content-Type': 'application/json' }
+        }),
+        fetchWithAuth(`/api/dashboard/obstacle`, {
+          headers: { 'Content-Type': 'application/json' }
+        })
+      ]);
+
+      if (!deviceRes.ok) throw new Error(`Failed to fetch device info: ${deviceRes.statusText}`);
+      
+      const raw = await deviceRes.json();
       let payload: any = raw;
       if (raw && raw.success && Array.isArray(raw.data)) {
         payload = raw.data[0] ?? null;
       } else if (Array.isArray(raw) && raw.length > 0) {
         payload = raw[0];
+      }
+
+      // Fetch obstacle data
+      let obstacleData: any = null;
+      if (obstacleRes.ok) {
+        const obstacleRaw = await obstacleRes.json();
+        if (obstacleRaw.success && obstacleRaw.current) {
+          obstacleData = obstacleRaw.current;
+        }
       }
 
       // Update LocationInfoPanel with device data
@@ -445,6 +483,9 @@ const LocationPage: React.FC = () => {
         timestamp: payload?.location_timestamp ?? payload?.timestamp ?? null,
         latitude: payload?.latitude ?? null,
         longitude: payload?.longitude ?? null,
+        // Obstacle data
+        obstacle_distance: obstacleData?.obstacle_distance ?? null,
+        obstacle_severity: obstacleData?.obstacle_severity ?? null,
       };
       setPanelInfo(panelData);
     } catch (err) {
@@ -582,44 +623,43 @@ const LocationPage: React.FC = () => {
         boxSizing: 'border-box'
       }} />
       
-      {/* Update Mapbox Logo Position Based on Panel State */}
-      <style>{`
-        .mapboxgl-ctrl-logo {
-          transition: bottom 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+      {/* Mapbox Logo - Always Visible */}
+     <style>{`
+        .mapboxgl-ctrl-bottom-left {
+          position: fixed !important;
+          left: 12px !important;
+          z-index: 1000 !important;
         }
         
-        /* Dark mode styles for Mapbox controls */
+        .mapboxgl-ctrl-logo {
+          display: block !important;
+          opacity: 1 !important;
+          visibility: visible !important;
+        }
+        /* Hide right-side attribution */
+        .mapboxgl-ctrl-bottom-right {
+          display: none !important;
+        }
+        
+        /* Dark mode styles for Mapbox logo */
         ${isDark ? `
-          .mapboxgl-ctrl-group button {
-            background-color: rgba(60, 60, 67, 0.9) !important;
-            border-color: rgba(255, 255, 255, 0.2) !important;
-            color: #ffffff !important;
+          .mapboxgl-ctrl-logo {
+            padding: 4px !important;
+            border-radius: 4px !important;
           }
-          .mapboxgl-ctrl-group button:hover {
-            background-color: rgba(80, 80, 87, 0.95) !important;
+          .mapboxgl-ctrl-logo svg {
+            filter: brightness(0) invert(1) !important;
           }
-          .mapboxgl-ctrl button.mapboxgl-ctrl-compass {
-            background-color: rgba(60, 60, 67, 0.9) !important;
+        ` : ''}
+        
+        /* Responsive positioning for mobile */
+        @media (max-width: 1200px) {
+          .mapboxgl-ctrl-bottom-left {
+            bottom: ${panelInfo ? 'calc(50vh)' : ''} !important;
+            transition: bottom 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
           }
-          .mapboxgl-ctrl button.mapboxgl-ctrl-compass:hover {
-            background-color: rgba(80, 80, 87, 0.95) !important;
-          }
-        ` : `
-          .mapboxgl-ctrl-group button {
-            background-color: rgba(255, 255, 255, 0.9) !important;
-            border-color: rgba(0, 0, 0, 0.1) !important;
-            color: #000000 !important;
-          }
-          .mapboxgl-ctrl-group button:hover {
-            background-color: #ffffff !important;
-          }
-          .mapboxgl-ctrl button.mapboxgl-ctrl-compass {
-            background-color: rgba(255, 255, 255, 0.9) !important;
-          }
-          .mapboxgl-ctrl button.mapboxgl-ctrl-compass:hover {
-            background-color: #ffffff !important;
-          }
-        `}
+        }
+      
       `}</style>
       
       <Stack
@@ -648,6 +688,8 @@ const LocationPage: React.FC = () => {
             onClick={handleFabInfoClick} 
             size="medium"
             sx={getIOS_FAB_STYLE(isDark)}
+
+
           >
             <InfoOutlinedIcon sx={{ fontSize: 26 }} />
           </Fab>

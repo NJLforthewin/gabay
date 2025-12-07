@@ -54,33 +54,44 @@ const fetchSensorData = async (): Promise<{ data: SensorLogEntry[] }> => {
 const Sensor: React.FC = () => {
   const [data, setData] = useState<SensorLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Set document title
   useEffect(() => {
     document.title = 'Sensor | GabayLakad';
   }, []);
 
-  // --- Data Fetching Logic (unchanged) ---
+  // --- Data Fetching Logic with Real-time Updates ---
   useEffect(() => {
     let mounted = true;
-    const fetchAndUpdate = () => {
-      fetchSensorData().then(res => {
+    const fetchAndUpdate = async () => {
+      setIsRefreshing(true);
+      try {
+        const res = await fetchSensorData();
         if (mounted) {
           const newLogs = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
           if (newLogs.length > 0) {
             // Reverse the array so the latest log is at index 0 for easy lookup
             setData(newLogs.reverse()); 
+            setLastUpdate(new Date());
           }
           setLoading(false);
         }
-      }).catch(() => {
+      } catch (error) {
         if (mounted) {
           setLoading(false);
         }
-      });
+      } finally {
+        if (mounted) {
+          setIsRefreshing(false);
+        }
+      }
     };
+    
     fetchAndUpdate();
-    const interval = setInterval(fetchAndUpdate, 5000);
+    // Poll every 2 seconds for real-time updates
+    const interval = setInterval(fetchAndUpdate, 2000);
     return () => { mounted = false; clearInterval(interval); };
   }, []);
 
@@ -128,6 +139,32 @@ const Sensor: React.FC = () => {
           </Box>
       ) : (
           <Stack direction="column" spacing={3} sx={{ flex: 1, minHeight: 0 }}>
+            
+            {/* 0. INLINE VALIDATION INDICATOR */}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pb: 1, borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
+              <Box 
+                sx={{ 
+                  width: 8, 
+                  height: 8, 
+                  borderRadius: '50%',
+                  bgcolor: isRefreshing ? '#FF9800' : '#4CAF50',
+                  animation: isRefreshing ? 'pulse 1s infinite' : 'none',
+                  '@keyframes pulse': {
+                    '0%': { opacity: 1 },
+                    '50%': { opacity: 0.5 },
+                    '100%': { opacity: 1 }
+                  }
+                }}
+              />
+              <Typography variant="caption" sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
+                {isRefreshing ? 'Syncing...' : 'Live'}
+              </Typography>
+              {lastUpdate && (
+                <Typography variant="caption" sx={{ fontSize: '0.75rem', color: 'text.secondary', ml: 'auto' }}>
+                  Last update: {lastUpdate.toLocaleTimeString()}
+                </Typography>
+              )}
+            </Box>
             
             {/* 1. REAL-TIME STATUS CARDS (Using horizontal Stack) */}
             <Typography variant="h6" component="h2" sx={{ mb: 1, fontWeight: 'medium' }}>Real-time Status</Typography>

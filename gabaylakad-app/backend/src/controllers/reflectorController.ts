@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import pool from '../../db/db';
+import { query as dbQuery } from '../utils/db';
 import { ResultSetHeader } from 'mysql2';
 
 // TODO: integrate with IoT device data stream
@@ -71,5 +72,52 @@ export const deleteReflector = async (req: AuthRequest, res: Response) => {
         res.json({ message: 'Reflector deleted' });
     } catch (error) {
         res.status(500).json({ message: 'Database error', error });
+    }
+};
+
+// ==================== NIGHT REFLECTOR EVENT HANDLING ====================
+
+/**
+ * Save night reflector event (dark_detected or light_detected)
+ * Called from /api/activity endpoint when Arduino sends night reflector events
+ * 
+ * Logic:
+ * - dark_detected: Saved to night_reflector_status table (LED ON)
+ * - light_detected: Saved to night_reflector_status table + logged to activity_log (LED OFF - state change)
+ */
+export const saveNightReflectorEvent = async (
+    device_id: number,
+    event_type: 'dark_detected' | 'light_detected',
+    payload: any
+) => {
+    try {
+        // Use lowercase 'on'/'off' to match the database enum
+        const status = event_type === 'dark_detected' ? 'on' : 'off';
+        
+        // Save to night_reflector_status table
+        await dbQuery(
+            `INSERT INTO night_reflector_status (device_id, status, timestamp) VALUES (?, ?, ?)`,
+            [device_id, status, new Date()]
+        );
+        
+        console.log(`🌙 Night reflector event saved: device ${device_id}, event: ${event_type}, status: ${status}`);
+        
+        // Log BOTH dark_detected and light_detected to activity_log for Sensor Logs display
+        // Use the actual payload from Arduino instead of hardcoding it
+        const payloadToLog = payload || { 
+            led_status: event_type === 'dark_detected' ? 'ON' : 'OFF',
+            brightness_level: event_type === 'dark_detected' ? 'low' : 'high'
+        };
+        
+        await dbQuery(
+            `INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`,
+            [device_id, event_type, JSON.stringify(payloadToLog), new Date()]
+        );
+        console.log(`📡 Night reflector event logged to activity_log: device ${device_id}, event: ${event_type}`);
+        
+        return true;
+    } catch (error) {
+        console.error(`⚠️ Failed to save night reflector event:`, error);
+        return false;
     }
 };
