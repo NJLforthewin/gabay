@@ -52,6 +52,7 @@
     "typescript": "^4.9.5"
   },
   "devDependencies": {
+    "baseline-browser-mapping": "^2.9.4",
     "sharp": "^0.34.5"
   },
   "eslintConfig": {

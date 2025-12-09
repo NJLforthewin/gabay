@@ -24,6 +24,18 @@ const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
+  // Format timestamp to HH:MM
+  const formatTimeOnly = (timestamp: string): string => {
+    try {
+      const date = new Date(timestamp);
+      const hours = String(date.getHours()).padStart(2, '0');
+      const mins = String(date.getMinutes()).padStart(2, '0');
+      return `${hours}:${mins}`;
+    } catch {
+      return timestamp;
+    }
+  };
+
   return (
     <Paper
       elevation={0}
@@ -53,7 +65,7 @@ const EmergencyHistoryTab: React.FC<EmergencyHistoryTabProps> = ({ data, loading
              <Box key={row.id} sx={{ animation: `${fadeInUp} 0.3s ease-out`, animationDelay: `${index * 0.05}s`, animationFillMode: 'both', p: 2, mx: 3, borderRadius: '16px', border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.04)', bgcolor: isDark ? '#2C2C2E' : '#FAFAFA', display: 'flex', justifyContent: 'space-between', alignItems: 'center', '&:hover': { bgcolor: isDark ? '#3A3A3C' : '#F2F2F7' }, transition: 'background-color 0.2s' }}>
                <Box>
                  <Typography variant="body1" fontWeight={600} color={isDark ? '#FFF' : "#1C1C1E"}>{row.type}</Typography>
-                 <Typography variant="caption" color="#8E8E93" sx={{ display: 'block', mt: 0.5 }}>{row.triggeredBy} • {row.timestamp}</Typography>
+                 <Typography variant="caption" color="#8E8E93" sx={{ display: 'block', mt: 0.5 }}>{row.triggeredBy} • {formatTimeOnly(row.timestamp)}</Typography>
                </Box>
                <StatusBadge status={row.status} isDark={isDark} />
              </Box>

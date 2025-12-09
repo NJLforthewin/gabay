@@ -315,7 +315,8 @@ export const getLocationData = async (req: AuthRequest, res: Response) => {
         // Get latest location for this device
         const [rows] = await dbQuery(`
             SELECT l.device_id, d.serial_number, l.latitude, l.longitude, l.timestamp,
-                   l.street_name, l.city_name, l.place_name, l.context_tag
+                   l.street_name, l.city_name, l.place_name, l.context_tag,
+                   l.poi_name, l.poi_type, l.poi_distance_km, l.poi_distance_m
             FROM location_log l
             JOIN device d ON l.device_id = d.device_id
             WHERE l.device_id = ?
@@ -337,7 +338,11 @@ export const getLocationData = async (req: AuthRequest, res: Response) => {
             street_name: row.street_name ?? null,
             city_name: row.city_name ?? null,
             place_name: row.place_name ?? null,
-            context_tag: row.context_tag ?? null
+            context_tag: row.context_tag ?? null,
+            poi_name: row.poi_name ?? null,
+            poi_type: row.poi_type ?? null,
+            poi_distance_km: row.poi_distance_km ?? null,
+            poi_distance_m: row.poi_distance_m ?? null
         }));
         
         const successTime = new Date().toLocaleString('en-US', {
@@ -382,11 +387,37 @@ export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
         // Get latest location
         const [locationRows] = await dbQuery(
             `SELECT latitude, longitude, altitude, speed, heading, accuracy, signal_strength, 
-                    street_name, place_name, context_tag, city_name, timestamp 
+                    street_name, place_name, context_tag, city_name, timestamp,
+                    poi_name, poi_type, poi_distance_km, poi_distance_m
              FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`,
             [deviceId]
         );
-        const location = (locationRows as any[])[0] || {};
+        let location = (locationRows as any[])[0] || {};
+        
+        // If poi_name is missing, fetch it on-demand using findNearestPOI
+        if (!location.poi_name && location.latitude && location.longitude) {
+            try {
+                const { findNearestPOI } = require('../utils/reverseGeocode');
+                const poiData = await findNearestPOI(location.latitude, location.longitude, 2000);
+                if (poiData) {
+                    location.poi_name = poiData.poi_name;
+                    location.poi_type = poiData.poi_type;
+                    location.poi_distance_km = poiData.poi_distance_km;
+                    location.poi_distance_m = poiData.poi_distance_m;
+                } else {
+                    // Try with larger radius
+                    const poiDataLarge = await findNearestPOI(location.latitude, location.longitude, 20000);
+                    if (poiDataLarge) {
+                        location.poi_name = poiDataLarge.poi_name;
+                        location.poi_type = poiDataLarge.poi_type;
+                        location.poi_distance_km = poiDataLarge.poi_distance_km;
+                        location.poi_distance_m = poiDataLarge.poi_distance_m;
+                    }
+                }
+            } catch (poiErr) {
+                console.warn('[Device Info] Failed to fetch POI on-demand:', poiErr);
+            }
+        }
         
         res.status(200).json({
             ...device,
@@ -395,7 +426,11 @@ export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
             street_name: location.street_name ?? null,
             place_name: location.place_name ?? null,
             context_tag: location.context_tag ?? null,
-            city_name: location.city_name ?? null
+            city_name: location.city_name ?? null,
+            poi_name: location.poi_name ?? null,
+            poi_type: location.poi_type ?? null,
+            poi_distance_km: location.poi_distance_km ?? null,
+            poi_distance_m: location.poi_distance_m ?? null
         });
     } catch (error) {
         console.error('[Device Info Error]', error);

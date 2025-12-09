@@ -27,6 +27,18 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
+  // Format timestamp to HH:MM
+  const formatTimeOnly = (timestamp: string): string => {
+    try {
+      const date = new Date(timestamp);
+      const hours = String(date.getHours()).padStart(2, '0');
+      const mins = String(date.getMinutes()).padStart(2, '0');
+      return `${hours}:${mins}`;
+    } catch {
+      return timestamp;
+    }
+  };
+
   return (
     <Paper
       elevation={0}
@@ -61,7 +73,7 @@ const SensorLogsTab: React.FC<SensorLogsTabProps> = ({ data, loading, error }) =
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Box display="flex" justifyContent="space-between" alignItems="baseline">
                       <Typography variant="body2" fontWeight={600} color={isDark ? '#FFF' : '#000'}>{row.eventType}</Typography>
-                      <Typography variant="caption" color="#8E8E93" fontWeight={500}>{row.timestamp}</Typography>
+                      <Typography variant="caption" color="#8E8E93" fontWeight={500}>{formatTimeOnly(row.timestamp)}</Typography>
                     </Box>
                     <Typography variant="body2" color={isDark ? 'rgba(255,255,255,0.6)' : '#3C3C4399'} noWrap sx={{ fontSize: '0.85rem', mt: 0.5 }}>{row.details}</Typography>
                   </Box>

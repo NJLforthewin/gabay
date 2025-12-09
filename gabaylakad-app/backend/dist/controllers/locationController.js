@@ -13,6 +13,7 @@ exports.deleteLocation = exports.updateLocation = exports.createLocation = expor
 const db_1 = require("../utils/db");
 const reverseGeocode_1 = require("../utils/reverseGeocode");
 const distanceCalculations_1 = require("../utils/distanceCalculations");
+const mapboxMapMatching_1 = require("../utils/mapboxMapMatching");
 // Smart Filter Configuration
 const DISTANCE_THRESHOLD_METERS = 20; // Save if moved > 20 meters
 const HEARTBEAT_THRESHOLD_MINUTES = 5; // Force save every 5 minutes
@@ -445,7 +446,47 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
             console.log(formatLog('⏩', 'Location update skipped'));
         }
         // ============================================
-        // STEP 7: SOCKET.IO EMIT (ALWAYS RUNS)
+        // STEP 7: GET WAYPOINTS VIA MAP MATCHING
+        // ============================================
+        let waypoints = [{
+                latitude,
+                longitude,
+                distance: 0,
+                bearing: 0
+            }];
+        try {
+            // Get previous location for context
+            let prevLat;
+            let prevLng;
+            try {
+                const prevResult = yield (0, db_1.query)(`SELECT latitude, longitude FROM location_log 
+                     WHERE device_id = ? 
+                     ORDER BY timestamp DESC 
+                     LIMIT 1`, [device_id]);
+                const prevRows = Array.isArray(prevResult) ? prevResult[0] : prevResult.rows;
+                if (prevRows && prevRows.length > 0) {
+                    prevLat = parseFloat(prevRows[0].latitude);
+                    prevLng = parseFloat(prevRows[0].longitude);
+                }
+            }
+            catch (prevErr) {
+                console.warn(formatLog('⚠️', 'Could not fetch previous location for context'));
+            }
+            // Call Mapbox Map Matching to snap to roads
+            waypoints = yield (0, mapboxMapMatching_1.getMapMatchedWaypoints)(latitude, longitude, prevLat, prevLng);
+            console.log(formatLog('🛣️', `Map Matched: ${waypoints.length} waypoints extracted`));
+        }
+        catch (waypointErr) {
+            console.error(formatLog('⚠️', 'Map Matching failed, using single point'));
+            waypoints = [{
+                    latitude,
+                    longitude,
+                    distance: 0,
+                    bearing: 0
+                }];
+        }
+        // ============================================
+        // STEP 8: SOCKET.IO EMIT (ALWAYS RUNS)
         // ============================================
         if (device_id && latitude && longitude) {
             const io = req.app.get('io');
@@ -455,6 +496,7 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
                     serial_number,
                     latitude,
                     longitude,
+                    waypoints,
                     street_name: finalStreet || 'Updating...',
                     city_name: finalCity || '...',
                     place_name: finalPlace,
@@ -469,7 +511,7 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
                     _is_saved: shouldSave,
                     _filter_reason: filterReason
                 });
-                console.log(formatLog('📡', 'Location update transmitted'));
+                console.log(formatLog('📡', `Location update transmitted with ${waypoints.length} waypoints`));
             }
         }
         // ============================================

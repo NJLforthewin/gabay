@@ -178,7 +178,7 @@ export default function HistoryPage() {
     fetchAll();
   }, [startDate, endDate]);
 
-  // Socket Updates
+  // Socket Updates - Only use batched data (arrives every 2 minutes)
   useEffect(() => {
     if (newSensorLogs?.length) setSensorLogs(prev => [...newSensorLogs.map((e:any) => ({ id: e.id, eventType: e.event_type, details: e.details, timestamp: e.timestamp })), ...prev]);
     if (newEmergencyAlerts?.length) setEmergencyHistory(prev => [...newEmergencyAlerts.map((e:any) => ({ id: e.id, type: e.type, triggeredBy: e.triggered_by || '-', status: e.status || '-', timestamp: e.timestamp })), ...prev]);

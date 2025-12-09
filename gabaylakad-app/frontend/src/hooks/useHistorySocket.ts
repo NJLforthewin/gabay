@@ -54,6 +54,7 @@ export interface UseHistorySocketReturn {
   emergencyAlerts: EmergencyAlertEvent[];
   locations: LocationUpdateEvent[];
   activities: ActivityEventData[];
+  batchTimestamp: string | null;
   connected: boolean;
   error: string | null;
 }
@@ -61,15 +62,15 @@ export interface UseHistorySocketReturn {
 /**
  * Custom hook to listen for real-time history events via Socket.io
  * 
- * Listens to:
- * - sensor_log: Device sensor and activity events
- * - emergency_alert: Emergency events
- * - location_update: Location tracking updates
- * - activity_event: Activity timeline events
+ * Features:
+ * - Batches events every 2 minutes (120,000ms)
+ * - Listens to: sensor_log, emergency_alert, location_update, activity_event
+ * - Returns batched arrays + timestamp of last batch flush
+ * - Clears buffers after each batch to prevent duplicates
  * 
- * @param deviceId - Optional: Filter events for specific device (if not provided, all events received)
+ * @param deviceId - Optional: Filter events for specific device
  * @param enabled - Optional: Enable/disable socket connection (default: true)
- * @returns Object with event arrays, connection status, and error state
+ * @returns Object with batched event arrays, batch timestamp, connection status, and error state
  */
 export function useHistorySocket(
   deviceId?: number,
@@ -79,21 +80,28 @@ export function useHistorySocket(
   const [emergencyAlerts, setEmergencyAlerts] = useState<EmergencyAlertEvent[]>([]);
   const [locations, setLocations] = useState<LocationUpdateEvent[]>([]);
   const [activities, setActivities] = useState<ActivityEventData[]>([]);
+  const [batchTimestamp, setBatchTimestamp] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Memoized filter function
   const shouldIncludeEvent = useCallback((eventDeviceId?: number) => {
-    // If deviceId specified, only include events for that device
     if (deviceId !== undefined) {
       return eventDeviceId === deviceId;
     }
-    // Include all events if no filter
     return true;
   }, [deviceId]);
 
   useEffect(() => {
     if (!enabled) return;
+
+    // Buffer to accumulate events (refs for non-blocking access)
+    const bufferRef = {
+      sensorLogs: [] as SensorLogEvent[],
+      emergencyAlerts: [] as EmergencyAlertEvent[],
+      locations: [] as LocationUpdateEvent[],
+      activities: [] as ActivityEventData[],
+    };
 
     const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
 
@@ -105,6 +113,48 @@ export function useHistorySocket(
       reconnectionDelayMax: 5000,
       reconnectionAttempts: 10
     });
+
+    // Format time as HH:MM
+    const formatTimeOnly = (date: Date): string => {
+      const hours = String(date.getHours()).padStart(2, '0');
+      const mins = String(date.getMinutes()).padStart(2, '0');
+      return `${hours}:${mins}`;
+    };
+
+    // Flush buffers and update state
+    const flushBuffers = () => {
+      const now = new Date();
+      const timeStr = formatTimeOnly(now);
+      
+      // Only update state if there are buffered events
+      if (bufferRef.sensorLogs.length > 0) {
+        setSensorLogs(bufferRef.sensorLogs);
+        console.log(`📊 [useHistorySocket] Flushed ${bufferRef.sensorLogs.length} sensor logs at ${timeStr}`);
+        bufferRef.sensorLogs = [];
+      }
+      if (bufferRef.emergencyAlerts.length > 0) {
+        setEmergencyAlerts(bufferRef.emergencyAlerts);
+        console.log(`🚨 [useHistorySocket] Flushed ${bufferRef.emergencyAlerts.length} emergency alerts at ${timeStr}`);
+        bufferRef.emergencyAlerts = [];
+      }
+      if (bufferRef.locations.length > 0) {
+        setLocations(bufferRef.locations);
+        console.log(`📍 [useHistorySocket] Flushed ${bufferRef.locations.length} locations at ${timeStr}`);
+        bufferRef.locations = [];
+      }
+      if (bufferRef.activities.length > 0) {
+        setActivities(bufferRef.activities);
+        console.log(`🎯 [useHistorySocket] Flushed ${bufferRef.activities.length} activities at ${timeStr}`);
+        bufferRef.activities = [];
+      }
+
+      // Update batch timestamp
+      setBatchTimestamp(timeStr);
+    };
+
+    // Set up 2-minute batch timer (120,000ms)
+    const BATCH_INTERVAL = 120000; // 2 minutes
+    const batchTimer = setInterval(flushBuffers, BATCH_INTERVAL);
 
     // Connection event
     socket.on('connect', () => {
@@ -125,35 +175,35 @@ export function useHistorySocket(
       setError(`Connection error: ${err.message}`);
     });
 
-    // Listen for sensor logs (activity events: obstacle, button_press, vibration, gsm_status, etc.)
+    // Listen for sensor logs (accumulate in buffer)
     socket.on('sensor_log', (data: SensorLogEvent) => {
       if (shouldIncludeEvent(data.device_id)) {
-        console.log('📊 [useHistorySocket] Received sensor_log:', data);
-        setSensorLogs((prev) => [data, ...prev]);
+        console.log('📊 [useHistorySocket] Buffering sensor_log:', data);
+        bufferRef.sensorLogs.push(data);
       }
     });
 
-    // Listen for emergency alerts
+    // Listen for emergency alerts (accumulate in buffer)
     socket.on('emergency_alert', (data: EmergencyAlertEvent) => {
       if (shouldIncludeEvent(data.device_id)) {
-        console.log('🚨 [useHistorySocket] Received emergency_alert:', data);
-        setEmergencyAlerts((prev) => [data, ...prev]);
+        console.log('🚨 [useHistorySocket] Buffering emergency_alert:', data);
+        bufferRef.emergencyAlerts.push(data);
       }
     });
 
-    // Listen for location updates
+    // Listen for location updates (accumulate in buffer)
     socket.on('location_update', (data: LocationUpdateEvent) => {
       if (shouldIncludeEvent(data.device_id)) {
-        console.log('📍 [useHistorySocket] Received location_update:', data);
-        setLocations((prev) => [data, ...prev]);
+        console.log('📍 [useHistorySocket] Buffering location_update:', data);
+        bufferRef.locations.push(data);
       }
     });
 
-    // Listen for activity events
+    // Listen for activity events (accumulate in buffer)
     socket.on('activity_event', (data: ActivityEventData) => {
       if (shouldIncludeEvent(data.device_id)) {
-        console.log('🎯 [useHistorySocket] Received activity_event:', data);
-        setActivities((prev) => [data, ...prev]);
+        console.log('🎯 [useHistorySocket] Buffering activity_event:', data);
+        bufferRef.activities.push(data);
       }
     });
 
@@ -165,7 +215,8 @@ export function useHistorySocket(
 
     // Cleanup on unmount
     return () => {
-      console.log('🧹 [useHistorySocket] Cleaning up socket connection');
+      console.log('🧹 [useHistorySocket] Cleaning up socket connection and batch timer');
+      clearInterval(batchTimer);
       socket.disconnect();
     };
   }, [enabled, shouldIncludeEvent]);
@@ -175,6 +226,7 @@ export function useHistorySocket(
     emergencyAlerts,
     locations,
     activities,
+    batchTimestamp,
     connected,
     error
   };

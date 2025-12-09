@@ -302,7 +302,8 @@ const getLocationData = (req, res) => __awaiter(void 0, void 0, void 0, function
         // Get latest location for this device
         const [rows] = yield (0, db_1.query)(`
             SELECT l.device_id, d.serial_number, l.latitude, l.longitude, l.timestamp,
-                   l.street_name, l.city_name, l.place_name, l.context_tag
+                   l.street_name, l.city_name, l.place_name, l.context_tag,
+                   l.poi_name, l.poi_type, l.poi_distance_km, l.poi_distance_m
             FROM location_log l
             JOIN device d ON l.device_id = d.device_id
             WHERE l.device_id = ?
@@ -318,8 +319,8 @@ const getLocationData = (req, res) => __awaiter(void 0, void 0, void 0, function
             return res.status(200).json({ success: true, data: [] });
         }
         const mappedRows = rows.map((row) => {
-            var _a, _b, _c, _d;
-            return (Object.assign(Object.assign({}, row), { street_name: (_a = row.street_name) !== null && _a !== void 0 ? _a : null, city_name: (_b = row.city_name) !== null && _b !== void 0 ? _b : null, place_name: (_c = row.place_name) !== null && _c !== void 0 ? _c : null, context_tag: (_d = row.context_tag) !== null && _d !== void 0 ? _d : null }));
+            var _a, _b, _c, _d, _e, _f, _g, _h;
+            return (Object.assign(Object.assign({}, row), { street_name: (_a = row.street_name) !== null && _a !== void 0 ? _a : null, city_name: (_b = row.city_name) !== null && _b !== void 0 ? _b : null, place_name: (_c = row.place_name) !== null && _c !== void 0 ? _c : null, context_tag: (_d = row.context_tag) !== null && _d !== void 0 ? _d : null, poi_name: (_e = row.poi_name) !== null && _e !== void 0 ? _e : null, poi_type: (_f = row.poi_type) !== null && _f !== void 0 ? _f : null, poi_distance_km: (_g = row.poi_distance_km) !== null && _g !== void 0 ? _g : null, poi_distance_m: (_h = row.poi_distance_m) !== null && _h !== void 0 ? _h : null }));
         });
         const successTime = new Date().toLocaleString('en-US', {
             year: 'numeric', month: '2-digit', day: '2-digit',
@@ -340,7 +341,7 @@ const getLocationData = (req, res) => __awaiter(void 0, void 0, void 0, function
 exports.getLocationData = getLocationData;
 // Device Info Modal endpoint
 const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _h, _j, _k, _l;
+    var _h, _j, _k, _l, _m, _o, _p, _q;
     const deviceId = req.params.id;
     try {
         // Get device basic info
@@ -355,10 +356,37 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
         const status = statusRows[0] || {};
         // Get latest location
         const [locationRows] = yield (0, db_1.query)(`SELECT latitude, longitude, altitude, speed, heading, accuracy, signal_strength, 
-                    street_name, place_name, context_tag, city_name, timestamp 
+                    street_name, place_name, context_tag, city_name, timestamp,
+                    poi_name, poi_type, poi_distance_km, poi_distance_m
              FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`, [deviceId]);
-        const location = locationRows[0] || {};
-        res.status(200).json(Object.assign(Object.assign(Object.assign(Object.assign({}, device), status), location), { street_name: (_h = location.street_name) !== null && _h !== void 0 ? _h : null, place_name: (_j = location.place_name) !== null && _j !== void 0 ? _j : null, context_tag: (_k = location.context_tag) !== null && _k !== void 0 ? _k : null, city_name: (_l = location.city_name) !== null && _l !== void 0 ? _l : null }));
+        let location = locationRows[0] || {};
+        // If poi_name is missing, fetch it on-demand using findNearestPOI
+        if (!location.poi_name && location.latitude && location.longitude) {
+            try {
+                const { findNearestPOI } = require('../utils/reverseGeocode');
+                const poiData = yield findNearestPOI(location.latitude, location.longitude, 2000);
+                if (poiData) {
+                    location.poi_name = poiData.poi_name;
+                    location.poi_type = poiData.poi_type;
+                    location.poi_distance_km = poiData.poi_distance_km;
+                    location.poi_distance_m = poiData.poi_distance_m;
+                }
+                else {
+                    // Try with larger radius
+                    const poiDataLarge = yield findNearestPOI(location.latitude, location.longitude, 20000);
+                    if (poiDataLarge) {
+                        location.poi_name = poiDataLarge.poi_name;
+                        location.poi_type = poiDataLarge.poi_type;
+                        location.poi_distance_km = poiDataLarge.poi_distance_km;
+                        location.poi_distance_m = poiDataLarge.poi_distance_m;
+                    }
+                }
+            }
+            catch (poiErr) {
+                console.warn('[Device Info] Failed to fetch POI on-demand:', poiErr);
+            }
+        }
+        res.status(200).json(Object.assign(Object.assign(Object.assign(Object.assign({}, device), status), location), { street_name: (_h = location.street_name) !== null && _h !== void 0 ? _h : null, place_name: (_j = location.place_name) !== null && _j !== void 0 ? _j : null, context_tag: (_k = location.context_tag) !== null && _k !== void 0 ? _k : null, city_name: (_l = location.city_name) !== null && _l !== void 0 ? _l : null, poi_name: (_m = location.poi_name) !== null && _m !== void 0 ? _m : null, poi_type: (_o = location.poi_type) !== null && _o !== void 0 ? _o : null, poi_distance_km: (_p = location.poi_distance_km) !== null && _p !== void 0 ? _p : null, poi_distance_m: (_q = location.poi_distance_m) !== null && _q !== void 0 ? _q : null }));
     }
     catch (error) {
         console.error('[Device Info Error]', error);
@@ -367,12 +395,12 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
 });
 exports.getDeviceInfo = getDeviceInfo;
 const getDashboardData = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _m;
+    var _r;
     try {
         // Get current user info and their assigned device's serial_number
         let user = null;
         let deviceId = null;
-        if ((_m = req.user) === null || _m === void 0 ? void 0 : _m.userId) {
+        if ((_r = req.user) === null || _r === void 0 ? void 0 : _r.userId) {
             // Get user row
             const [userRows] = yield (0, db_1.query)('SELECT * FROM user WHERE user_id = ?', [req.user.userId]);
             const userRowArr = userRows;
@@ -413,10 +441,10 @@ const getDashboardData = (req, res) => __awaiter(void 0, void 0, void 0, functio
 });
 exports.getDashboardData = getDashboardData;
 const getBatteryLevels = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _o;
+    var _s;
     try {
         // Get current user's device_id
-        const userId = (_o = req.user) === null || _o === void 0 ? void 0 : _o.userId;
+        const userId = (_s = req.user) === null || _s === void 0 ? void 0 : _s.userId;
         if (!userId) {
             return res.status(200).json({ success: true, data: [] });
         }
@@ -463,9 +491,9 @@ exports.getReflectorStatus = getReflectorStatus;
  * Also calculates total distance traveled from GPS coordinates
  */
 const getActivitySummary = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _p;
+    var _t;
     try {
-        const userId = (_p = req.user) === null || _p === void 0 ? void 0 : _p.userId;
+        const userId = (_t = req.user) === null || _t === void 0 ? void 0 : _t.userId;
         if (!userId) {
             return res.status(200).json({
                 success: true,
@@ -603,10 +631,10 @@ function formatActivityDisplay(eventType, payload) {
     }
 }
 const getWaterDetectorStatus = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _q;
+    var _u;
     try {
         // Get current user's device_id
-        const userId = (_q = req.user) === null || _q === void 0 ? void 0 : _q.userId;
+        const userId = (_u = req.user) === null || _u === void 0 ? void 0 : _u.userId;
         if (!userId) {
             return res.status(401).json({ success: false, message: 'Unauthorized' });
         }
@@ -642,9 +670,9 @@ exports.getWaterDetectorStatus = getWaterDetectorStatus;
  * Shows distance, direction, and severity of obstacles detected
  */
 const getObstacleStatus = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _r;
+    var _v;
     try {
-        const userId = (_r = req.user) === null || _r === void 0 ? void 0 : _r.userId;
+        const userId = (_v = req.user) === null || _v === void 0 ? void 0 : _v.userId;
         if (!userId) {
             return res.status(200).json({ success: true, current: null, history: [] });
         }
@@ -718,9 +746,9 @@ exports.getObstacleStatus = getObstacleStatus;
  * For the Recent Activity card header
  */
 const getUserActivitySummary = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _s;
+    var _w;
     try {
-        const userId = (_s = req.user) === null || _s === void 0 ? void 0 : _s.userId;
+        const userId = (_w = req.user) === null || _w === void 0 ? void 0 : _w.userId;
         if (!userId) {
             return res.status(401).json({ message: 'Unauthorized' });
         }
@@ -780,9 +808,9 @@ exports.getUserActivitySummary = getUserActivitySummary;
  * For the Recent Activity card list
  */
 const getUserActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _t;
+    var _x;
     try {
-        const userId = (_t = req.user) === null || _t === void 0 ? void 0 : _t.userId;
+        const userId = (_x = req.user) === null || _x === void 0 ? void 0 : _x.userId;
         if (!userId) {
             return res.status(401).json({ message: 'Unauthorized' });
         }

@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import LocationInfoPanel, { LocationInfoPanelData } from '../components/LocationComp/LocationInfoPanel';
-import { Box, Fab, Stack, Tooltip, useTheme } from '@mui/material'; // Added Tooltip and useTheme
+import { Box, Fab, Stack, Tooltip, useTheme } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'; // Switched to Outlined for iOS look
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import Header from '../components/HeaderComp/Header';
 import mapboxgl, { Map } from 'mapbox-gl';
 import { io, Socket } from 'socket.io-client';
@@ -44,10 +44,18 @@ interface DeviceLocation {
   latitude: number;
   longitude: number;
   timestamp: string;
+  waypoints?: Array<{ latitude: number; longitude: number; bearing?: number; distance?: number }>;
 }
 
 interface DeviceLocationWithLastSeen extends DeviceLocation {
   lastSeen: number;
+}
+
+interface DevicePositionHistory {
+  [deviceId: string]: {
+    current: { lat: number; lng: number; timestamp: number };
+    previous: { lat: number; lng: number; timestamp: number } | null;
+  };
 }
 
 const INITIAL_POSITION = { lng: 0, lat: 0 }; 
@@ -66,15 +74,104 @@ const LocationPage: React.FC = () => {
   const [devices, setDevices] = useState<DeviceLocationWithLastSeen[]>([]);
   const [panelInfo, setPanelInfo] = useState<LocationInfoPanelData | null>(null);
   const [isPanelLoading, setIsPanelLoading] = useState(false);
+  const [panelHeight, setPanelHeight] = useState<number>(0);
+  const [maxPanelHeight, setMaxPanelHeight] = useState<number | null>(null);
+  const [compactness, setCompactness] = useState<'tight' | 'medium' | 'spacious'>('medium');
   const isRefreshingRef = useRef(false);
   const refreshDebounceRef = useRef(false);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   
   // Set document title
   useEffect(() => {
     document.title = 'Location | GabayLakad';
   }, []);
+  
+  // Measure panel height whenever it opens/closes or resizes
+  useEffect(() => {
+    if (!panelRef.current) return;
+
+    const measurePanel = () => {
+      if (panelRef.current) {
+        const rect = panelRef.current.getBoundingClientRect();
+        const height = rect.height;
+        setPanelHeight(height);
+        console.log('📏 Panel height measured:', height);
+      }
+    };
+
+    // Initial measurement
+    setTimeout(measurePanel, 50);
+
+    // Watch for panel size changes
+    const resizeObserver = new ResizeObserver(measurePanel);
+    resizeObserver.observe(panelRef.current);
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [panelInfo]);
+
+  // Measure marker position and calculate max panel height
+  useEffect(() => {
+    if (!panelInfo) {
+      setMaxPanelHeight(null);
+      return;
+    }
+
+    const calculateMaxHeight = () => {
+      // Find the first device marker element
+      const markerEl = document.querySelector('.device-marker') as HTMLElement;
+      if (!markerEl) {
+        console.log('📍 Marker element not found, using default maxHeight');
+        setMaxPanelHeight(null);
+        return;
+      }
+
+      // Get marker's bounding position
+      const markerRect = markerEl.getBoundingClientRect();
+      const markerBottomY = markerRect.top + markerRect.height;
+
+      // Calculate available space below marker
+      const windowHeight = window.innerHeight;
+      const safeGap = 20; // Safe gap between marker and panel
+      const availableHeight = windowHeight - markerBottomY - safeGap;
+
+      // Ensure minimum height for panel content (at least 200px)
+      const minHeight = 200;
+      const calculatedHeight = Math.max(minHeight, availableHeight);
+
+      setMaxPanelHeight(calculatedHeight);
+      console.log(`📐 Marker Y: ${markerBottomY}px, Available height: ${calculatedHeight}px`);
+
+      // Calculate compactness level based on available height
+      let level: 'tight' | 'medium' | 'spacious';
+      if (calculatedHeight < 350) {
+        level = 'tight';
+      } else if (calculatedHeight < 500) {
+        level = 'medium';
+      } else {
+        level = 'spacious';
+      }
+      setCompactness(level);
+      console.log(`🎯 Compactness level: ${level} (height: ${calculatedHeight}px)`);
+    };
+
+    // Initial calculation
+    setTimeout(calculateMaxHeight, 100);
+
+    // Recalculate on window resize
+    window.addEventListener('resize', calculateMaxHeight);
+
+    // Recalculate on map movement (marker position changes)
+    const intervalId = setInterval(calculateMaxHeight, 500);
+
+    return () => {
+      window.removeEventListener('resize', calculateMaxHeight);
+      clearInterval(intervalId);
+    };
+  }, [panelInfo]);
   
   // Handler for reload button - refresh location data with shimmer effect ONLY
   const handleRefresh = async () => {
@@ -113,7 +210,109 @@ const LocationPage: React.FC = () => {
   const markersRef = useRef<any>(new window.Map());
   const socketRef = useRef<Socket | null>(null);
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
+  const positionHistoryRef = useRef<DevicePositionHistory>({});
+  const deviceBearingsRef = useRef<any>(new window.Map());
+  
+  // Track animation state for smooth marker movement
+  const markerAnimationStateRef = useRef<any>(new window.Map()); // {deviceId: {startPos, endPos, startTime, duration, frameId, waypoints, currentWaypointIndex}}
+  
+  // Current marker positions for camera following (updated in real-time during animation)
+  const markerCurrentPositionRef = useRef<any>(new window.Map()); // {deviceId: {lat, lng}}
+  
+  // NEW: Socket listener setup - moved OUTSIDE panelInfo dependency
   useEffect(() => {
+    // Easing function - ease-out for natural deceleration
+    function easeOut(t: number): number {
+      return 1 - Math.pow(1 - t, 3); // Cubic ease-out
+    }
+
+    // Helper to calculate bearing between two coordinates
+    function getBearing(lat1: number, lon1: number, lat2: number, lon2: number): number {
+      const toRad = (deg: number) => deg * Math.PI / 180;
+      const toDeg = (rad: number) => rad * 180 / Math.PI;
+      const dLon = toRad(lon2 - lon1);
+      const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+      const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+                Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+      const brng = Math.atan2(y, x);
+      return (toDeg(brng) + 360) % 360;
+    }
+
+    // Animate marker position smoothly from start to end
+    function animateMarkerPosition(
+      marker: mapboxgl.Marker,
+      startLat: number,
+      startLng: number,
+      endLat: number,
+      endLng: number,
+      duration: number = 1200,
+      deviceKey?: string,
+      waypoints?: Array<{ latitude: number; longitude: number; bearing?: number }>
+    ) {
+      const startTime = Date.now();
+      const animationState = markerAnimationStateRef.current;
+      
+      // Find device key if not provided
+      let key = deviceKey;
+      if (!key) {
+        const entries = Array.from(markersRef.current.entries()) as Array<[string, mapboxgl.Marker]>;
+        const found = entries.find(([_, m]) => m === marker);
+        key = found?.[0];
+      }
+
+      if (!key) return;
+
+      // Cancel previous animation if running
+      const prevState = animationState.get(key);
+      if (prevState?.frameId) {
+        cancelAnimationFrame(prevState.frameId);
+      }
+
+      // Use waypoints if provided, otherwise use direct start->end
+      const animationWaypoints = waypoints && waypoints.length > 0 ? waypoints : [
+        { latitude: startLat, longitude: startLng, bearing: 0 },
+        { latitude: endLat, longitude: endLng, bearing: 0 }
+      ];
+
+      const animate = () => {
+        const elapsed = Date.now() - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = easeOut(progress);
+
+        // Interpolate through waypoints proportionally
+        const totalWaypoints = animationWaypoints.length;
+        const interpolatedIndex = eased * (totalWaypoints - 1);
+        const currentWaypointIndex = Math.floor(interpolatedIndex);
+        const nextWaypointIndex = Math.min(currentWaypointIndex + 1, totalWaypoints - 1);
+        const waypointProgress = interpolatedIndex - currentWaypointIndex;
+
+        const currentWaypoint = animationWaypoints[currentWaypointIndex];
+        const nextWaypoint = animationWaypoints[nextWaypointIndex];
+
+        // Interpolate between waypoints
+        const currentLat = currentWaypoint.latitude + (nextWaypoint.latitude - currentWaypoint.latitude) * waypointProgress;
+        const currentLng = currentWaypoint.longitude + (nextWaypoint.longitude - currentWaypoint.longitude) * waypointProgress;
+
+        // Store current position for camera following
+        markerCurrentPositionRef.current.set(key, { lat: currentLat, lng: currentLng });
+
+        marker.setLngLat([currentLng, currentLat]);
+
+        if (progress < 1) {
+          const frameId = requestAnimationFrame(animate);
+          animationState.set(key, { startLat, startLng, endLat, endLng, startTime, duration, frameId, waypoints: animationWaypoints, currentWaypointIndex });
+        } else {
+          // Animation complete - ensure final position is exact
+          marker.setLngLat([endLng, endLat]);
+          markerCurrentPositionRef.current.set(key, { lat: endLat, lng: endLng });
+          animationState.delete(key);
+        }
+      };
+
+      const frameId = requestAnimationFrame(animate);
+      animationState.set(key, { startLat, startLng, endLat, endLng, startTime, duration, frameId, waypoints: animationWaypoints, currentWaypointIndex: 0 });
+    }
+
     // Only initialize once
     if (socketRef.current) return;
 
@@ -161,18 +360,63 @@ const LocationPage: React.FC = () => {
         serial_number: (data as any).serial_number,
         latitude: data.latitude,
         longitude: data.longitude,
-        street_name: (data as any).street_name,
-        city_name: (data as any).city_name,
-        place_name: (data as any).place_name,
         timestamp: new Date().toISOString(),
-        fullData: data
       });
       
       const id = (data as any).device_id ?? (data as any).serial_number ?? null;
       if (id && typeof data.latitude === 'number' && typeof data.longitude === 'number') {
-        console.log(`✅ [LOCATION_UPDATE] Valid data for device ${id}, updating state`);
+        console.log(`✅ [LOCATION_UPDATE] Valid data for device ${id}, updating state + bearing`);
+        
+        // Update position history and calculate bearing
+        const history = positionHistoryRef.current;
+        const key = String(id);
+        const now = Date.now();
+        const current = { lat: data.latitude, lng: data.longitude, timestamp: now };
+        
+        // Calculate bearing if we have previous position
+        if (history[key]?.current) {
+          const prev = history[key].current;
+          const dist = Math.sqrt(
+            Math.pow(current.lat - prev.lat, 2) +
+            Math.pow(current.lng - prev.lng, 2)
+          );
+          // Only calculate if moved > 0.00005 deg (~5m) or threshold time passed
+          if (dist > 0.00005 || now - prev.timestamp > 5000) {
+            const bearing = getBearing(prev.lat, prev.lng, current.lat, current.lng);
+            deviceBearingsRef.current.set(key, bearing);
+            console.log(`   📐 Bearing calculated for device ${id}: ${bearing.toFixed(1)}°`);
+
+            // Track velocity: convert degree distance to km
+            // 1 degree latitude ≈ 111 km, 1 degree longitude varies by latitude
+            const latKm = dist * 111;
+            velocityHistoryRef.current.push({ timestamp: now, distance: latKm });
+            
+            // Keep only last 30 seconds of velocity data
+            velocityHistoryRef.current = velocityHistoryRef.current.filter(
+              v => now - v.timestamp < 30000
+            );
+          }
+        }
+        
+        // Update history
+        history[key] = {
+          current,
+          previous: history[key]?.current ?? null
+        };
+
+        // **NEW: Trigger smooth animation for existing markers with waypoints**
+        const marker = markersRef.current.get(key);
+        if (marker && history[key].previous) {
+          const prevPos = history[key].previous;
+          if (prevPos) {
+            const waypoints = (data as any).waypoints;
+            console.log(`   🎬 Animating marker for device ${id} with ${waypoints?.length || 0} waypoints`);
+            animateMarkerPosition(marker, prevPos.lat, prevPos.lng, current.lat, current.lng, 1200, key, waypoints);
+          }
+        }
+        
+        // Update devices state
         setDevices((prev) => {
-          const now = Date.now();
           const idx = prev.findIndex((d) => String(d.device_id) === String(id));
           if (idx !== -1) {
             console.log(`   🔄 Updating existing device ${id}`);
@@ -185,41 +429,13 @@ const LocationPage: React.FC = () => {
             return [...prev, entry];
           }
         });
-      } else {
-        console.warn(`❌ [LOCATION_UPDATE] Invalid data - missing id or coordinates`, { id, lat: data.latitude, lng: data.longitude });
       }
     });
 
-    // Listen for sensor events (including obstacle detection)
+    // Listen for sensor events
     socket.on('sensor_log', (data: any) => {
       console.log('📊 [SENSOR_LOG] Received:', data);
-      if (data.event_type === 'obstacle' && panelInfo) {
-        // Update panel with new obstacle data if panel is open
-        try {
-          const details = typeof data.details === 'string' ? JSON.parse(data.details) : (data.details || {});
-          setPanelInfo((prev) => prev ? {
-            ...prev,
-            obstacle_distance: details.distance ?? prev.obstacle_distance,
-            obstacle_severity: details.severity ?? prev.obstacle_severity,
-            obstacle_history: prev.obstacle_history 
-              ? [{
-                  id: data.id ?? Date.now(),
-                  distance: details.distance ?? 0,
-                  direction: details.direction ?? null,
-                  timestamp: data.timestamp ?? new Date().toISOString()
-                }, ...prev.obstacle_history.slice(0, 9)]
-              : [{
-                  id: data.id ?? Date.now(),
-                  distance: details.distance ?? 0,
-                  direction: details.direction ?? null,
-                  timestamp: data.timestamp ?? new Date().toISOString()
-                }]
-          } : prev);
-          console.log('✅ Panel updated with new obstacle data');
-        } catch (err) {
-          console.error('Error parsing sensor event:', err);
-        }
-      }
+      // Sensor logging is tracked but obstacle detection is no longer displayed in UI
     });
 
     socket.on('connect_error', (error: any) => {
@@ -238,7 +454,7 @@ const LocationPage: React.FC = () => {
       socket.disconnect();
       if (pollingRef.current) clearInterval(pollingRef.current);
     };
-  }, [panelInfo]);
+  }, []); // ✅ FIXED: No dependency on panelInfo - runs once and listener stays alive
 
   // Handle theme changes - update map style
   useEffect(() => {
@@ -252,8 +468,9 @@ const LocationPage: React.FC = () => {
     if (!mapContainerRef.current) return;
     if (mapRef.current) return; // Already initialized
 
-    // Capture refs for cleanup
+    // Capture refs for cleanup inside the effect body (not inside return)
     const markers = markersRef.current;
+    const animationState = markerAnimationStateRef.current; // ✅ Copied to variable here
 
     let map: Map | null = null;
     try {
@@ -321,8 +538,15 @@ const LocationPage: React.FC = () => {
 
     // Cleanup on unmount
     return () => {
+      // Use the 'animationState' variable captured above, NOT markerAnimationStateRef.current
       if (mapRef.current) {
         try {
+          // Cancel all ongoing animations
+          animationState.forEach((state: any) => {
+            if (state.frameId) cancelAnimationFrame(state.frameId);
+          });
+          animationState.clear();
+          
           markers.forEach((marker: mapboxgl.Marker) => marker.remove());
           markers.clear();
           mapRef.current.remove();
@@ -333,6 +557,73 @@ const LocationPage: React.FC = () => {
       }
     };
   }, [isDark]);
+
+  // Fetch device info WITHOUT shimmer effect (used by info button and marker clicks)
+  const handleInfoClickSilent = useCallback(async (deviceId: string | number) => {
+    // IMMEDIATE: Show panel with cached data from devices state for zero-delay UX
+    const device = devices.find(d => String(d.device_id) === String(deviceId));
+    if (device) {
+      // Only show panel if it's not already open (to avoid replacing current data with nulls)
+      if (!panelInfo) {
+        const cachedPanelData: LocationInfoPanelData = {
+          device_name: device.device_name ?? null,
+          street_name: null,
+          city_name: null,
+          place_name: null,
+          poi_name: null,
+          poi_type: null,
+          poi_distance_km: null,
+          poi_distance_m: null,
+          isOnline: true,
+          timestamp: device.timestamp ?? null,
+          latitude: device.latitude ?? null,
+          longitude: device.longitude ?? null,
+        };
+        // Show panel immediately with cached data
+        setPanelInfo(cachedPanelData);
+      }
+    }
+
+    // ASYNC: Fetch fresh detailed data in background (non-blocking)
+    try {
+      const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000';
+      const deviceRes = await fetchWithAuth(`${backendUrl}/api/dashboard/device/${deviceId}`, {
+        headers: { 'Content-Type': 'application/json' }
+      });
+
+      if (!deviceRes.ok) throw new Error(`Failed to fetch device info: ${deviceRes.statusText}`);
+      
+      const raw = await deviceRes.json();
+      let payload: any = raw;
+      if (raw && raw.success && Array.isArray(raw.data)) {
+        payload = raw.data[0] ?? null;
+      } else if (Array.isArray(raw) && raw.length > 0) {
+        payload = raw[0];
+      }
+
+      // Update LocationInfoPanel with fresh device data (enriched with location details)
+      // Only update fields that have actual values - preserve existing panel data for missing fields
+      const panelData: LocationInfoPanelData = {
+        device_name: payload?.device_name ?? panelInfo?.device_name ?? null,
+        street_name: payload?.street_name ?? panelInfo?.street_name ?? null,
+        city_name: payload?.city_name ?? panelInfo?.city_name ?? null,
+        place_name: payload?.place_name ?? panelInfo?.place_name ?? null,
+        poi_name: payload?.poi_name ?? panelInfo?.poi_name ?? null,
+        poi_type: payload?.poi_type ?? panelInfo?.poi_type ?? null,
+        poi_distance_km: payload?.poi_distance_km ?? panelInfo?.poi_distance_km ?? null,
+        poi_distance_m: payload?.poi_distance_m ?? panelInfo?.poi_distance_m ?? null,
+        isOnline: true,
+        timestamp: payload?.location_timestamp ?? payload?.timestamp ?? panelInfo?.timestamp ?? null,
+        latitude: payload?.latitude ?? panelInfo?.latitude ?? null,
+        longitude: payload?.longitude ?? panelInfo?.longitude ?? null,
+      };
+      setPanelInfo(panelData);
+      console.log('✅ Panel info updated with fresh data from backend');
+    } catch (err) {
+      console.error('Error fetching device info:', err);
+      // Keep cached data visible if API fails - don't clear the panel
+    }
+  }, [devices, panelInfo]);
 
   useEffect(() => {
     if (!mapRef.current) {
@@ -346,9 +637,11 @@ const LocationPage: React.FC = () => {
       return;
     }
     
-    console.log('🔄 Updating markers, devices count:', devices.length, 'Devices:', devices.map(d => ({ id: d.device_id, lat: d.latitude, lng: d.longitude })));
+    console.log('🔄 Updating markers, devices count:', devices.length);
     
     const markers = markersRef.current;
+    const bearings = deviceBearingsRef.current;
+    
     // Remove markers for devices not seen recently
     const now = Date.now();
     markers.forEach((marker: mapboxgl.Marker, key: string) => {
@@ -357,6 +650,7 @@ const LocationPage: React.FC = () => {
         try {
           marker.remove();
           markers.delete(key);
+          bearings.delete(key);
           console.log('Removed marker for device:', key);
         } catch (e) {
           console.warn('Error removing marker:', e);
@@ -367,13 +661,23 @@ const LocationPage: React.FC = () => {
     // Add/update markers for current devices
     devices.filter(d => now - d.lastSeen < 60000).forEach(d => {
       const key = String(d.device_id);
+      const bearing = bearings.get(key) ?? 0;
+      
       if (markers.has(key)) {
-        // Update position
+        // Update rotation only (animation handles position)
         try {
-          markers.get(key)!.setLngLat([d.longitude, d.latitude]);
-          console.log('Updated marker position for device:', d.device_id);
+          const marker = markers.get(key)!;
+          
+          // Update marker rotation in real-time
+          const el = marker.getElement();
+          if (el) {
+            el.style.transition = 'transform 0.5s ease-out';
+            el.style.transformOrigin = 'center';
+            el.style.transform = `rotate(${bearing}deg)`;
+          }
+          console.log(`✅ Updated marker rotation for device ${d.device_id}: bearing=${bearing.toFixed(1)}°`);
         } catch (e) {
-          console.warn('Error updating marker position:', e);
+          console.warn('Error updating marker rotation:', e);
         }
       } else {
         // Create custom HTML marker
@@ -399,13 +703,18 @@ const LocationPage: React.FC = () => {
           el.style.boxShadow = '0 2px 8px rgba(0,0,0,0.15)';
           el.style.cursor = 'pointer';
           el.style.zIndex = '999';
+          el.style.transition = 'transform 0.5s ease-out';
+          el.style.transformOrigin = 'center';
           
-          // Use text arrow directly
+          // Use text arrow directly - will rotate based on bearing
           el.textContent = '▲';
           el.style.fontSize = '28px';
           el.style.color = '#007AFF';
           el.style.fontWeight = 'bold';
           el.style.lineHeight = '1';
+          
+          // Apply initial bearing rotation
+          el.style.transform = `rotate(${bearing}deg)`;
           
           el.addEventListener('click', () => {
             console.log('Marker clicked for device:', d.device_id);
@@ -429,70 +738,13 @@ const LocationPage: React.FC = () => {
             .setLngLat([d.longitude, d.latitude])
             .addTo(map);
           markers.set(key, marker);
-          console.log('✅ Marker created and added to map for device:', d.device_id, 'at', [d.longitude, d.latitude]);
+          console.log('✅ Marker created and added to map for device:', d.device_id, 'with bearing:', bearing.toFixed(1) + '°');
         } catch (e) {
           console.error('❌ Error creating marker for device', d.device_id, ':', e);
         }
       }
     });
-  }, [devices]);
-
-  // Fetch device info WITHOUT shimmer effect (used by info button and marker clicks)
-  const handleInfoClickSilent = async (deviceId: string | number) => {
-    // NO setIsPanelLoading - fetch silently without shimmer
-    try {
-      const [deviceRes, obstacleRes] = await Promise.all([
-        fetchWithAuth(`/api/dashboard/device/${deviceId}`, {
-          headers: { 'Content-Type': 'application/json' }
-        }),
-        fetchWithAuth(`/api/dashboard/obstacle`, {
-          headers: { 'Content-Type': 'application/json' }
-        })
-      ]);
-
-      if (!deviceRes.ok) throw new Error(`Failed to fetch device info: ${deviceRes.statusText}`);
-      
-      const raw = await deviceRes.json();
-      let payload: any = raw;
-      if (raw && raw.success && Array.isArray(raw.data)) {
-        payload = raw.data[0] ?? null;
-      } else if (Array.isArray(raw) && raw.length > 0) {
-        payload = raw[0];
-      }
-
-      // Fetch obstacle data
-      let obstacleData: any = null;
-      if (obstacleRes.ok) {
-        const obstacleRaw = await obstacleRes.json();
-        if (obstacleRaw.success && obstacleRaw.current) {
-          obstacleData = obstacleRaw.current;
-        }
-      }
-
-      // Update LocationInfoPanel with device data
-      const panelData: LocationInfoPanelData = {
-        device_name: payload?.device_name ?? null,
-        street_name: payload?.street_name ?? null,
-        city_name: payload?.city_name ?? null,
-        place_name: payload?.place_name ?? null,
-        poi_name: payload?.poi_name ?? null,
-        poi_type: payload?.poi_type ?? null,
-        poi_distance_km: payload?.poi_distance_km ?? null,
-        poi_distance_m: payload?.poi_distance_m ?? null,
-        isOnline: true,
-        timestamp: payload?.location_timestamp ?? payload?.timestamp ?? null,
-        latitude: payload?.latitude ?? null,
-        longitude: payload?.longitude ?? null,
-        // Obstacle data
-        obstacle_distance: obstacleData?.obstacle_distance ?? null,
-        obstacle_severity: obstacleData?.obstacle_severity ?? null,
-      };
-      setPanelInfo(panelData);
-    } catch (err) {
-      console.error('Error fetching device info:', err);
-      setPanelInfo(null);
-    }
-  };
+  }, [devices, handleInfoClickSilent]);
 
   const handleFabInfoClick = async () => {
     if (devices.length > 0) {
@@ -515,23 +767,37 @@ const LocationPage: React.FC = () => {
     }
   };
 
-  // Helper to calculate bearing between two coordinates
-  function getBearing(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const toRad = (deg: number) => deg * Math.PI / 180;
-    const toDeg = (rad: number) => rad * 180 / Math.PI;
-    const dLon = toRad(lon2 - lon1);
-    const y = Math.sin(dLon) * Math.cos(toRad(lat2));
-    const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
-              Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
-    const brng = Math.atan2(y, x);
-    return (toDeg(brng) + 360) % 360;
-  }
-
-  const prevPositionRef = useRef<{lat: number, lng: number} | null>(null);
-  const prevBearingRef = useRef<number>(0);
-
   // Auto-focus on first device when data loads (but only on initial load, not on refresh)
   const hasInitializedRef = useRef(false);
+  const lastFollowCamUpdateRef = useRef<number>(0);
+  const velocityHistoryRef = useRef<{ timestamp: number; distance: number }[]>([]);
+  const smoothBearingRef = useRef<number>(0);
+
+  // Calculate movement speed from position history
+  function calculateSpeed(): number {
+    const history = velocityHistoryRef.current;
+    if (history.length < 2) return 0;
+    
+    const recent = history.filter(h => Date.now() - h.timestamp < 10000); // Last 10 seconds
+    if (recent.length < 2) return 0;
+    
+    const totalDistance = recent.reduce((sum, h) => sum + h.distance, 0);
+    const timeWindow = Date.now() - recent[0].timestamp;
+    const metersPerSecond = (totalDistance / 1000) / (timeWindow / 1000); // km to meters
+    return Math.max(0, metersPerSecond);
+  }
+
+  // Smoothly interpolate bearing to avoid camera jitter during turns
+  function interpolateBearing(targetBearing: number, currentBearing: number, factor: number = 0.2): number {
+    let diff = targetBearing - currentBearing;
+    
+    // Handle 360-degree wraparound (e.g., 350° to 10°)
+    if (diff > 180) diff -= 360;
+    if (diff < -180) diff += 360;
+    
+    return (currentBearing + diff * factor + 360) % 360;
+  }
+
   useEffect(() => {
     if (!mapRef.current || devices.length === 0) return;
     const map = mapRef.current;
@@ -555,58 +821,66 @@ const LocationPage: React.FC = () => {
     // But skip if we're just refreshing data (refresh button pressed)
     if (!panelInfo || isRefreshingRef.current) return;
 
-    // Calculate bearing if previous position exists
-    let bearing = prevBearingRef.current;
-    let shouldUpdateBearing = false;
-    if (prevPositionRef.current) {
-      const dist = Math.sqrt(
-        Math.pow(device.latitude - prevPositionRef.current.lat, 2) +
-        Math.pow(device.longitude - prevPositionRef.current.lng, 2)
-      );
-      // Only update bearing if moved > 0.00005 deg (~5m)
-      if (dist > 0.00005) {
-        bearing = getBearing(
-          prevPositionRef.current.lat,
-          prevPositionRef.current.lng,
-          device.latitude,
-          device.longitude
-        );
-        shouldUpdateBearing = true;
-      }
-    } else {
-      bearing = map.getBearing();
-      shouldUpdateBearing = true;
-    }
-    prevPositionRef.current = { lat: device.latitude, lng: device.longitude };
-    if (shouldUpdateBearing) prevBearingRef.current = bearing;
+    // Throttle follow-cam updates to smooth motion
+    const now = Date.now();
+    if (now - lastFollowCamUpdateRef.current < 300) return; // Update every 300ms for smooth rotation
+    lastFollowCamUpdateRef.current = now;
 
-    // Offset camera center slightly behind device (chase cam effect)
-    const offsetDistance = 0.0003; // ~30m, adjust as needed
-    const bearingRad = (bearing + 180) * Math.PI / 180; // "behind" the device
-    const offsetLat = device.latitude + offsetDistance * Math.cos(bearingRad);
-    const offsetLng = device.longitude + offsetDistance * Math.sin(bearingRad);
+    // Get bearing for the device (direction of travel)
+    const key = String(device.device_id);
+    const bearing = deviceBearingsRef.current.get(key) ?? 0;
+    const speed = calculateSpeed();
 
-    // Smoothly move camera to follow marker with tilt and bearing
+    // **NEW: Use actual animated marker position, not stale device state**
+    const currentMarkerPos = markerCurrentPositionRef.current.get(key) || { 
+      lat: device.latitude, 
+      lng: device.longitude 
+    };
+
+    // Smoothly interpolate bearing for natural turn following
+    // Higher speed = faster camera rotation, slower speed = slower rotation
+    const smoothFactor = 0.15 + (Math.min(speed / 10, 1) * 0.25); // 0.15-0.4 based on speed
+    const smoothBearing = interpolateBearing(bearing, smoothBearingRef.current, smoothFactor);
+    smoothBearingRef.current = smoothBearing;
+
+    // Dynamic camera parameters based on speed and movement
+    const speedFactor = Math.min(speed / 5, 1); // Normalize to 0-1 (5 m/s = max)
+    
+    // Adaptive pitch - higher when moving fast, lower when slow
+    // This creates the "looking down the road" effect
+    const basePitch = 45; // Start at 45° for road view
+    const maxPitch = 70;  // Up to 70° when moving fast
+    const pitch = basePitch + (maxPitch - basePitch) * speedFactor;
+
+    // Adaptive offset distance - behind marker but visible
+    // Faster = larger offset, slower = tighter offset
+    const baseOffset = 0.00008; // ~8m very close
+    const maxOffset = 0.0004;   // ~40m when moving fast
+    const offsetDistance = baseOffset + (maxOffset - baseOffset) * speedFactor;
+
+    // Adaptive zoom - further when moving fast, closer when slow
+    const baseZoom = 17.5;
+    const zoomOut = -2.5; // Zoom out 2.5 levels when fast
+    const zoomLevel = baseZoom + (zoomOut * speedFactor);
+
+    // Position camera BEHIND the marker, in the opposite direction of travel
+    // This creates the "following" effect where marker is ahead of camera
+    const bearingRad = smoothBearing * Math.PI / 180;
+    const offsetLat = currentMarkerPos.lat - offsetDistance * Math.cos(bearingRad);
+    const offsetLng = currentMarkerPos.lng - offsetDistance * Math.sin(bearingRad);
+
+    // Apply navigation mode camera movement
+    // Key: bearing changes smoothly, camera follows turns, marker stays centered
     map.easeTo({
       center: [offsetLng, offsetLat],
-      zoom: Math.max(map.getZoom(), 15),
-      pitch: 60,
-      bearing,
-      duration: 800,
+      zoom: zoomLevel,
+      pitch: Math.round(pitch),
+      bearing: Math.round(smoothBearing), // Camera rotation matches road direction
+      duration: 300, // Smooth transitions
       essential: true
     });
 
-    // Rotate marker <div> element according to bearing
-    const markers = markersRef.current;
-    const key = String(device.device_id);
-    if (markers.has(key)) {
-      const marker = markers.get(key);
-      if (marker && marker.getElement()) {
-        marker.getElement().style.transition = 'transform 0.6s ease';
-        marker.getElement().style.transformOrigin = 'center';
-        marker.getElement().style.transform = `rotate(${bearing}deg)`;
-      }
-    }
+    console.log(`🛣️ Navigation: speed=${speed.toFixed(1)}m/s, bearing=${smoothBearing.toFixed(0)}°, pitch=${Math.round(pitch)}°, zoom=${zoomLevel.toFixed(1)}`);
   }, [devices, panelInfo]);
 
   return (
@@ -629,6 +903,8 @@ const LocationPage: React.FC = () => {
           position: fixed !important;
           left: 12px !important;
           z-index: 1000 !important;
+          transition: bottom 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+          bottom: ${panelInfo && panelHeight > 0 ? `${panelHeight + 12}px` : '12px'} !important;
         }
         
         .mapboxgl-ctrl-logo {
@@ -651,35 +927,41 @@ const LocationPage: React.FC = () => {
             filter: brightness(0) invert(1) !important;
           }
         ` : ''}
-        
-        /* Responsive positioning for mobile */
-        @media (max-width: 1200px) {
-          .mapboxgl-ctrl-bottom-left {
-            bottom: ${panelInfo ? 'calc(50vh)' : ''} !important;
-            transition: bottom 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-          }
-        }
       
       `}</style>
+      
       
       <Stack
         spacing={2}
         sx={{
           position: 'fixed',
-          bottom: {
-            xs: panelInfo ? 'calc(100vh - 45vh - 30px)' : '24px',
-            lg: '24px',
-          },
-          right: {
-            xs: '12px',
-            lg: panelInfo ? 'auto' : '24px',
-          },
-          left: {
-            xs: 'auto',
-            lg: panelInfo ? 'calc(100% - 350px - 24px - 24px - 48px)' : 'auto',
-          },
-          zIndex: 1100,
+          zIndex: 1150,
           transition: 'all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)',
+          
+          // Mobile (xs: 0-600px)
+          right: '12px',
+          left: 'auto',
+          bottom: panelInfo && panelHeight > 0 ? `${panelHeight + 12}px` : '24px',
+          
+          // Tablet landscape (sm: 600-960px)
+          '@media (min-width: 600px)': {
+            right: '16px',
+            bottom: panelInfo && panelHeight > 0 ? `${panelHeight + 12}px` : '24px',
+          },
+          
+          // Tablet (md: 960-1200px)
+          '@media (min-width: 960px)': {
+            right: '24px',
+            left: 'auto',
+            bottom: panelInfo && panelHeight > 0 ? `${panelHeight + 12}px` : '24px',
+          },
+          
+          // Desktop (lg: 1200px+)
+          '@media (min-width: 1200px)': {
+            bottom: '24px',
+            right: panelInfo ? '404px' : '24px',
+            left: 'auto',
+          },
         }}
       >
         <Tooltip title="Show Device Info" placement="left" arrow>
@@ -688,8 +970,6 @@ const LocationPage: React.FC = () => {
             onClick={handleFabInfoClick} 
             size="medium"
             sx={getIOS_FAB_STYLE(isDark)}
-
-
           >
             <InfoOutlinedIcon sx={{ fontSize: 26 }} />
           </Fab>
@@ -706,7 +986,7 @@ const LocationPage: React.FC = () => {
           </Fab>
         </Tooltip>
       </Stack>
-      <LocationInfoPanel data={panelInfo} onClose={() => setPanelInfo(null)} isLoading={isPanelLoading} />
+      <LocationInfoPanel data={panelInfo} onClose={() => setPanelInfo(null)} isLoading={isPanelLoading} panelRef={panelRef} maxHeight={maxPanelHeight} compactness={compactness} />
     </Box>
   );
 };

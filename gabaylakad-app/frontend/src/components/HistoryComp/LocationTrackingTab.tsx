@@ -13,6 +13,18 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
+  // Format timestamp to HH:MM
+  const formatTimeOnly = (timestamp: string): string => {
+    try {
+      const date = new Date(timestamp);
+      const hours = String(date.getHours()).padStart(2, '0');
+      const mins = String(date.getMinutes()).padStart(2, '0');
+      return `${hours}:${mins}`;
+    } catch {
+      return timestamp;
+    }
+  };
+
   return (
     <Paper
       elevation={0}
@@ -44,8 +56,7 @@ const LocationTrackingTab: React.FC<LocationTrackingTabProps> = ({ data, loading
             {data.map((row, index) => (
               <Box key={row.id} sx={{ animation: `${fadeInLeft} 0.3s ease-out`, animationDelay: `${index * 0.05}s`, animationFillMode: 'both', p: 2, pl: 3, display: 'flex', gap: 2, position: 'relative', '&:after': { content: '""', position: 'absolute', bottom: 0, left: 60, right: 0, height: '1px', bgcolor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(60,60,67,0.1)', display: index === data.length - 1 ? 'none' : 'block' } }}>
                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 45, pt: 0.5 }}>
-                   <Typography variant="caption" fontWeight={600} color={isDark ? '#FFF' : "#000"}>{row.timestamp.split(' ')[0]}</Typography>
-                   <Typography variant="caption" color="#8E8E93" sx={{ fontSize: '0.65rem' }}>{row.timestamp.split(' ')[1] || 'AM'}</Typography>
+                   <Typography variant="caption" fontWeight={600} color={isDark ? '#FFF' : "#000"}>{formatTimeOnly(row.timestamp)}</Typography>
                    {index !== data.length - 1 && <Box sx={{ width: 2, flex: 1, bgcolor: isDark ? 'rgba(255,255,255,0.2)' : '#E5E5EA', mt: 1, borderRadius: 1 }} />}
                 </Box>
                 <Box sx={{ flex: 1, pb: 2 }}>
