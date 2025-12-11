@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { useHeaderTour } from '../../HeaderComp/HeaderTourContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { Paper, Avatar, Stack, Typography, Box, Skeleton, useTheme, alpha } from '@mui/material';
@@ -13,10 +13,43 @@ interface DashboardHeaderCardProps {
   impairmentLevel: string;
   serial: string;
   isOnline: boolean;
-  lastSync: string;
+  lastSync: string | null;
   loading?: boolean; // Added loading prop
   onStartTour?: () => void;
 }
+
+// Utility: Convert timestamp to relative time format with "Active" or "Last active" prefix
+const getActivityStatus = (timestamp: string | null, isOnline: boolean): string => {
+  if (!timestamp) return '--';
+  
+  try {
+    const now = new Date();
+    const syncTime = new Date(timestamp);
+    const diffMs = now.getTime() - syncTime.getTime();
+    const diffSecs = Math.floor(diffMs / 1000);
+    const diffMins = Math.floor(diffSecs / 60);
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+    
+    let timeStr = '';
+    if (diffSecs < 60) timeStr = 'Just now';
+    else if (diffMins < 2) timeStr = '1 minute';
+    else if (diffMins < 60) timeStr = `${diffMins} minutes`;
+    else if (diffHours < 2) timeStr = '1 hour';
+    else if (diffHours < 24) timeStr = `${diffHours} hours`;
+    else if (diffDays < 2) timeStr = '1 day';
+    else timeStr = `${diffDays} days`;
+    
+    // If online, show "Active X mins", if offline show "Last active X ago"
+    if (isOnline) {
+      return `Active ${timeStr}`;
+    } else {
+      return `Last active ${timeStr} ago`;
+    }
+  } catch {
+    return '--';
+  }
+};
 
 const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
   initials,
@@ -32,6 +65,19 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
   const headerRef = useRef<HTMLDivElement>(null);
+  
+  // State for dynamic activity status updates
+  const [activityStatus, setActivityStatus] = useState<string>(() => getActivityStatus(lastSync, isOnline));
+  
+  // Update activity status every 10 seconds for dynamic display
+  useEffect(() => {
+    setActivityStatus(getActivityStatus(lastSync, isOnline));
+    const interval = setInterval(() => {
+      setActivityStatus(getActivityStatus(lastSync, isOnline));
+    }, 10000); // Update every 10 seconds
+    
+    return () => clearInterval(interval);
+  }, [lastSync, isOnline]);
   
   // Tour Logic
   const { registerTourCallback } = useHeaderTour();
@@ -213,11 +259,11 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
               </Stack>
             </Stack>
 
-            {/* 3. STATUS INDICATOR */}
+            {/* 3. STATUS INDICATOR + POWER CONTROL */}
             <Stack 
               alignItems="flex-end" 
-              spacing={0.3} 
-              sx={{ flexShrink: 0, minWidth: '120px' }}
+              spacing={0.6} 
+              sx={{ flexShrink: 0 }}
             >
               <Box sx={{ 
                 display: 'flex', 
@@ -239,13 +285,20 @@ const DashboardHeaderCard: React.FC<DashboardHeaderCardProps> = ({
               <Typography 
                 variant="caption" 
                 sx={{ 
-                  color: isDark ? '#8E8E93' : '#86868B', 
                   fontWeight: 500,
                   fontSize: '0.65rem',
-                  textAlign: 'right'
+                  textAlign: 'right',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                  // Color changes based on online status
+                  color: isOnline 
+                    ? (isDark ? '#34C759' : '#30B850') // Green when online
+                    : (isDark ? '#FF3B30' : '#FF3B30') // Red when offline
                 }}
               >
-                {t('dashboard.lastSync')}: {lastSync}
+                <FiberManualRecordIcon sx={{ fontSize: 6 }} />
+                {activityStatus}
               </Typography>
             </Stack>
           </motion.div>

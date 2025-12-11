@@ -139,6 +139,17 @@ CREATE TABLE IF NOT EXISTS device_status (
   CONSTRAINT fk_status_device FOREIGN KEY (device_id) REFERENCES device(device_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Table: device_power_control
+-- ----------------------------------------------------
+CREATE TABLE IF NOT EXISTS device_power_control (
+  device_id INT NOT NULL PRIMARY KEY,
+  power_status ENUM('ON', 'OFF') DEFAULT 'ON',
+  last_heartbeat DATETIME,
+  is_online TINYINT(1) DEFAULT 0,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_power_device FOREIGN KEY (device_id) REFERENCES device(device_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ----------------------------------------------------
 -- Table: emergency_log
 -- ----------------------------------------------------
@@ -200,7 +211,7 @@ CREATE TABLE IF NOT EXISTS sensor_log (
   sens_log_id int NOT NULL AUTO_INCREMENT,
   device_id int NOT NULL,
   sensor_type varchar(50) NOT NULL,
-  sensor_value decimal(10,4) DEFAULT NULL,
+  sensor_value JSON DEFAULT NULL COMMENT 'JSON payload with sensor data (distance, direction, severity, etc.)',
   timestamp datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (sens_log_id),

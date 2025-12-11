@@ -191,12 +191,24 @@ const createActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, functi
             });
             console.log(formatLog('📡', 'Activity event transmitted'));
         }
-        // ✅ CONDITIONALLY save to database
+        // ✅ CONDITIONALLY save to database - SEPARATED BY EVENT TYPE
         let activityId = null;
         if (shouldSave) {
-            const [result] = yield (0, db_1.query)(`INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`, [device_id, event_type, typeof payload === 'string' ? payload : JSON.stringify(payload || {}), new Date()]);
-            activityId = result.insertId;
-            console.log(formatLog('✓', 'Activity data saved'));
+            // Define sensor event types that should go to sensor_log
+            const sensorEventTypes = ['obstacle', 'vibration', 'button_press', 'gsm_status', 'water_detected', 'dark_detected', 'light_detected'];
+            const isUserMovement = !sensorEventTypes.includes(event_type);
+            if (isUserMovement) {
+                // User movement events (walking, idle, error, running) go to activity_log
+                const [result] = yield (0, db_1.query)(`INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`, [device_id, event_type, typeof payload === 'string' ? payload : JSON.stringify(payload || {}), new Date()]);
+                activityId = result.insertId;
+                console.log(formatLog('✓', 'User movement activity saved'));
+            }
+            else {
+                // Sensor events (obstacle, dark_detected, light_detected, etc) go to sensor_log
+                const [result] = yield (0, db_1.query)(`INSERT INTO sensor_log (device_id, sensor_type, sensor_value, timestamp) VALUES (?, ?, ?, ?)`, [device_id, event_type, JSON.stringify(payload || {}), new Date()]);
+                activityId = result.insertId;
+                console.log(formatLog('✓', 'Sensor event saved'));
+            }
             // ✅ UPDATE DEVICE STATUS with sensor data for real-time tracking
             yield updateDeviceStatus(device_id, event_type, parsedPayload);
         }

@@ -241,7 +241,7 @@ const getLocationById = (req, res) => __awaiter(void 0, void 0, void 0, function
 });
 exports.getLocationById = getLocationById;
 const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36;
+    var _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38;
     try {
         // STEP 1: Validate input
         const { device_id, latitude, longitude, altitude, speed, heading, accuracy, signal_strength, street_name, city_name, place_name, context_tag, timestamp } = req.body;
@@ -436,6 +436,37 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
                 const result = yield (0, db_1.query)(insertQuery, insertValues);
                 insertId = result.insertId || null;
                 console.log(formatLog('✓', 'Location data saved successfully'));
+                // Emit socket.io event for real-time updates to frontend
+                try {
+                    const io = (_37 = req.app) === null || _37 === void 0 ? void 0 : _37.get('io');
+                    if (io) {
+                        const eventData = {
+                            device_id: location.device_id,
+                            serial_number: location.serial_number,
+                            latitude: location.latitude,
+                            longitude: location.longitude,
+                            altitude: location.altitude,
+                            speed: location.speed,
+                            heading: location.heading,
+                            accuracy: location.accuracy,
+                            signal_strength: location.signal_strength,
+                            street_name: location.street_name,
+                            city_name: location.city_name,
+                            place_name: location.place_name,
+                            context_tag: location.context_tag,
+                            poi_name: location.poi_name,
+                            poi_type: location.poi_type,
+                            poi_distance_km: location.poi_distance_km,
+                            poi_distance_m: location.poi_distance_m,
+                            timestamp: location.timestamp
+                        };
+                        io.emit('location_update', eventData);
+                        console.log(formatLog('📡', `Socket.io event emitted for device ${location.serial_number}`));
+                    }
+                }
+                catch (socketErr) {
+                    console.warn(formatLog('⚠️', 'Failed to emit socket.io event'));
+                }
             }
             catch (insertErr) {
                 console.error(formatLog('❌', 'Location data save failed'));
@@ -444,6 +475,114 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
         }
         else {
             console.log(formatLog('⏩', 'Location update skipped'));
+        }
+        // ============================================
+        // STEP 6.3: UPDATE DEVICE HEARTBEAT (NEW - POWER CONTROL)
+        // ============================================
+        // Update device power control with heartbeat to track online status
+        try {
+            const now = new Date();
+            const [existingPower] = yield (0, db_1.query)('SELECT device_id FROM device_power_control WHERE device_id = ?', [device_id]);
+            const existingPowerArray = existingPower;
+            if (!existingPowerArray || existingPowerArray.length === 0) {
+                // Initialize power control if not exists
+                yield (0, db_1.query)('INSERT INTO device_power_control (device_id, power_status, last_heartbeat, is_online) VALUES (?, ?, ?, ?)', [device_id, 'ON', now, 1]);
+                console.log(formatLog('⚡', 'Power control initialized for device'));
+            }
+            else {
+                // Update existing heartbeat and online status
+                yield (0, db_1.query)('UPDATE device_power_control SET last_heartbeat = ?, is_online = 1 WHERE device_id = ?', [now, device_id]);
+            }
+        }
+        catch (heartbeatErr) {
+            console.warn(formatLog('⚠️', 'Failed to update device heartbeat'));
+            // Don't fail location request if heartbeat update fails
+        }
+        // ============================================
+        // STEP 6.5: CREATE ACTIVITY EVENT FROM SPEED (NEW)
+        // ============================================
+        // If location was saved, generate activity event based on GPS speed
+        if (shouldSave) {
+            try {
+                // Convert speed from km/h to m/s
+                const speedKmh = speed !== null && speed !== void 0 ? speed : 0;
+                const speedMs = speedKmh / 3.6;
+                // Classify activity based on speed thresholds
+                let activityType = 'idle';
+                if (speedMs > 0.5)
+                    activityType = 'walking';
+                if (speedMs >= 3.0)
+                    activityType = 'running';
+                // Only create activity if speed suggests movement (avoid spam from stationary)
+                if (speedMs >= 0.2) { // Noise threshold: ignore speeds below 0.2 m/s
+                    // Check smart filter to avoid duplicate events
+                    const { shouldSave: shouldSaveActivity } = yield (() => __awaiter(void 0, void 0, void 0, function* () {
+                        try {
+                            const sensorEventTypes = ['obstacle', 'vibration', 'button_press', 'gsm_status', 'water_detected', 'dark_detected', 'light_detected'];
+                            const isUserMovement = !sensorEventTypes.includes(activityType);
+                            const table = isUserMovement ? 'activity_log' : 'sensor_log';
+                            const typeColumn = isUserMovement ? 'event_type' : 'sensor_type';
+                            const [lastRows] = yield (0, db_1.query)(`SELECT ${typeColumn} as event_type, timestamp FROM ${table} 
+                                 WHERE device_id = ? 
+                                 ORDER BY timestamp DESC LIMIT 1`, [device_id]);
+                            if (!lastRows || lastRows.length === 0) {
+                                return { shouldSave: true, reason: 'First activity' };
+                            }
+                            const lastEvent = lastRows[0].event_type;
+                            const lastTime = new Date(lastRows[0].timestamp).getTime();
+                            const now = new Date().getTime();
+                            const secondsSince = (now - lastTime) / 1000;
+                            const DEBOUNCE_SECONDS = 2;
+                            // Same event within debounce window? Skip
+                            if (lastEvent === activityType && secondsSince < DEBOUNCE_SECONDS) {
+                                return { shouldSave: false, reason: `Debounce: same event within ${secondsSince.toFixed(1)}s` };
+                            }
+                            return { shouldSave: true, reason: 'Activity changed or debounce expired' };
+                        }
+                        catch (err) {
+                            console.error(formatLog('⚠️', 'Activity filter error'));
+                            return { shouldSave: true, reason: 'Filter error - saving as fallback' };
+                        }
+                    }))();
+                    if (shouldSaveActivity) {
+                        // Insert activity event
+                        try {
+                            yield (0, db_1.query)(`INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`, [
+                                device_id,
+                                activityType,
+                                JSON.stringify({ speed: speedKmh, speed_ms: speedMs }),
+                                new Date()
+                            ]);
+                            console.log(formatLog('✓', `Activity created: ${activityType} (${speedKmh.toFixed(1)} km/h)`));
+                            // Emit socket event for real-time dashboard
+                            const io = (_38 = req.app) === null || _38 === void 0 ? void 0 : _38.get('io');
+                            if (io) {
+                                io.emit('activity_update', {
+                                    device_id,
+                                    serial_number,
+                                    event_type: activityType,
+                                    payload: { speed: speedKmh, speed_ms: speedMs },
+                                    timestamp: new Date().toISOString()
+                                });
+                            }
+                        }
+                        catch (activityErr) {
+                            console.error(formatLog('⚠️', 'Activity creation failed'));
+                            // Don't throw - location already saved, activity failure shouldn't block
+                        }
+                    }
+                    else {
+                        console.log(formatLog('⏩', 'Activity debounced'));
+                    }
+                }
+                else {
+                    console.log(formatLog('ℹ️', `Speed too low (${speedMs.toFixed(2)} m/s) - ignoring`));
+                }
+            }
+            catch (activityErr) {
+                console.error(formatLog('⚠️', 'Activity classification error'));
+                // Continue - don't fail location just because activity failed
+            }
         }
         // ============================================
         // STEP 7: GET WAYPOINTS VIA MAP MATCHING

@@ -17,8 +17,8 @@ const getSensorData = (req, res) => __awaiter(void 0, void 0, void 0, function* 
 exports.getSensorData = getSensorData;
 // New: Sensor log filtering endpoint
 const getSensorLogs = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    // Query params: startDate, endDate, deviceId, eventType
-    const { startDate, endDate, deviceId, eventType } = req.query;
+    // Query params: startDate, endDate, deviceId, sensorType
+    const { startDate, endDate, deviceId, sensorType } = req.query;
     const pool = require('../../db/db').default;
     let queryStr = 'SELECT * FROM sensor_log WHERE 1=1';
     const params = [];
@@ -26,9 +26,9 @@ const getSensorLogs = (req, res) => __awaiter(void 0, void 0, void 0, function* 
         queryStr += ' AND device_id = ?';
         params.push(deviceId);
     }
-    if (eventType) {
-        queryStr += ' AND event_type = ?';
-        params.push(eventType);
+    if (sensorType) {
+        queryStr += ' AND sensor_type = ?';
+        params.push(sensorType);
     }
     if (startDate && endDate) {
         queryStr += ' AND timestamp BETWEEN ? AND ?';

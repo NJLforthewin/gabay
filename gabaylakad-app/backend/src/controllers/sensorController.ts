@@ -7,8 +7,8 @@ export const getSensorData = async (req: Request, res: Response) => {
 
 // New: Sensor log filtering endpoint
 export const getSensorLogs = async (req: Request, res: Response) => {
-    // Query params: startDate, endDate, deviceId, eventType
-    const { startDate, endDate, deviceId, eventType } = req.query;
+    // Query params: startDate, endDate, deviceId, sensorType
+    const { startDate, endDate, deviceId, sensorType } = req.query;
     const pool = require('../../db/db').default;
     let queryStr = 'SELECT * FROM sensor_log WHERE 1=1';
     const params: any[] = [];
@@ -16,9 +16,9 @@ export const getSensorLogs = async (req: Request, res: Response) => {
         queryStr += ' AND device_id = ?';
         params.push(deviceId);
     }
-    if (eventType) {
-        queryStr += ' AND event_type = ?';
-        params.push(eventType);
+    if (sensorType) {
+        queryStr += ' AND sensor_type = ?';
+        params.push(sensorType);
     }
     if (startDate && endDate) {
         queryStr += ' AND timestamp BETWEEN ? AND ?';

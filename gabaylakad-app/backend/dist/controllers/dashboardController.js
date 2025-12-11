@@ -90,15 +90,13 @@ const getSensorLog = (req, res) => __awaiter(void 0, void 0, void 0, function* (
             return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
-        // Fetch the latest 50 sensor events (obstacle, button_press, vibration, gsm_status)
-        // NOW INCLUDING OBSTACLE EVENTS
+        // Fetch the latest 50 sensor events from sensor_log table
         const [rows] = yield (0, db_1.query)(`
-            SELECT al.id, al.device_id, d.serial_number, al.event_type, al.payload, al.timestamp
-            FROM activity_log al
-            JOIN device d ON al.device_id = d.device_id
-            WHERE al.device_id = ? 
-            AND al.event_type IN ('obstacle', 'button_press', 'vibration', 'gsm_status')
-            ORDER BY al.timestamp DESC
+            SELECT sl.sens_log_id as id, sl.device_id, d.serial_number, sl.sensor_type as event_type, sl.sensor_value as payload, sl.timestamp
+            FROM sensor_log sl
+            JOIN device d ON sl.device_id = d.device_id
+            WHERE sl.device_id = ? 
+            ORDER BY sl.timestamp DESC
             LIMIT 50
         `, [deviceId]);
         // Format response - parse payload and flatten the fields
@@ -108,7 +106,12 @@ const getSensorLog = (req, res) => __awaiter(void 0, void 0, void 0, function* (
                 payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : (row.payload || {});
             }
             catch (e) {
+                console.error('[getSensorLog] Failed to parse payload:', row.payload, e);
                 payload = {};
+            }
+            // Debug log for obstacle events to verify distance is being extracted
+            if (row.event_type === 'obstacle') {
+                console.log('[getSensorLog] Obstacle event - raw payload:', row.payload, 'parsed:', payload, 'distance:', payload === null || payload === void 0 ? void 0 : payload.distance);
             }
             return {
                 id: row.id,
@@ -252,7 +255,7 @@ const getActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, function*
             return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
-        // Get activity log ONLY for THIS user's device
+        // Get activity log ONLY for THIS user's device (now contains only user movement)
         const [rows] = yield (0, db_1.query)(`
             SELECT d.device_id AS device_id, d.serial_number, al.id AS activity_id, al.event_type AS activity_type, al.timestamp
             FROM device d
@@ -260,10 +263,9 @@ const getActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, function*
                 SELECT al1.* FROM activity_log al1
                 INNER JOIN (
                     SELECT device_id, MAX(timestamp) AS max_ts FROM activity_log al1
-                    WHERE device_id = ? AND al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
+                    WHERE device_id = ?
                     GROUP BY device_id
                 ) latest ON al1.device_id = latest.device_id AND al1.timestamp = latest.max_ts
-                WHERE al1.event_type NOT IN ('gsm_status', 'button_press', 'vibration', 'obstacle')
             ) al ON d.device_id = al.device_id
             WHERE d.device_id = ?
         `, [deviceId, deviceId]);
@@ -417,6 +419,24 @@ const getDashboardData = (req, res) => __awaiter(void 0, void 0, void 0, functio
                     else {
                         user.serial_number = null;
                     }
+                    // Determine online status based on ACTUAL data received from device in last 30 seconds
+                    // Check GPS location data from location_log table
+                    const [gpsRows] = yield (0, db_1.query)(`SELECT MAX(timestamp) as last_timestamp FROM location_log WHERE device_id = ? AND timestamp > DATE_SUB(NOW(), INTERVAL 30 SECOND)`, [user.device_id]);
+                    const gpsRowArr = gpsRows;
+                    const hasRecentGPS = gpsRowArr.length > 0 && gpsRowArr[0].last_timestamp !== null;
+                    // Check sensor log data (obstacles, buttons, water detection, etc.)
+                    const [sensorRows] = yield (0, db_1.query)(`SELECT MAX(timestamp) as last_timestamp FROM sensor_log WHERE device_id = ? AND timestamp > DATE_SUB(NOW(), INTERVAL 30 SECOND)`, [user.device_id]);
+                    const sensorRowArr = sensorRows;
+                    const hasRecentSensor = sensorRowArr.length > 0 && sensorRowArr[0].last_timestamp !== null;
+                    // Device is online if it has sent GPS OR sensor data in last 30 seconds
+                    const isOnline = hasRecentGPS || hasRecentSensor;
+                    user.device_active = isOnline ? 1 : 0;
+                    // Get the most recent timestamp from either GPS or sensor data
+                    const gpsTimestamp = gpsRowArr.length > 0 ? gpsRowArr[0].last_timestamp : null;
+                    const sensorTimestamp = sensorRowArr.length > 0 ? sensorRowArr[0].last_timestamp : null;
+                    const lastTimestamp = [gpsTimestamp, sensorTimestamp].filter(t => t).sort().pop();
+                    user.last_heartbeat = lastTimestamp || null;
+                    console.log(`[Dashboard] Device ${user.device_id}: GPS=${hasRecentGPS}, Sensor=${hasRecentSensor}, Online=${isOnline}`);
                 }
                 else {
                     user.serial_number = null;
@@ -525,7 +545,6 @@ const getActivitySummary = (req, res) => __awaiter(void 0, void 0, void 0, funct
                 timestamp
             FROM activity_log
             WHERE device_id = ? 
-            AND event_type NOT IN ('obstacle', 'vibration', 'button_press', 'gsm_status', 'water_detected', 'error', 'dark_detected', 'light_detected')
             ORDER BY timestamp DESC
             LIMIT 10
         `, [deviceId]);
@@ -688,19 +707,19 @@ const getObstacleStatus = (req, res) => __awaiter(void 0, void 0, void 0, functi
         if (Array.isArray(statusRows) && statusRows.length > 0) {
             currentStatus = statusRows[0];
         }
-        // Get recent obstacle events from activity_log
+        // Get recent obstacle events from sensor_log
         const [historyRows] = yield (0, db_1.query)(`
             SELECT 
-                al.id, 
-                al.device_id, 
+                sl.sens_log_id as id, 
+                sl.device_id, 
                 d.serial_number,
-                al.event_type, 
-                al.payload, 
-                al.timestamp
-            FROM activity_log al
-            JOIN device d ON al.device_id = d.device_id
-            WHERE al.device_id = ? AND al.event_type = 'obstacle'
-            ORDER BY al.timestamp DESC
+                sl.sensor_type as event_type, 
+                sl.sensor_value as payload, 
+                sl.timestamp
+            FROM sensor_log sl
+            JOIN device d ON sl.device_id = d.device_id
+            WHERE sl.device_id = ? AND sl.sensor_type = 'obstacle'
+            ORDER BY sl.timestamp DESC
             LIMIT 50
         `, [deviceId]);
         const history = historyRows.map((row) => {

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Paper, Stack, Typography, Box, Skeleton, alpha, useTheme } from '@mui/material';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useSocketLocation } from '../../../hooks/useSocketLocation';
 import { fetchWithAuth } from '../../../utils/fetchWithAuth';
 
 const fetchLocation = async () => {
@@ -19,6 +20,7 @@ const fetchLocation = async () => {
 
 const MobileLocation: React.FC<{ serialNumber?: string }> = ({ serialNumber = '' }) => {
   const { t } = useLanguage();
+  const { location: socketLocation } = useSocketLocation(serialNumber);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -50,9 +52,15 @@ const MobileLocation: React.FC<{ serialNumber?: string }> = ({ serialNumber = ''
   }, [serialNumber]);
 
   const info = useMemo(() => {
-    if (data) return { street_name: data.street_name, place_name: data.place_name };
+    // Prioritize socket location over REST data
+    if (socketLocation) {
+      return { street_name: socketLocation.street_name, place_name: socketLocation.place_name };
+    }
+    if (data) {
+      return { street_name: data.street_name, place_name: data.place_name };
+    }
     return null;
-  }, [data]);
+  }, [socketLocation, data]);
 
   const hasValidData = info && (info.street_name || info.place_name);
   const street = hasValidData ? info.street_name : null;

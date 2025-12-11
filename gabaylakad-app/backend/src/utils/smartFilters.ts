@@ -117,16 +117,23 @@ export const shouldSaveWaterStatus = async (
  *   - First event ever, OR
  *   - Different event_type, OR
  *   - 2+ seconds have passed since last same event
+ * NOTE: Checks correct table based on event type (activity_log for user movement, sensor_log for sensors)
  */
 export const shouldSaveActivity = async (
   deviceId: number,
   eventType: string
 ): Promise<{ shouldSave: boolean; reason: string; lastEventTime: Date | null }> => {
   const DEBOUNCE_SECONDS = 2;
+  const sensorEventTypes = ['obstacle', 'vibration', 'button_press', 'gsm_status', 'water_detected', 'dark_detected', 'light_detected'];
+  const isUserMovement = !sensorEventTypes.includes(eventType);
 
   try {
+    // Determine which table to query based on event type
+    const table = isUserMovement ? 'activity_log' : 'sensor_log';
+    const typeColumn = isUserMovement ? 'event_type' : 'sensor_type';
+    
     const [lastRows]: [any[], any] = await dbQuery(
-      `SELECT event_type, timestamp FROM activity_log 
+      `SELECT ${typeColumn} as event_type, timestamp FROM ${table} 
        WHERE device_id = ? 
        ORDER BY timestamp DESC LIMIT 1`,
       [deviceId]

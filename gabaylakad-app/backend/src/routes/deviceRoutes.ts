@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { authenticateToken } from '../middleware/authMiddleware';
 import jwt from 'jsonwebtoken';
 import { query as dbQuery } from '../utils/db';
+import { createLocation } from '../controllers/locationController';
 import {
   getAllDevices,
   getDeviceById,
@@ -10,6 +11,12 @@ import {
   deleteDevice,
   getDeviceBySerial
 } from '../controllers/deviceController';
+import {
+  getPowerStatus,
+  togglePowerStatus,
+  getOnlineStatus,
+  initializePowerControl
+} from '../controllers/powerController';
 
 const router = Router();
 
@@ -70,11 +77,82 @@ router.post('/auth', async (req: Request, res: Response) => {
     }
 });
 
+// Device location endpoint - allows devices to report their location
+// Accepts either device token (from /auth) or basic device_id + serial_number
+router.post('/location/report', async (req: Request, res: Response) => {
+    try {
+        const { device_id, serial_number, latitude, longitude, altitude, speed, heading, accuracy, signal_strength, timestamp } = req.body;
+        
+        // Validate required fields
+        if (!device_id || !serial_number || latitude === undefined || longitude === undefined) {
+            return res.status(400).json({ 
+                error: 'Missing required fields: device_id, serial_number, latitude, longitude' 
+            });
+        }
+
+        // Verify device exists and credentials match
+        const deviceResult = await dbQuery(
+            'SELECT * FROM device WHERE device_id = ? AND serial_number = ?',
+            [device_id, serial_number]
+        );
+        
+        const rows = Array.isArray(deviceResult) ? deviceResult[0] : (deviceResult as any).rows || [];
+        if (!rows || (rows as any[]).length === 0) {
+            return res.status(401).json({ 
+                error: 'Device authentication failed' 
+            });
+        }
+
+        const now = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.log(`${now} [INFO]: 📍 [server]: Device location received from ${serial_number}`);
+
+        // Create a mock AuthRequest to pass to createLocation
+        const mockAuthReq = {
+            body: {
+                device_id,
+                latitude,
+                longitude,
+                altitude: altitude || null,
+                speed: speed || null,
+                heading: heading || null,
+                accuracy: accuracy || null,
+                signal_strength: signal_strength || null,
+                timestamp: timestamp || new Date().toISOString()
+            },
+            user: { userId: null },  // Device doesn't have a user ID
+            app: req.app
+        } as any;
+
+        // Use createLocation controller to handle the location save
+        createLocation(mockAuthReq, res);
+
+    } catch (error) {
+        const errorTime = new Date().toLocaleString('en-US', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        console.error(`${errorTime} [ERROR]: ❌ [server]: Device location report failed`);
+        console.error('Error details:', error instanceof Error ? error.message : error);
+        return res.status(500).json({ 
+            error: 'Failed to process location data' 
+        });
+    }
+});
+
 router.get('/', authenticateToken, getAllDevices);
 router.get('/serial/:serial_number', authenticateToken, getDeviceBySerial);
 router.get('/:id', authenticateToken, getDeviceById);
 router.post('/', authenticateToken, createDevice);
 router.put('/:id', authenticateToken, updateDevice);
 router.delete('/:id', authenticateToken, deleteDevice);
+
+// Power Control Routes
+router.get('/power/status/:deviceId', authenticateToken, getPowerStatus);
+router.post('/power/toggle/:deviceId', authenticateToken, togglePowerStatus);
+router.get('/power/online/:deviceId', authenticateToken, getOnlineStatus);
+router.post('/power/init/:deviceId', authenticateToken, initializePowerControl);
 
 export default router;

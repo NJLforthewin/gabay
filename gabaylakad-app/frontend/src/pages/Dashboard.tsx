@@ -120,7 +120,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
     fetchData();
   }, [fetchData]);
 
-  usePolling(fetchData, 60000);
+  usePolling(fetchData, 30000);
   
   const user = useMemo(() => contextUser || data?.user || {}, [contextUser, data?.user]);
   
@@ -169,7 +169,7 @@ const Dashboard: React.FC<DashboardProps> = ({ sidebarExpanded, setSidebarExpand
             impairmentLevel={user?.impairment_level || '-'}
             serial={displaySerial}
             isOnline={isOnline}
-            lastSync={data?.locationUpdate || 'N/A'}
+            lastSync={user?.last_heartbeat || null}
             onStartTour={() => setTourStep('header')}
           />
         </div>

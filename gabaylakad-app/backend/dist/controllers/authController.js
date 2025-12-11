@@ -390,19 +390,22 @@ const verifyEmail = (req, res) => __awaiter(void 0, void 0, void 0, function* ()
         }
         console.log(formatLog('✓', 'User account created'));
         // Register the device after user creation
+        // CRITICAL: Verify device is still available (double-check from registration phase)
         const [existingDeviceRows] = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
         let deviceId;
         if (existingDeviceRows && existingDeviceRows.length > 0) {
             deviceId = existingDeviceRows[0].device_id;
             console.log(formatLog('📑', 'Device found'));
             // Check if this device is already assigned to another verified user
-            const [existingUsers] = yield (0, db_1.query)('SELECT user_id, email FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
+            const [existingUsers] = yield (0, db_1.query)('SELECT user_id, email FROM user WHERE device_id = ? AND is_verified = 1 AND user_id != ?', [deviceId, userId]);
             if (existingUsers && existingUsers.length > 0) {
-                console.error(formatLog('❌', 'Device already in use'));
+                console.error(formatLog('❌', 'Device already in use by another user'));
                 // Delete the user we just created since the device is taken
                 yield (0, db_1.query)('DELETE FROM user WHERE user_id = ?', [userId]);
+                console.error(formatLog('❌', 'Verification failed: Device conflict'));
                 return res.status(409).json({
-                    message: `Device serial ${serial_number} is already assigned to another verified user.`
+                    message: 'Device serial is already assigned to another account. Please use a different device.',
+                    error: 'DEVICE_IN_USE'
                 });
             }
         }
@@ -413,7 +416,13 @@ const verifyEmail = (req, res) => __awaiter(void 0, void 0, void 0, function* ()
             console.log(formatLog('✓', 'Device created'));
         }
         // Associate device with user
-        yield (0, db_1.query)('UPDATE user SET device_id = ? WHERE user_id = ?', [deviceId, userId]);
+        const updateResult = yield (0, db_1.query)('UPDATE user SET device_id = ? WHERE user_id = ?', [deviceId, userId]);
+        // Check if update was successful
+        const updateMeta = updateResult.length > 1 ? updateResult[1] : null;
+        if (!updateMeta || updateMeta.affectedRows === 0) {
+            console.error(formatLog('❌', 'Failed to link device to user'));
+            return res.status(500).json({ message: 'Failed to link device to user account' });
+        }
         console.log(formatLog('✓', 'User linked to device'));
         // Delete registration data from Redis
         yield (0, redisHelpers_1.deleteSession)(`registration:${normalizedEmail}`);
@@ -424,7 +433,20 @@ const verifyEmail = (req, res) => __awaiter(void 0, void 0, void 0, function* ()
     }
     catch (error) {
         console.error(formatLog('❌', 'Email verification failed'));
-        return res.status(500).json({ message: 'Verification failed', error });
+        console.error('Error details:', error instanceof Error ? error.message : error);
+        // Check if this is a duplicate entry error (device already assigned)
+        const errorMsg = error instanceof Error ? error.message : String(error);
+        if (errorMsg.includes('Duplicate entry')) {
+            console.error(formatLog('❌', 'Device conflict detected'));
+            return res.status(409).json({
+                message: 'Device serial is already in use. Please try with a different device.',
+                error: 'DEVICE_CONFLICT'
+            });
+        }
+        return res.status(500).json({
+            message: 'Verification failed. Please try again.',
+            error: process.env.NODE_ENV === 'development' ? errorMsg : undefined
+        });
     }
 });
 exports.verifyEmail = verifyEmail;
