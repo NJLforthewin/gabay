@@ -64,7 +64,7 @@ const DashboardActivityLogCard: React.FC = () => {
       }
     };
     fetchData();
-    const interval = setInterval(() => fetchData(true), 60000);
+    const interval = setInterval(() => fetchData(true), 5000);
     return () => { mounted = false; clearInterval(interval); };
   }, []);
 
