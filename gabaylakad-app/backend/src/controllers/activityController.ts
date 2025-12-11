@@ -5,9 +5,6 @@ import { ResultSetHeader } from 'mysql2';
 import { shouldSaveActivity } from '../utils/smartFilters';
 import { saveNightReflectorEvent } from './reflectorController';
 
-/**
- * Helper: Format logs with timestamp
- */
 const formatLog = (emoji: string, message: string): string => {
     const now = new Date().toLocaleString('en-US', {
         year: 'numeric', month: '2-digit', day: '2-digit',
@@ -16,10 +13,6 @@ const formatLog = (emoji: string, message: string): string => {
     return `${now} [INFO]: ${emoji} [server]: ${message}`;
 };
 
-/**
- * Helper function to update device_status table based on sensor events
- * This keeps real-time status synchronized with latest sensor readings
- */
 async function updateDeviceStatus(
   device_id: number,
   event_type: string,
