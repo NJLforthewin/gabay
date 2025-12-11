@@ -12,14 +12,16 @@ import { useActivityUpdates } from '../../../hooks/useActivityUpdates';
 
 const fetchActivityLog = async () => {
   try {
-    const res = await fetchWithAuth('/api/dashboard/user-activity');
+    // Changed from /api/dashboard/user-activity (user account logs) to /api/dashboard/activitylog (device logs)
+    const res = await fetchWithAuth('/api/dashboard/activitylog');
     if (!res.ok) {
-      if (res.status === 404) return { data: [] };
+      if (res.status === 404) return { success: true, data: [] };
       throw new Error(`HTTP ${res.status}`);
     }
     return await res.json();
   } catch (error) {
-    return { data: [] };
+    console.error('Failed to fetch activity logs:', error);
+    return { success: true, data: [] };
   }
 };
 
@@ -82,7 +84,8 @@ const DashboardActivityLogCard: React.FC = () => {
   const itemsToShow = isMobile ? 5 : isTablet ? 8 : 0;
 
   const renderLogItem = (log: any, idx: number) => {
-    const action = log.message ?? log.action_type ?? 'Unknown';
+    // Support both user activity logs and device activity logs
+    const action = log.message ?? log.action_type ?? log.activity_type ?? log.event_type ?? 'Unknown';
     const date = log.timestamp ?? '';
     let icon = <AccessTimeIcon sx={{ color: '#007AFF' }} />;
     let bgColor = alpha('#007AFF', 0.1);
@@ -105,13 +108,38 @@ const DashboardActivityLogCard: React.FC = () => {
       else if (/relationship.*update/i.test(action)) {
         displayText = `Relationship: ${payload.relationship || 'updated'}`;
       }
+      // For sensor events
+      else if (/obstacle/i.test(action) && payload.distance !== undefined) {
+        displayText = `Obstacle detected (${payload.distance}cm)`;
+      }
+      else if (/button_press/i.test(action)) {
+        displayText = `Button pressed: ${payload.button || 'Unknown'}`;
+      }
+      else if (/vibration/i.test(action)) {
+        displayText = `Vibration detected (${payload.duration_ms || 'N/A'}ms)`;
+      }
+      else if (/gsm_status|water_detected|dark_detected|light_detected/i.test(action)) {
+        displayText = action.charAt(0).toUpperCase() + action.slice(1).replace(/_/g, ' ');
+      }
     }
     
-    // Map action types to icons and colors
-    if (/login/i.test(action)) { icon = <DirectionsWalkIcon sx={{ color: '#34C759' }} />; bgColor = alpha('#34C759', 0.1); } 
-    else if (/logout|logged out/i.test(action)) { icon = <PauseCircleOutlineIcon sx={{ color: '#FF9500' }} />; bgColor = alpha('#FF9500', 0.1); } 
-    else if (/password|reset|changed/i.test(action)) { icon = <ErrorIcon sx={{ color: '#FF3B30' }} />; bgColor = alpha('#FF3B30', 0.1); }
-    else if (/profile|avatar|relationship|updated/i.test(action)) { icon = <AccessTimeIcon sx={{ color: '#5856D6' }} />; bgColor = alpha('#5856D6', 0.1); }
+    // Map action types to icons and colors - support both user and device activity
+    if (/login|walking|running/i.test(action)) { 
+      icon = <DirectionsWalkIcon sx={{ color: '#34C759' }} />; 
+      bgColor = alpha('#34C759', 0.1); 
+    } 
+    else if (/logout|logged out|idle|error/i.test(action)) { 
+      icon = <PauseCircleOutlineIcon sx={{ color: '#FF9500' }} />; 
+      bgColor = alpha('#FF9500', 0.1); 
+    } 
+    else if (/password|reset|changed|obstacle|danger/i.test(action)) { 
+      icon = <ErrorIcon sx={{ color: '#FF3B30' }} />; 
+      bgColor = alpha('#FF3B30', 0.1); 
+    }
+    else if (/profile|avatar|relationship|updated|button|vibration/i.test(action)) { 
+      icon = <AccessTimeIcon sx={{ color: '#5856D6' }} />; 
+      bgColor = alpha('#5856D6', 0.1); 
+    }
 
     return (
       <ListItem key={idx} sx={{ bgcolor: isDark ? alpha(bgColor, 0.05) : '#F2F2F7', borderRadius: '12px', mb: 1.5, border: `1px solid ${isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.02)'}` }}>

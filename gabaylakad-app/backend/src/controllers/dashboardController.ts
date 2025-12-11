@@ -267,22 +267,21 @@ export const getActivityLog = async (req: AuthRequest, res: Response) => {
         }
         const deviceId = userRowArr[0].device_id;
         
-        // Get activity log ONLY for THIS user's device (now contains only user movement)
+        // Get latest activity logs (not just the most recent one) for THIS user's device
+        // Returns user movement activities (walking, idle, running, error)
         const [rows] = await dbQuery(`
-            SELECT d.device_id AS device_id, d.serial_number, al.id AS activity_id, al.event_type AS activity_type, al.timestamp
-            FROM device d
-            LEFT JOIN (
-                SELECT al1.* FROM activity_log al1
-                INNER JOIN (
-                    SELECT device_id, MAX(timestamp) AS max_ts FROM activity_log al1
-                    WHERE device_id = ?
-                    GROUP BY device_id
-                ) latest ON al1.device_id = latest.device_id AND al1.timestamp = latest.max_ts
-            ) al ON d.device_id = al.device_id
-            WHERE d.device_id = ?
-        `, [deviceId, deviceId]);
-        res.status(200).json({ success: true, data: rows });
+            SELECT al.id, al.device_id, al.event_type AS activity_type, al.payload, al.timestamp,
+                   d.serial_number
+            FROM activity_log al
+            JOIN device d ON al.device_id = d.device_id
+            WHERE al.device_id = ?
+            ORDER BY al.timestamp DESC
+            LIMIT 50
+        `, [deviceId]);
+        
+        res.status(200).json({ success: true, data: rows || [] });
     } catch (error) {
+        console.error('[getActivityLog Error]', error);
         res.status(200).json({ success: true, data: [] });
     }
 };
