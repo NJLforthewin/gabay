@@ -150,6 +150,21 @@ CREATE TABLE IF NOT EXISTS device_power_control (
   CONSTRAINT fk_power_device FOREIGN KEY (device_id) REFERENCES device(device_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Table: device_heartbeat
+-- Track device heartbeats and connectivity
+-- ----------------------------------------------------
+CREATE TABLE IF NOT EXISTS device_heartbeat (
+  heartbeat_id INT NOT NULL AUTO_INCREMENT,
+  device_id INT NOT NULL,
+  last_activity DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  is_online TINYINT(1) DEFAULT 1,
+  consecutive_failures INT DEFAULT 0,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (heartbeat_id),
+  UNIQUE KEY unique_device_heartbeat (device_id),
+  CONSTRAINT fk_heartbeat_device FOREIGN KEY (device_id) REFERENCES device(device_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ----------------------------------------------------
 -- Table: emergency_log
 -- ----------------------------------------------------
@@ -211,7 +226,7 @@ CREATE TABLE IF NOT EXISTS sensor_log (
   sens_log_id int NOT NULL AUTO_INCREMENT,
   device_id int NOT NULL,
   sensor_type varchar(50) NOT NULL,
-  sensor_value JSON DEFAULT NULL COMMENT 'JSON payload with sensor data (distance, direction, severity, etc.)',
+  sensor_value JSON DEFAULT NULL COMMENT 'JSON payload with sensor data (distance, direction, severity, timestamp, etc.)',
   timestamp datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (sens_log_id),
@@ -259,6 +274,7 @@ CREATE TABLE IF NOT EXISTS night_reflector_status (
   reflector_id int NOT NULL AUTO_INCREMENT,
   device_id int NOT NULL,
   status enum('on','off') NOT NULL,
+  payload JSON DEFAULT NULL COMMENT 'Device payload (ldr_value, led_status, brightness_level, timestamp)',
   timestamp datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (reflector_id),
   KEY idx_reflector_device_time (device_id, timestamp),

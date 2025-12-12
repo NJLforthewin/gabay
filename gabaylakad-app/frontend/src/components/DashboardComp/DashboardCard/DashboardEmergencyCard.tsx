@@ -9,12 +9,12 @@ const fetchEmergency = async () => {
   try {
     const res = await fetchWithAuth('/api/dashboard/emergency');
     if (!res.ok) {
-      if (res.status === 404) return { data: [] };
+      if (res.status === 404) return null;
       throw new Error(`HTTP ${res.status}`);
     }
     return await res.json();
   } catch (error) {
-    return { data: [] };
+    return null;
   }
 };
 
@@ -43,12 +43,14 @@ const DashboardEmergencyCard: React.FC = () => {
     return () => { mounted = false; clearInterval(interval); };
   }, []);
 
-  const emer = Array.isArray(data?.data) ? data.data[0] : Array.isArray(data) ? data[0] : data;
-  const rawStatus = emer ? (emer.alert_type || emer.status) : null;
-  const trigger = emer ? emer.trigger_type : null;
+  const emer = data?.status ? data : null;
+  const status = emer ? 'EMERGENCY!' : null;
+  const eventType = emer?.event_type || null;
+  const minutesAgo = emer?.minutes_ago ?? null;
+  const location = emer?.location || null;
+  const timestamp = emer?.timestamp || null;
   
-  const status = rawStatus ? String(rawStatus) : null;
-  const isAlert = status && status.toLowerCase() !== 'safe' && status.toLowerCase() !== 'ready' && status.toLowerCase() !== 'unknown';
+  const isAlert = status !== null;
 
   return (
     <DashboardCardBoundary>
@@ -56,7 +58,7 @@ const DashboardEmergencyCard: React.FC = () => {
         elevation={0}
         sx={{
           p: 2.5, borderRadius: '24px', 
-          minHeight: 180, // Removed height: 100%
+          minHeight: 180,
           display: 'flex', 
           flexDirection: 'column', 
           justifyContent: 'space-between',
@@ -79,29 +81,64 @@ const DashboardEmergencyCard: React.FC = () => {
 
         <Box sx={{ display: 'flex', flexDirection: 'column', transition: 'all 0.2s ease-in-out' }}>
             
-            {/* Slot A: LABEL (Always Visible) */}
+            {/* SLOT A: LABEL (Always Visible) */}
             <Box sx={{ minHeight: 20, mb: 0.75, overflow: 'hidden' }}>
               <Typography variant="caption" color={isDark ? '#8E8E93' : 'text.secondary'} fontWeight={600} sx={{ textTransform: 'uppercase', display: 'block', lineHeight: 1 }}>
-                {t('dashboard.status')}
+                Status
               </Typography>
             </Box>
 
-            {/* Slot B: VALUE (Skeleton inside) */}
+            {/* SLOT B: VALUE (Always holds height) */}
             <Typography variant="h6" fontWeight={800} sx={{ 
-              color: status === null ? (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)') : (isAlert ? COLOR : (isDark ? '#FFF' : '#1C1C1E')),
-              textTransform: 'capitalize', lineHeight: 1.2, 
-              overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2,
+              color: (loading && !refreshing) || status === null ? (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)') : (isAlert ? COLOR : (isDark ? '#FFF' : '#1C1C1E')),
+              lineHeight: 1.2, 
+              overflow: 'hidden', 
+              textOverflow: 'ellipsis', 
+              display: '-webkit-box', 
+              WebkitLineClamp: 2,
               minHeight: '29px'
             }}>
-              {loading && !refreshing ? <Skeleton width="50%" /> : (status === null ? 'Syncing...' : status)}
+              {loading && !refreshing ? (
+                <Skeleton width="50%" />
+              ) : (
+                status === null ? 'Ready - No Alert' : status
+              )}
             </Typography>
 
-            {/* Slot C: FOOTER (Skeleton inside) */}
+            {/* SLOT C: FOOTER (Always at bottom - location + time) */}
             <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden' }}>
               <Typography variant="caption" sx={{ 
-                color: isDark ? '#8E8E93' : '#A9A9AE', fontWeight: 400, lineHeight: 1, overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center'
+                color: isAlert ? COLOR : (isDark ? '#8E8E93' : '#A9A9AE'), 
+                fontWeight: isAlert ? 600 : 400, 
+                lineHeight: 1.4, 
+                display: 'block'
               }}>
-                {loading && !refreshing ? <Skeleton width="70%" /> : (trigger !== null && trigger !== undefined ? `${t('dashboard.checked')}: ${trigger}` : (emer?.last_updated || emer?.timestamp ? `${t('dashboard.lastUpdated')}: ${emer.last_updated || emer.timestamp}` : 'Waiting for device...'))}
+                {loading && !refreshing ? (
+                  <Skeleton width="70%" />
+                ) : isAlert && location ? (
+                  <>
+                    <Box 
+                      component="a"
+                      href={location}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      sx={{ 
+                        color: '#0B7EFF',
+                        textDecoration: 'none',
+                        '&:hover': { textDecoration: 'underline' },
+                        display: 'block',
+                        mb: 0.5
+                      }}
+                    >
+                      📍 View on Map
+                    </Box>
+                    Button pressed {minutesAgo !== null && minutesAgo !== undefined ? `(${minutesAgo} min${minutesAgo !== 1 ? 's' : ''} ago)` : 'just now'}
+                  </>
+                ) : isAlert ? (
+                  `Button pressed (${minutesAgo !== null && minutesAgo !== undefined ? `${minutesAgo} min${minutesAgo !== 1 ? 's' : ''} ago` : 'just now'})`
+                ) : (
+                  'Waiting for device...'
+                )}
               </Typography>
             </Box>
         </Box>

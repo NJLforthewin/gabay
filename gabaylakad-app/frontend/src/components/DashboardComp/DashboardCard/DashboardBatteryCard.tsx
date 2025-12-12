@@ -44,11 +44,15 @@ const DashboardBatteryCard: React.FC = () => {
 
   let batt: any = null;
   if (Array.isArray(data?.data) && data.data.length > 0) batt = data.data[0];
+  else if (data && !Array.isArray(data) && data.data && Array.isArray(data.data)) batt = data.data[0];
   else if (data && !Array.isArray(data)) batt = data;
   
   const level = batt?.level ?? batt?.battery_level;
+  const voltage = batt?.voltage;
+  const lastOnline = batt?.last_online;
   const validLevel = !loading && level !== undefined && level !== null ? level : null;
-  const hasNoData = !loading && validLevel === null;
+  const validVoltage = !loading && voltage !== undefined && voltage !== null ? voltage : null;
+  const hasNoData = !loading && validLevel === null && validVoltage === null;
   
   let COLOR = '#34C759';
   if (validLevel && validLevel < 20) COLOR = '#FF3B30';
@@ -90,22 +94,22 @@ const DashboardBatteryCard: React.FC = () => {
               </Typography>
             </Box>
 
-            {/* Slot B: VALUE (Skeleton inside) */}
+            {/* Slot B: VALUE - Show Voltage */}
             <Typography variant="h6" fontWeight={800} sx={{ 
               color: hasNoData ? (isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)') : (isDark ? '#FFF' : '#1C1C1E'),
               lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2,
               minHeight: '29px'
             }}>
-              {loading && !refreshing ? <Skeleton width="40%" /> : (validLevel !== null ? `${validLevel}%` : 'Syncing...')}
+              {loading && !refreshing ? <Skeleton width="40%" /> : (validVoltage !== null ? `${validVoltage}mV` : 'Syncing...')}
             </Typography>
 
-            {/* Slot C: FOOTER (Skeleton inside) */}
+            {/* Slot C: FOOTER - Show Last Online Time */}
             <Box sx={{ minHeight: 20, mt: 0.75, overflow: 'hidden' }}>
               <Typography variant="body2" sx={{ 
                 color: hasNoData ? (isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)') : (isDark ? '#AEAEB2' : '#8E8E93'),
                 fontWeight: 500, lineHeight: 1, display: 'flex', alignItems: 'center'
               }}>
-                {loading && !refreshing ? <Skeleton width="80%" /> : (validLevel !== null ? t('dashboard.lastUpdatedJustNow') : 'Waiting for device...')}
+                {loading && !refreshing ? <Skeleton width="80%" /> : (lastOnline ? `Last online: ${new Date(lastOnline).toLocaleTimeString()}` : 'Waiting for device...')}
               </Typography>
             </Box>
         </Box>

@@ -13,9 +13,6 @@ exports.createActivityLog = exports.getActivityLogs = void 0;
 const db_1 = require("../utils/db");
 const smartFilters_1 = require("../utils/smartFilters");
 const reflectorController_1 = require("./reflectorController");
-/**
- * Helper: Format logs with timestamp
- */
 const formatLog = (emoji, message) => {
     const now = new Date().toLocaleString('en-US', {
         year: 'numeric', month: '2-digit', day: '2-digit',
@@ -23,10 +20,6 @@ const formatLog = (emoji, message) => {
     });
     return `${now} [INFO]: ${emoji} [server]: ${message}`;
 };
-/**
- * Helper function to update device_status table based on sensor events
- * This keeps real-time status synchronized with latest sensor readings
- */
 function updateDeviceStatus(device_id, event_type, payload) {
     var _a, _b, _c, _d, _e, _f;
     return __awaiter(this, void 0, void 0, function* () {

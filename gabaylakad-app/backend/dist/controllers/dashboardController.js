@@ -32,7 +32,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getUserActivityLog = exports.getUserActivitySummary = exports.getObstacleStatus = exports.getWaterDetectorStatus = exports.getActivitySummary = exports.getReflectorStatus = exports.getRecentAlerts = exports.getBatteryLevels = exports.getDashboardData = exports.getDeviceInfo = exports.getLocationData = exports.getActivityLog = exports.getNightReflectorStatus = exports.getEmergencyStatus = exports.getDashboardDeviceBySerial = exports.getSensorLog = exports.getDeviceStatus = exports.getAllDevices = void 0;
+exports.getDeviceConnectivity = exports.getUserActivityLog = exports.getUserActivitySummary = exports.getObstacleStatus = exports.getWaterDetectorStatus = exports.getActivitySummary = exports.getReflectorStatus = exports.getRecentAlerts = exports.getBatteryLevels = exports.getDashboardData = exports.getDeviceInfo = exports.getLocationData = exports.getActivityLog = exports.getNightReflectorStatus = exports.getEmergencyStatus = exports.getDashboardDeviceBySerial = exports.getSensorLog = exports.getDeviceStatus = exports.getAllDevices = void 0;
 const db_1 = require("../utils/db");
 // Return all devices for dashboard
 const getAllDevices = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -164,36 +164,81 @@ exports.getDashboardDeviceBySerial = getDashboardDeviceBySerial;
 const getEmergencyStatus = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     var _c;
     try {
-        // Get current user's device_id
         const userId = (_c = req.user) === null || _c === void 0 ? void 0 : _c.userId;
         if (!userId) {
-            return res.status(200).json({ success: true, data: [] });
+            return res.status(200).json({
+                success: true,
+                status: 'safe',
+                message: 'No user',
+                timestamp: null
+            });
         }
+        // Get user's device_id
         const [userRows] = yield (0, db_1.query)('SELECT device_id FROM user WHERE user_id = ?', [userId]);
         const userRowArr = userRows;
-        if (!userRowArr.length || !userRowArr[0].device_id) {
-            return res.status(200).json({ success: true, data: [] });
+        const deviceId = userRowArr.length > 0 ? userRowArr[0].device_id : 118;
+        if (!deviceId) {
+            return res.status(200).json({
+                success: true,
+                status: 'safe',
+                message: 'No device assigned',
+                timestamp: null
+            });
         }
-        const deviceId = userRowArr[0].device_id;
-        // Get emergency status ONLY for THIS user's device
+        // Get latest panic_button or emergency event from activity_log
         const [rows] = yield (0, db_1.query)(`
-            SELECT d.device_id AS device_id, d.serial_number, a.alert_id AS alert_id, a.alert_type, a.alert_description, a.created_at,
-                   a.trigger_type
-            FROM device d
-            LEFT JOIN (
-                SELECT alert.* FROM alert
-                INNER JOIN (
-                    SELECT device_id, MAX(created_at) AS max_created FROM alert WHERE device_id = ? AND alert_type = 'emergency' GROUP BY device_id
-                ) latest ON alert.device_id = latest.device_id AND alert.created_at = latest.max_created AND alert.alert_type = 'emergency'
-            ) a ON d.device_id = a.device_id
-            WHERE d.device_id = ?
-        `, [deviceId, deviceId]);
-        // Ensure trigger_type is always present in the response
-        const mappedRows = rows.map(row => (Object.assign(Object.assign({}, row), { trigger_type: row.trigger_type !== undefined ? row.trigger_type : null })));
-        res.status(200).json({ success: true, data: mappedRows });
+            SELECT 
+                event_type,
+                payload,
+                timestamp,
+                TIMESTAMPDIFF(MINUTE, timestamp, NOW()) as minutes_ago
+            FROM activity_log
+            WHERE device_id = ? AND event_type IN ('panic_button', 'emergency')
+            ORDER BY timestamp DESC
+            LIMIT 1
+        `, [deviceId]);
+        const rowArr = rows;
+        if (rowArr.length === 0) {
+            return res.status(200).json({
+                success: true,
+                status: 'safe',
+                message: 'No emergency events',
+                timestamp: null
+            });
+        }
+        const event = rowArr[0];
+        let payload = null;
+        // Parse payload if it's a JSON string
+        if (event.payload) {
+            try {
+                payload = typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload;
+            }
+            catch (e) {
+                console.error('[Emergency Payload Parse Error]', e);
+                payload = null;
+            }
+        }
+        res.status(200).json({
+            success: true,
+            status: 'emergency',
+            event_type: event.event_type,
+            message: 'Panic button activated',
+            timestamp: event.timestamp,
+            minutes_ago: event.minutes_ago,
+            payload: payload,
+            location: (payload === null || payload === void 0 ? void 0 : payload.latitude) && (payload === null || payload === void 0 ? void 0 : payload.longitude) ?
+                `https://maps.google.com/?q=${payload.latitude},${payload.longitude}`
+                : null
+        });
     }
     catch (error) {
-        res.status(200).json({ success: true, data: [] });
+        console.error('[getEmergencyStatus Error]', error);
+        res.status(200).json({
+            success: true,
+            status: 'safe',
+            message: 'Error fetching emergency status',
+            timestamp: null
+        });
     }
 });
 exports.getEmergencyStatus = getEmergencyStatus;
@@ -217,22 +262,37 @@ const getNightReflectorStatus = (req, res) => __awaiter(void 0, void 0, void 0, 
             SELECT 
                 device_id, 
                 status,
+                payload,
                 timestamp AS detected_at
             FROM night_reflector_status
             WHERE device_id = ?
             ORDER BY timestamp DESC
             LIMIT 1
         `, [deviceId]);
-        // Map the status to display format
+        // Map the status to display format with payload data
         // Status enum in DB is 'on'/'off' (lowercase)
         const mappedRows = rows.map(row => {
             var _a;
-            return ({
+            let payload = {};
+            try {
+                if (row.payload) {
+                    payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+                }
+            }
+            catch (e) {
+                console.error('[getNightReflectorStatus] Payload parse error:', e);
+            }
+            return {
                 device_id: row.device_id,
                 event_type: ((_a = row.status) === null || _a === void 0 ? void 0 : _a.toLowerCase()) === 'on' ? 'dark_detected' : 'light_detected',
                 status: row.status,
-                detected_at: row.detected_at
-            });
+                detected_at: row.detected_at,
+                payload: payload,
+                ldr_value: payload === null || payload === void 0 ? void 0 : payload.ldr_value,
+                led_status: payload === null || payload === void 0 ? void 0 : payload.led_status,
+                brightness_level: payload === null || payload === void 0 ? void 0 : payload.brightness_level,
+                device_timestamp: payload === null || payload === void 0 ? void 0 : payload.timestamp // Prefer device timestamp if available
+            };
         });
         res.status(200).json({ success: true, data: mappedRows });
     }
@@ -255,23 +315,21 @@ const getActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, function*
             return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
-        // Get activity log ONLY for THIS user's device (now contains only user movement)
+        // Get latest activity logs (not just the most recent one) for THIS user's device
+        // Returns user movement activities (walking, idle, running, error)
         const [rows] = yield (0, db_1.query)(`
-            SELECT d.device_id AS device_id, d.serial_number, al.id AS activity_id, al.event_type AS activity_type, al.timestamp
-            FROM device d
-            LEFT JOIN (
-                SELECT al1.* FROM activity_log al1
-                INNER JOIN (
-                    SELECT device_id, MAX(timestamp) AS max_ts FROM activity_log al1
-                    WHERE device_id = ?
-                    GROUP BY device_id
-                ) latest ON al1.device_id = latest.device_id AND al1.timestamp = latest.max_ts
-            ) al ON d.device_id = al.device_id
-            WHERE d.device_id = ?
-        `, [deviceId, deviceId]);
-        res.status(200).json({ success: true, data: rows });
+            SELECT al.id, al.device_id, al.event_type AS activity_type, al.payload, al.timestamp,
+                   d.serial_number
+            FROM activity_log al
+            JOIN device d ON al.device_id = d.device_id
+            WHERE al.device_id = ?
+            ORDER BY al.timestamp DESC
+            LIMIT 50
+        `, [deviceId]);
+        res.status(200).json({ success: true, data: rows || [] });
     }
     catch (error) {
+        console.error('[getActivityLog Error]', error);
         res.status(200).json({ success: true, data: [] });
     }
 });
@@ -474,19 +532,32 @@ const getBatteryLevels = (req, res) => __awaiter(void 0, void 0, void 0, functio
             return res.status(200).json({ success: true, data: [] });
         }
         const deviceId = userRowArr[0].device_id;
-        // Get latest battery status for THIS user's device only (not all devices)
+        // Get latest battery status WITH voltage
         const [rows] = yield (0, db_1.query)(`
-      SELECT b.device_id, d.serial_number, b.battery_level, b.timestamp
+      SELECT b.device_id, d.serial_number, b.battery_level, b.voltage, b.timestamp
       FROM battery_status b
       JOIN device d ON b.device_id = d.device_id
-      WHERE b.device_id = ? AND b.timestamp = (
-        SELECT MAX(timestamp) FROM battery_status WHERE device_id = ?
-      )
+      WHERE b.device_id = ?
+      ORDER BY b.timestamp DESC, b.battery_id DESC
+      LIMIT 1
+    `, [deviceId]);
+        // Get device last online time (from activity_log or location_log)
+        const [lastOnlineRows] = yield (0, db_1.query)(`
+      SELECT MAX(timestamp) as last_online 
+      FROM activity_log 
+      WHERE device_id = ?
+      UNION
+      SELECT MAX(timestamp) as last_online 
+      FROM location_log 
+      WHERE device_id = ?
+      ORDER BY last_online DESC
       LIMIT 1
     `, [deviceId, deviceId]);
+        const lastOnlineArr = lastOnlineRows;
+        const lastOnline = lastOnlineArr.length > 0 ? lastOnlineArr[0].last_online : null;
         const mappedRows = rows.map((row) => {
-            var _a, _b;
-            return (Object.assign(Object.assign({}, row), { battery_level: (_a = row.battery_level) !== null && _a !== void 0 ? _a : null, timestamp: (_b = row.timestamp) !== null && _b !== void 0 ? _b : null }));
+            var _a, _b, _c;
+            return (Object.assign(Object.assign({}, row), { battery_level: (_a = row.battery_level) !== null && _a !== void 0 ? _a : null, voltage: (_b = row.voltage) !== null && _b !== void 0 ? _b : null, timestamp: (_c = row.timestamp) !== null && _c !== void 0 ? _c : null, last_online: lastOnline }));
         });
         res.status(200).json({ success: true, data: mappedRows });
     }
@@ -532,10 +603,6 @@ const getActivitySummary = (req, res) => __awaiter(void 0, void 0, void 0, funct
             });
         }
         const deviceId = userRowArr[0].device_id;
-        // 1. Get latest 10 DEVICE ACTIVITIES ONLY (walking, idle, running, etc)
-        // EXCLUDE all sensor events (obstacle, vibration, button_press, gsm_status, water_detected, error)
-        // EXCLUDE night reflector events (dark_detected, light_detected)
-        // Device activities are user movement states, NOT sensor events
         const [activityRows] = yield (0, db_1.query)(`
             SELECT 
                 id, 
@@ -877,3 +944,65 @@ const getUserActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, funct
     }
 });
 exports.getUserActivityLog = getUserActivityLog;
+/**
+ * Get device connectivity status
+ * Checks last sensor/location activity to determine if device is online
+ */
+const getDeviceConnectivity = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _y, _z, _0;
+    try {
+        const userId = (_y = req.user) === null || _y === void 0 ? void 0 : _y.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+        // Get user's device
+        const [userRows] = yield (0, db_1.query)('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const userRowArr = userRows;
+        if (!userRowArr.length || !userRowArr[0].device_id) {
+            return res.status(404).json({ success: false, message: 'No device assigned' });
+        }
+        const deviceId = userRowArr[0].device_id;
+        // Check last sensor/location activity
+        const [lastActivity] = yield (0, db_1.query)(`
+            SELECT 
+                MAX(CASE 
+                    WHEN table_name = 'sensor_log' THEN timestamp 
+                END) as last_sensor,
+                MAX(CASE 
+                    WHEN table_name = 'location_log' THEN timestamp 
+                END) as last_location
+            FROM (
+                SELECT timestamp, 'sensor_log' as table_name FROM sensor_log WHERE device_id = ?
+                UNION ALL
+                SELECT timestamp, 'location_log' as table_name FROM location_log WHERE device_id = ?
+            ) AS combined
+        `, [deviceId, deviceId]);
+        const lastActivityData = lastActivity;
+        const lastActivityTime = ((_z = lastActivityData === null || lastActivityData === void 0 ? void 0 : lastActivityData[0]) === null || _z === void 0 ? void 0 : _z.last_sensor) || ((_0 = lastActivityData === null || lastActivityData === void 0 ? void 0 : lastActivityData[0]) === null || _0 === void 0 ? void 0 : _0.last_location);
+        const isOnline = lastActivityTime
+            ? (Date.now() - new Date(lastActivityTime).getTime()) < (5 * 60 * 1000) // 5 minute threshold
+            : false;
+        const minutesAgo = lastActivityTime
+            ? Math.floor((Date.now() - new Date(lastActivityTime).getTime()) / (1000 * 60))
+            : null;
+        res.status(200).json({
+            success: true,
+            data: {
+                device_id: deviceId,
+                is_online: isOnline,
+                last_activity: lastActivityTime,
+                minutes_since_activity: minutesAgo,
+                status_text: isOnline ? 'Online' : `Offline (${minutesAgo} min ago)`
+            }
+        });
+    }
+    catch (error) {
+        console.error('[getDeviceConnectivity Error]', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to fetch device connectivity',
+            error: error instanceof Error ? error.message : error
+        });
+    }
+});
+exports.getDeviceConnectivity = getDeviceConnectivity;

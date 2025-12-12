@@ -125,10 +125,10 @@ const saveNightReflectorEvent = (device_id, event_type, payload) => __awaiter(vo
     try {
         // Use lowercase 'on'/'off' to match the database enum
         const status = event_type === 'dark_detected' ? 'on' : 'off';
-        // Save to night_reflector_status table
-        yield (0, db_2.query)(`INSERT INTO night_reflector_status (device_id, status, timestamp) VALUES (?, ?, ?)`, [device_id, status, new Date()]);
+        // 1. Save to night_reflector_status table WITH payload
+        yield (0, db_2.query)(`INSERT INTO night_reflector_status (device_id, status, payload, timestamp) VALUES (?, ?, ?, ?)`, [device_id, status, JSON.stringify(payload || {}), new Date()]);
         console.log(formatLog('🌙', 'Night reflector event saved'));
-        // Log BOTH dark_detected and light_detected to sensor_log (NOT activity_log)
+        // 2. Log BOTH dark_detected and light_detected to sensor_log (NOT activity_log)
         // Use the actual payload from Arduino instead of hardcoding it
         const payloadToLog = payload || {
             led_status: event_type === 'dark_detected' ? 'ON' : 'OFF',

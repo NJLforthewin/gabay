@@ -26,6 +26,7 @@ const DashboardSensorCard: React.FC = () => {
   const [logs, setLogs] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [dataAgeMinutes, setDataAgeMinutes] = useState<number | null>(null);
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
@@ -49,6 +50,16 @@ const DashboardSensorCard: React.FC = () => {
         if(mounted) {
            const newLogs = Array.isArray(res?.data) ? res.data : [];
            setLogs(newLogs);
+           
+           // Calculate data age
+           if (newLogs && newLogs.length > 0) {
+             const latestTimestamp = newLogs[0]?.timestamp;
+             if (latestTimestamp) {
+               const ageMs = Date.now() - new Date(latestTimestamp).getTime();
+               const ageMins = Math.floor(ageMs / (1000 * 60));
+               setDataAgeMinutes(ageMins);
+             }
+           }
         }
       } finally {
         if(mounted) { setLoading(false); setRefreshing(false); }
@@ -59,7 +70,7 @@ const DashboardSensorCard: React.FC = () => {
     return () => { mounted = false; clearInterval(interval); };
   }, []);
 
-  const relevantLogs = logs?.filter(l => ['obstacle', 'vibration', 'button_press', 'light_detected'].includes(l.event_type)) || [];
+  const relevantLogs = logs?.filter(l => ['obstacle', 'vibration', 'button_press', 'light_detected', 'dark_detected'].includes(l.event_type)) || [];
   const isMobile = windowSize.width <= 600;
   const isTablet = windowSize.width > 600 && windowSize.width < 1000;
   const shouldUseNativeScroll = isMobile || isTablet;
@@ -71,9 +82,26 @@ const DashboardSensorCard: React.FC = () => {
     let borderColor = '#007AFF';
     let text = log.event_type;
     
-    if(log.event_type === 'obstacle') { icon = <SettingsInputComponentIcon sx={{ color: '#FF9500' }} />; borderColor = '#FF9500'; text = `Obstacle: ${log.distance ?? '?'}cm`; } 
-    else if (log.event_type === 'vibration') { icon = <PhonelinkRingIcon sx={{ color: '#AF52DE' }} />; borderColor = '#AF52DE'; text = t('dashboard.vibrationDetected'); }
-    else if (log.event_type === 'light_detected') { icon = <HighlightIcon sx={{ color: '#FFD700' }} />; borderColor = '#FFD700'; text = '☀️ Daylight detected - Night Reflector disabled'; }
+    if(log.event_type === 'obstacle') { 
+      icon = <SettingsInputComponentIcon sx={{ color: '#FF9500' }} />; 
+      borderColor = '#FF9500'; 
+      text = `Obstacle: ${log.distance ?? '?'}cm`; 
+    } 
+    else if (log.event_type === 'vibration') { 
+      icon = <PhonelinkRingIcon sx={{ color: '#AF52DE' }} />; 
+      borderColor = '#AF52DE'; 
+      text = t('dashboard.vibrationDetected'); 
+    }
+    else if (log.event_type === 'dark_detected') { 
+      icon = <HighlightIcon sx={{ color: '#AF52DE' }} />; 
+      borderColor = '#AF52DE'; 
+      text = `🌙 Dark detected (LDR: ${log.payload?.ldr_value ?? '?'})`; 
+    }
+    else if (log.event_type === 'light_detected') { 
+      icon = <HighlightIcon sx={{ color: '#FFD700' }} />; 
+      borderColor = '#FFD700'; 
+      text = `☀️ Light detected (LDR: ${log.payload?.ldr_value ?? '?'})`; 
+    }
 
     return (
       <ListItem key={idx} sx={{ bgcolor: isDark ? 'rgba(255,255,255,0.05)' : '#F2F2F7', borderRadius: '12px', mb: 1, borderLeft: `4px solid ${borderColor}` }}>
@@ -128,6 +156,12 @@ const DashboardSensorCard: React.FC = () => {
         </Box>
         <Typography variant="h6" fontWeight="600" color={isDark ? '#FFF' : 'text.secondary'}>{t('dashboard.sensorLog')}</Typography>
       </Stack>
+      
+      {dataAgeMinutes !== null && dataAgeMinutes > 5 && (
+        <Typography variant="caption" color="warning.main" sx={{ mb: 1, display: 'block' }}>
+          ⚠️ Last update: {dataAgeMinutes} minutes ago
+        </Typography>
+      )}
 
       <Box sx={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}>
         {shouldUseNativeScroll ? (

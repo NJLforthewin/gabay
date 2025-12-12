@@ -24,6 +24,8 @@ router.get('/sensor', authMiddleware_1.authenticateToken, dashboardController_3.
 // New: User activity endpoints for Recent Activity card
 router.get('/user-activity-summary', authMiddleware_1.authenticateToken, dashboardController_2.getUserActivitySummary);
 router.get('/user-activity', authMiddleware_1.authenticateToken, dashboardController_2.getUserActivityLog);
+// New: Device connectivity status endpoint
+router.get('/device-connectivity', authMiddleware_1.authenticateToken, dashboardController_3.getDeviceConnectivity);
 const locationController_1 = require("../controllers/locationController");
 const dashboardController_4 = require("../controllers/dashboardController");
 // New: Allow fetching device info for any deviceId (admin/flexible)

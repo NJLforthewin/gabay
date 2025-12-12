@@ -31,7 +31,8 @@ import {
   getActivityLog,
   getLocationData,
   getSensorLog,
-  getObstacleStatus
+  getObstacleStatus,
+  getDeviceConnectivity
 } from '../controllers/dashboardController';
 
 router.get('/emergency', authenticateToken, getEmergencyStatus);
@@ -46,6 +47,9 @@ router.get('/sensor', authenticateToken, getSensorLog);
 // New: User activity endpoints for Recent Activity card
 router.get('/user-activity-summary', authenticateToken, getUserActivitySummary);
 router.get('/user-activity', authenticateToken, getUserActivityLog);
+
+// New: Device connectivity status endpoint
+router.get('/device-connectivity', authenticateToken, getDeviceConnectivity);
 
 
 import { getDeviceInfo, getDeviceInfoById } from '../controllers/locationController';
