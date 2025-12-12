@@ -45,10 +45,8 @@ const DashboardEmergencyCard: React.FC = () => {
 
   const emer = data?.status ? data : null;
   const status = emer ? 'EMERGENCY!' : null;
-  const eventType = emer?.event_type || null;
   const minutesAgo = emer?.minutes_ago ?? null;
   const location = emer?.location || null;
-  const timestamp = emer?.timestamp || null;
   
   const isAlert = status !== null;
 
