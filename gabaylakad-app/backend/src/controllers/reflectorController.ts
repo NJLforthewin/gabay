@@ -93,8 +93,9 @@ export const deleteReflector = async (req: AuthRequest, res: Response) => {
  * Called from /api/activity endpoint when Arduino sends night reflector events
  * 
  * Logic:
- * - dark_detected: Saved to night_reflector_status table (LED ON)
- * - light_detected: Saved to night_reflector_status table + logged to activity_log (LED OFF - state change)
+ * - Check if status has CHANGED from the last recorded status
+ * - Only insert to night_reflector_status and sensor_log if status is DIFFERENT
+ * - Prevents database bloat from duplicate consecutive events
  */
 export const saveNightReflectorEvent = async (
     device_id: number,
@@ -103,18 +104,34 @@ export const saveNightReflectorEvent = async (
 ) => {
     try {
         // Use lowercase 'on'/'off' to match the database enum
-        const status = event_type === 'dark_detected' ? 'on' : 'off';
+        const currentStatus = event_type === 'dark_detected' ? 'on' : 'off';
         
-        // 1. Save to night_reflector_status table WITH payload
-        await dbQuery(
-            `INSERT INTO night_reflector_status (device_id, status, payload, timestamp) VALUES (?, ?, ?, ?)`,
-            [device_id, status, JSON.stringify(payload || {}), new Date()]
+        // 1. Get the last recorded status for this device
+        const [lastRecords] = await dbQuery(
+            `SELECT status FROM night_reflector_status WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`,
+            [device_id]
         );
         
-        console.log(formatLog('🌙', 'Night reflector event saved'));
+        const lastRecord = lastRecords as any[];
+        const lastStatus = lastRecord && lastRecord.length > 0 ? lastRecord[0]?.status : null;
         
-        // 2. Log BOTH dark_detected and light_detected to sensor_log (NOT activity_log)
-        // Use the actual payload from Arduino instead of hardcoding it
+        // 2. Check if status has CHANGED
+        const hasStatusChanged = lastStatus !== currentStatus;
+        
+        if (!hasStatusChanged) {
+            console.log(formatLog('🌙', `Night reflector status unchanged (${currentStatus}) - skipped insert`));
+            return true; // No action needed, but still return success
+        }
+        
+        // 3. Status has changed - INSERT to both tables
+        await dbQuery(
+            `INSERT INTO night_reflector_status (device_id, status, timestamp) VALUES (?, ?, ?)`,
+            [device_id, currentStatus, new Date()]
+        );
+        
+        console.log(formatLog('🌙', `Night reflector status changed to ${currentStatus}`));
+        
+        // 4. Log the state change to sensor_log
         const payloadToLog = payload || { 
             led_status: event_type === 'dark_detected' ? 'ON' : 'OFF',
             brightness_level: event_type === 'dark_detected' ? 'low' : 'high'
@@ -124,7 +141,7 @@ export const saveNightReflectorEvent = async (
             `INSERT INTO sensor_log (device_id, sensor_type, sensor_value, timestamp) VALUES (?, ?, ?, ?)`,
             [device_id, event_type, JSON.stringify(payloadToLog), new Date()]
         );
-        console.log(formatLog('📡', 'Night reflector event logged to sensor_log'));
+        console.log(formatLog('📡', `Night reflector state change logged to sensor_log`));
         
         return true;
     } catch (error) {

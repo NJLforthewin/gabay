@@ -211,26 +211,40 @@ export const getActivityLogs = async (req: AuthRequest, res: Response) => {
         // ✅ CONDITIONALLY save to database - SEPARATED BY EVENT TYPE
         let activityId = null;
         if (shouldSave) {
-            // Define sensor event types that should go to sensor_log
-            const sensorEventTypes = ['obstacle', 'vibration', 'button_press', 'gsm_status', 'water_detected', 'dark_detected', 'light_detected'];
-            const isUserMovement = !sensorEventTypes.includes(event_type);
-            
-            if (isUserMovement) {
-                // User movement events (walking, idle, error, running) go to activity_log
-                const [result] = await dbQuery(
-                    `INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`,
-                    [device_id, event_type, typeof payload === 'string' ? payload : JSON.stringify(payload || {}), new Date()]
-                );
-                activityId = (result as ResultSetHeader).insertId;
-                console.log(formatLog('✓', 'User movement activity saved'));
+            // Special handling for panic_button - save to emergency_log instead
+            if (event_type === 'panic_button') {
+                try {
+                    const [result] = await dbQuery(
+                        `INSERT INTO emergency_log (device_id, event_type, status, triggered_by, timestamp) VALUES (?, ?, ?, ?, ?)`,
+                        [device_id, 'panic_button', 'active', 'device', new Date()]
+                    );
+                    activityId = (result as ResultSetHeader).insertId;
+                    console.log(formatLog('🚨', 'Panic button saved to emergency_log'));
+                } catch (error) {
+                    console.error(formatLog('⚠️', 'Failed to save panic_button to emergency_log'));
+                }
             } else {
-                // Sensor events (obstacle, dark_detected, light_detected, etc) go to sensor_log
-                const [result] = await dbQuery(
-                    `INSERT INTO sensor_log (device_id, sensor_type, sensor_value, timestamp) VALUES (?, ?, ?, ?)`,
-                    [device_id, event_type, JSON.stringify(payload || {}), new Date()]
-                );
-                activityId = (result as ResultSetHeader).insertId;
-                console.log(formatLog('✓', 'Sensor event saved'));
+                // Define sensor event types that should go to sensor_log
+                const sensorEventTypes = ['obstacle', 'vibration', 'button_press', 'gsm_status', 'water_detected', 'dark_detected', 'light_detected'];
+                const isUserMovement = !sensorEventTypes.includes(event_type);
+                
+                if (isUserMovement) {
+                    // User movement events (walking, idle, error, running) go to activity_log
+                    const [result] = await dbQuery(
+                        `INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`,
+                        [device_id, event_type, typeof payload === 'string' ? payload : JSON.stringify(payload || {}), new Date()]
+                    );
+                    activityId = (result as ResultSetHeader).insertId;
+                    console.log(formatLog('✓', 'User movement activity saved'));
+                } else {
+                    // Sensor events (obstacle, dark_detected, light_detected, etc) go to sensor_log
+                    const [result] = await dbQuery(
+                        `INSERT INTO sensor_log (device_id, sensor_type, sensor_value, timestamp) VALUES (?, ?, ?, ?)`,
+                        [device_id, event_type, JSON.stringify(payload || {}), new Date()]
+                    );
+                    activityId = (result as ResultSetHeader).insertId;
+                    console.log(formatLog('✓', 'Sensor event saved'));
+                }
             }
             
             // ✅ UPDATE DEVICE STATUS with sensor data for real-time tracking
