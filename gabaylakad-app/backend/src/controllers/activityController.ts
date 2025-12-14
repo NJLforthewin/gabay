@@ -171,10 +171,10 @@ export const getActivityLogs = async (req: AuthRequest, res: Response) => {
 
         const [deviceRows] = await dbQuery(
             'SELECT serial_number FROM device WHERE device_id = ?',
-            [device_id]
+            [device_id !== undefined ? device_id : null]
         );
         const deviceRowsArray = Array.isArray(deviceRows) ? deviceRows : [];
-        const serial_number = Array.isArray(deviceRowsArray) && deviceRowsArray.length > 0 ? deviceRowsArray[0].serial_number : null;
+        const serial_number = Array.isArray(deviceRowsArray) && deviceRowsArray.length > 0 ? (deviceRowsArray[0]?.serial_number || null) : null;
 
         // ✅ SMART FILTER: Debounce duplicate events
         const { shouldSave, reason, lastEventTime } = await shouldSaveActivity(

@@ -139,6 +139,26 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
             res.setHeader('X-Login-Error', msg);
             return res.status(401).json({ message: 'Please verify your email before logging in.', token: null });
         }
+        // Check if user account is deactivated
+        if (user.is_active === 0) {
+            const msg = 'User account deactivated';
+            res.setHeader('X-Login-Error', msg);
+            console.log(formatLog('⚠️', `Login blocked: User ${user.user_id} account deactivated`));
+            return res.status(403).json({
+                message: 'Your account has been deactivated. Please contact the administrator.',
+                token: null
+            });
+        }
+        // Check if user account is deleted (soft delete)
+        if (user.deleted_at !== null) {
+            const msg = 'User account deleted';
+            res.setHeader('X-Login-Error', msg);
+            console.log(formatLog('⚠️', `Login blocked: User ${user.user_id} account deleted on ${user.deleted_at}`));
+            return res.status(410).json({
+                message: 'Your account has been deleted. Contact administrator to restore within 30 days.',
+                token: null
+            });
+        }
         const isPasswordValid = yield bcrypt_1.default.compare(password, user.password);
         if (!isPasswordValid) {
             const msg = 'Invalid credentials';
@@ -186,7 +206,12 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
             });
             console.warn(`${warningTime} [WARN]: ⚠️ [server]: User account incomplete - device not configured`);
         }
-        const token = jsonwebtoken_1.default.sign({ userId: user.user_id, email: user.email }, process.env.JWT_SECRET || 'your_secret_key', { expiresIn: '10m' });
+        const token = jsonwebtoken_1.default.sign({
+            userId: user.user_id,
+            email: user.email,
+            userType: user.user_type || 'caregiver',
+            isSystemAdmin: user.is_system_admin || 0
+        }, process.env.JWT_SECRET || 'your_secret_key', { expiresIn: '10m' });
         const refreshToken = generateRefreshToken();
         yield (0, db_1.query)('UPDATE user SET refresh_token = ? WHERE user_id = ?', [refreshToken, user.user_id]);
         const hashedRefresh = hashRefreshToken(refreshToken);
@@ -200,7 +225,9 @@ const login = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
             refreshToken,
             deviceSerial,
             deviceId,
-            userId: user.user_id
+            userId: user.user_id,
+            userType: user.user_type || 'caregiver',
+            isSystemAdmin: user.is_system_admin || 0
         });
     }
     catch (error) {
@@ -233,7 +260,12 @@ const handleRefreshToken = (req, res) => __awaiter(void 0, void 0, void 0, funct
         const newHashedRefresh = hashRefreshToken(newRefreshToken);
         yield (0, redisHelpers_1.setSession)(`refresh:${newHashedRefresh}`, String(user.user_id), 30 * 24 * 60 * 60); // 30 days
         yield (0, redisHelpers_1.setSession)(`refresh:${hashedRefresh}`, '', 1);
-        const token = jsonwebtoken_1.default.sign({ userId: user.user_id, email: user.email }, process.env.JWT_SECRET || 'your_secret_key', { expiresIn: '10m' });
+        const token = jsonwebtoken_1.default.sign({
+            userId: user.user_id,
+            email: user.email,
+            userType: user.user_type || 'caregiver',
+            isSystemAdmin: user.is_system_admin || 0
+        }, process.env.JWT_SECRET || 'your_secret_key', { expiresIn: '10m' });
         return res.status(200).json({ token, refreshToken: newRefreshToken });
     }
     catch (error) {
@@ -274,12 +306,17 @@ const register = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
             }
         }
         // Check if serial number exists in database
-        const [deviceRows] = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
+        const [deviceRows] = yield (0, db_1.query)('SELECT device_id, is_active FROM device WHERE serial_number = ?', [serial_number]);
         if (!deviceRows || deviceRows.length === 0) {
             return res.status(404).json({ message: `Device with serial number ${serial_number} does not exist in the system.` });
         }
+        // CRITICAL: Check if device is activated by super admin
+        const deviceData = deviceRows[0];
+        if (!deviceData.is_active) {
+            return res.status(403).json({ message: 'This device has not been activated yet. Please contact the administrator to activate your device.' });
+        }
         // Check if serial number is already in use by a verified user
-        const deviceId = deviceRows[0].device_id;
+        const deviceId = deviceData.device_id;
         const [userRows] = yield (0, db_1.query)('SELECT user_id FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
         if (userRows && userRows.length > 0) {
             return res.status(409).json({ message: 'This device serial number is already in use by another account.' });

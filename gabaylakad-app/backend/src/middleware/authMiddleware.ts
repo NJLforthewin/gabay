@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import redisClient from "../utils/redisClient";
+import { query } from "../utils/db";
 
 export type AuthRequest = Request & {
     user?: any;
@@ -50,7 +51,7 @@ export const authenticateToken = async (
         });
     }
 
-    jwt.verify(token, secretKey, (err: any, user: any) => {
+    jwt.verify(token, secretKey, async (err: any, user: any) => {
         if (err) {
             const now = new Date().toLocaleString('en-US', {
                 year: 'numeric', month: '2-digit', day: '2-digit',
@@ -62,6 +63,51 @@ export const authenticateToken = async (
             });
         }
 
+        // Verify user has required fields
+        if (!user || !user.userId) {
+            const now = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.log(`${now} [WARN]: ❌ [server]: Invalid token payload - missing userId`);
+            return res.status(403).json({
+                message: "Unauthorized: Invalid token"
+            });
+        }
+
+        // Check if user account is still active and not deleted
+        try {
+            const [userRows] = await query('SELECT is_active, deleted_at FROM user WHERE user_id = ?', [user.userId]);
+            if (!userRows || userRows.length === 0) {
+                return res.status(404).json({ message: "User not found" });
+            }
+
+            const userData = userRows[0] as any;
+
+            // Check if user is deactivated
+            if (userData.is_active === 0) {
+                const now = new Date().toLocaleString('en-US', {
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+                });
+                console.log(`${now} [WARN]: ⚠️ [server]: Request from deactivated user ${user.userId}`);
+                return res.status(403).json({ message: "Account deactivated" });
+            }
+
+            // Check if user is deleted
+            if (userData.deleted_at !== null) {
+                const now = new Date().toLocaleString('en-US', {
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+                });
+                console.log(`${now} [WARN]: ⚠️ [server]: Request from deleted user ${user.userId}`);
+                return res.status(410).json({ message: "Account deleted" });
+            }
+        } catch (dbErr) {
+            console.error('Error checking user status:', dbErr);
+            return res.status(500).json({ message: "Internal server error" });
+        }
+
         req.user = user;
         const now = new Date().toLocaleString('en-US', {
             year: 'numeric', month: '2-digit', day: '2-digit',
@@ -70,7 +116,7 @@ export const authenticateToken = async (
         console.log(`${now} [INFO]: ✓ [server]: Request authenticated`);
 
         const newToken = jwt.sign(
-            { userId: user.userId, email: user.email },
+            { userId: user.userId, email: user.email, userType: user.userType, isSystemAdmin: user.isSystemAdmin },
             secretKey,
             { expiresIn: "10m" }
         );

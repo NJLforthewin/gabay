@@ -11,7 +11,10 @@ npm start
 cd "/c/Users/RYZEN 7/Desktop/redis"
 ./redis-server.exe
 
-cd gabaylakad-app/mobile
+cd admin-gabaylakad/frontend
+npm start
+
+cd admin-gabaylakad/backend
 npm start
 
 # In another terminal:

@@ -15,6 +15,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.checkRole = exports.authenticateToken = void 0;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const redisClient_1 = __importDefault(require("../utils/redisClient"));
+const db_1 = require("../utils/db");
 const secretKey = process.env.JWT_SECRET || "your_secret_key";
 const authenticateToken = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     const rawAuthHeader = req.headers["authorization"];
@@ -52,7 +53,7 @@ const authenticateToken = (req, res, next) => __awaiter(void 0, void 0, void 0, 
             message: "Internal server error",
         });
     }
-    jsonwebtoken_1.default.verify(token, secretKey, (err, user) => {
+    jsonwebtoken_1.default.verify(token, secretKey, (err, user) => __awaiter(void 0, void 0, void 0, function* () {
         if (err) {
             const now = new Date().toLocaleString('en-US', {
                 year: 'numeric', month: '2-digit', day: '2-digit',
@@ -63,16 +64,57 @@ const authenticateToken = (req, res, next) => __awaiter(void 0, void 0, void 0, 
                 message: "Unauthorized: Invalid or expired token"
             });
         }
+        // Verify user has required fields
+        if (!user || !user.userId) {
+            const now = new Date().toLocaleString('en-US', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+            });
+            console.log(`${now} [WARN]: ❌ [server]: Invalid token payload - missing userId`);
+            return res.status(403).json({
+                message: "Unauthorized: Invalid token"
+            });
+        }
+        // Check if user account is still active and not deleted
+        try {
+            const [userRows] = yield (0, db_1.query)('SELECT is_active, deleted_at FROM user WHERE user_id = ?', [user.userId]);
+            if (!userRows || userRows.length === 0) {
+                return res.status(404).json({ message: "User not found" });
+            }
+            const userData = userRows[0];
+            // Check if user is deactivated
+            if (userData.is_active === 0) {
+                const now = new Date().toLocaleString('en-US', {
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+                });
+                console.log(`${now} [WARN]: ⚠️ [server]: Request from deactivated user ${user.userId}`);
+                return res.status(403).json({ message: "Account deactivated" });
+            }
+            // Check if user is deleted
+            if (userData.deleted_at !== null) {
+                const now = new Date().toLocaleString('en-US', {
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+                });
+                console.log(`${now} [WARN]: ⚠️ [server]: Request from deleted user ${user.userId}`);
+                return res.status(410).json({ message: "Account deleted" });
+            }
+        }
+        catch (dbErr) {
+            console.error('Error checking user status:', dbErr);
+            return res.status(500).json({ message: "Internal server error" });
+        }
         req.user = user;
         const now = new Date().toLocaleString('en-US', {
             year: 'numeric', month: '2-digit', day: '2-digit',
             hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
         });
         console.log(`${now} [INFO]: ✓ [server]: Request authenticated`);
-        const newToken = jsonwebtoken_1.default.sign({ userId: user.userId, email: user.email }, secretKey, { expiresIn: "10m" });
+        const newToken = jsonwebtoken_1.default.sign({ userId: user.userId, email: user.email, userType: user.userType, isSystemAdmin: user.isSystemAdmin }, secretKey, { expiresIn: "10m" });
         res.setHeader("X-Refreshed-Token", newToken);
         next();
-    });
+    }));
 });
 exports.authenticateToken = authenticateToken;
 const checkRole = (roles) => {

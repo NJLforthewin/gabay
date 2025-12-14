@@ -9,7 +9,10 @@ import {
   createDevice,
   updateDevice,
   deleteDevice,
-  getDeviceBySerial
+  getDeviceBySerial,
+  receiveBatteryStatus,
+  receiveDeviceHealth,
+  getDeviceHealthHistory
 } from '../controllers/deviceController';
 import {
   getPowerStatus,
@@ -34,24 +37,25 @@ router.post('/auth', async (req: Request, res: Response) => {
 
         // Verify device exists in database
         console.log('[DEVICE-AUTH] Querying database...');
-        const result = await dbQuery(
-            'SELECT * FROM device WHERE device_id = ? AND serial_number = ?',
+        const [deviceRows] = await dbQuery(
+            'SELECT d.*, u.user_id FROM device d LEFT JOIN user u ON d.device_id = u.device_id WHERE d.device_id = ? AND d.serial_number = ?',
             [device_id, serial_number]
         );
-        console.log('[DEVICE-AUTH] Query result:', result);
-        
-        const rows = Array.isArray(result) ? result : (result as any)[0] || result.rows || [];
-        console.log('[DEVICE-AUTH] Extracted rows:', rows);
+        console.log('[DEVICE-AUTH] Query result:', deviceRows);
 
-        if (!rows || (rows as any[]).length === 0) {
+        if (!deviceRows || (deviceRows as any[]).length === 0) {
             return res.status(404).json({ 
                 error: 'Device not found or invalid credentials' 
             });
         }
 
+        const device = (deviceRows as any[])[0];
+        const userId = device.user_id || device_id; // Use user_id if available, otherwise use device_id as fallback
+
         // Generate JWT token for device (24 hour validity)
         const token = jwt.sign(
             { 
+                userId: userId,
                 deviceId: device_id, 
                 serial_number: serial_number,
                 type: 'device'
@@ -148,6 +152,17 @@ router.get('/:id', authenticateToken, getDeviceById);
 router.post('/', authenticateToken, createDevice);
 router.put('/:id', authenticateToken, updateDevice);
 router.delete('/:id', authenticateToken, deleteDevice);
+
+// ===== DEVICE HEALTH & BATTERY ENDPOINTS =====
+
+// POST /api/devices/battery-status - Arduino sends battery data (NO AUTH)
+router.post('/battery-status', receiveBatteryStatus);
+
+// POST /api/devices/health - Arduino sends health/heartbeat data (NO AUTH)
+router.post('/health', receiveDeviceHealth);
+
+// GET /api/devices/:deviceId/health-history - Admin dashboard retrieves health trends (AUTH)
+router.get('/:deviceId/health-history', authenticateToken, getDeviceHealthHistory);
 
 // Power Control Routes
 router.get('/power/status/:deviceId', authenticateToken, getPowerStatus);

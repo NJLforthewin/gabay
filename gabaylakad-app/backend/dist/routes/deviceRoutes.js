@@ -32,17 +32,18 @@ router.post('/auth', (req, res) => __awaiter(void 0, void 0, void 0, function* (
         }
         // Verify device exists in database
         console.log('[DEVICE-AUTH] Querying database...');
-        const result = yield (0, db_1.query)('SELECT * FROM device WHERE device_id = ? AND serial_number = ?', [device_id, serial_number]);
-        console.log('[DEVICE-AUTH] Query result:', result);
-        const rows = Array.isArray(result) ? result : result[0] || result.rows || [];
-        console.log('[DEVICE-AUTH] Extracted rows:', rows);
-        if (!rows || rows.length === 0) {
+        const [deviceRows] = yield (0, db_1.query)('SELECT d.*, u.user_id FROM device d LEFT JOIN user u ON d.device_id = u.device_id WHERE d.device_id = ? AND d.serial_number = ?', [device_id, serial_number]);
+        console.log('[DEVICE-AUTH] Query result:', deviceRows);
+        if (!deviceRows || deviceRows.length === 0) {
             return res.status(404).json({
                 error: 'Device not found or invalid credentials'
             });
         }
+        const device = deviceRows[0];
+        const userId = device.user_id || device_id; // Use user_id if available, otherwise use device_id as fallback
         // Generate JWT token for device (24 hour validity)
         const token = jsonwebtoken_1.default.sign({
+            userId: userId,
             deviceId: device_id,
             serial_number: serial_number,
             type: 'device'
@@ -123,6 +124,13 @@ router.get('/:id', authMiddleware_1.authenticateToken, deviceController_1.getDev
 router.post('/', authMiddleware_1.authenticateToken, deviceController_1.createDevice);
 router.put('/:id', authMiddleware_1.authenticateToken, deviceController_1.updateDevice);
 router.delete('/:id', authMiddleware_1.authenticateToken, deviceController_1.deleteDevice);
+// ===== DEVICE HEALTH & BATTERY ENDPOINTS =====
+// POST /api/devices/battery-status - Arduino sends battery data (NO AUTH)
+router.post('/battery-status', deviceController_1.receiveBatteryStatus);
+// POST /api/devices/health - Arduino sends health/heartbeat data (NO AUTH)
+router.post('/health', deviceController_1.receiveDeviceHealth);
+// GET /api/devices/:deviceId/health-history - Admin dashboard retrieves health trends (AUTH)
+router.get('/:deviceId/health-history', authMiddleware_1.authenticateToken, deviceController_1.getDeviceHealthHistory);
 // Power Control Routes
 router.get('/power/status/:deviceId', authMiddleware_1.authenticateToken, powerController_1.getPowerStatus);
 router.post('/power/toggle/:deviceId', authMiddleware_1.authenticateToken, powerController_1.togglePowerStatus);

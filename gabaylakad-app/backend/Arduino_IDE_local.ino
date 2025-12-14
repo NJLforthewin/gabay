@@ -19,6 +19,17 @@ const String PHONE_NUMBER = "+639610778738"; // <--- CHANGE THIS TO YOUR NUMBER
 const int DEVICE_ID = 118;
 const char* DEVICE_SERIAL = "050";
 
+// ================= BATTERY MONITORING CONFIG =================
+const int BATTERY_PIN = A3;           // ADC pin for battery voltage (ESP32 A3 = GPIO39)
+const float MAX_VOLTAGE = 4.2;        // 4.2V for fully charged Li-ion
+const float MIN_VOLTAGE = 3.0;        // 3.0V for battery critical
+const int ADC_MAX = 4095;             // 12-bit ADC on ESP32
+const unsigned long BATTERY_INTERVAL = 30000;  // Send battery every 30 seconds for testing (change to 300000 for 5 mins in production)
+const float BATTERY_CALIBRATION = 60.0;  // ⚠️ CALIBRATION MULTIPLIER: Adjusted for actual voltage divider
+                                         // Battery shows ADC=45 as 0.07V but actual is ~4.2V
+                                         // Multiplier: 4.2 / 0.07 = 60
+const unsigned long HEALTH_INTERVAL = 30000;    // Send health every 30 seconds
+
 // ================= GLOBAL SHARED VARIABLES =================
 volatile long sharedDistance = 0;
 volatile int sharedLDR = 0;
@@ -71,6 +82,9 @@ void checkPanicButton();
 void sendPanicSMS();
 void setupTimeSync();
 String getISO8601Timestamp();
+int readBatteryLevel();
+void sendBatteryStatus();
+void sendDeviceHealth();
 
 // ================= NTP TIME SYNCHRONIZATION =================
 /**
@@ -109,6 +123,136 @@ String getISO8601Timestamp() {
   char buffer[30];
   strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%SZ", timeinfo);
   return String(buffer);
+}
+
+// ================= BATTERY MONITORING =================
+/**
+ * Read battery level from ADC pin
+ * Returns: 0-100% battery percentage
+ * 
+ * Formula:
+ * 1. Read ADC value (0-4095 for 12-bit)
+ * 2. Convert to voltage (assuming voltage divider: actual_voltage = adc_reading / 4095 * 3.3 * 2)
+ * 3. Map voltage (3.0V = 0%, 4.2V = 100%)
+ * 4. Clamp to 0-100%
+ */
+int readBatteryLevel() {
+  int adcValue = analogRead(BATTERY_PIN);
+  
+  // Convert ADC reading to voltage
+  // ESP32 ADC reads 0-4095 for 0-3.3V
+  // If using voltage divider (R1=10k, R2=10k), multiply by 2 to get actual battery voltage
+  float voltage = (adcValue / (float)ADC_MAX) * 3.3 * 2.0 * BATTERY_CALIBRATION;
+  
+  // Debug: Print raw values (comment out after tuning)
+  Serial.printf("[BATTERY-DEBUG] ADC=%d, Voltage=%.2fV\n", adcValue, voltage);
+  
+  // Clamp voltage to valid range
+  if (voltage > MAX_VOLTAGE) voltage = MAX_VOLTAGE;
+  if (voltage < MIN_VOLTAGE) voltage = MIN_VOLTAGE;
+  
+  // Convert voltage to percentage
+  float percentage = ((voltage - MIN_VOLTAGE) / (MAX_VOLTAGE - MIN_VOLTAGE)) * 100.0;
+  
+  // Ensure result is within 0-100%
+  if (percentage > 100) percentage = 100;
+  if (percentage < 0) percentage = 0;
+  
+  return (int)percentage;
+}
+
+/**
+ * Send battery status to backend
+ * Called every 5 minutes
+ * Endpoint: POST /api/devices/battery-status
+ */
+void sendBatteryStatus() {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("[BATTERY] WiFi not connected - skipping");
+    return;
+  }
+  
+  int batteryLevel = readBatteryLevel();
+  bool isCharging = false;  // TODO: Add charging detection pin if available
+  
+  WiFiClient client;
+  HTTPClient http;
+  http.begin(client, String(serverUrl) + "/api/devices/battery-status");
+  http.addHeader("Content-Type", "application/json");
+  
+  StaticJsonDocument<200> doc;
+  doc["device_id"] = DEVICE_ID;
+  doc["serial_number"] = DEVICE_SERIAL;
+  doc["battery_level"] = batteryLevel;
+  doc["is_charging"] = isCharging;
+  doc["timestamp"] = getISO8601Timestamp();
+  
+  String body;
+  serializeJson(doc, body);
+  
+  int code = http.POST(body);
+  if (code == 200 || code == 201) {
+    Serial.print("[BATTERY] ✓ Status sent: ");
+    Serial.print(batteryLevel);
+    Serial.println("%");
+  } else {
+    Serial.print("[BATTERY] ✗ Send failed (HTTP ");
+    Serial.print(code);
+    Serial.println(")");
+  }
+  
+  http.end();
+}
+
+// ================= DEVICE HEALTH HEARTBEAT =================
+/**
+ * Send device health status to backend
+ * Called every 30 seconds
+ * Endpoint: POST /api/devices/health
+ * 
+ * Sends:
+ * - WiFi RSSI (signal strength in dBm)
+ * - GPS satellite count
+ * - Device uptime
+ * - Free RAM
+ */
+void sendDeviceHealth() {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("[HEALTH] WiFi not connected - skipping");
+    return;
+  }
+  
+  WiFiClient client;
+  HTTPClient http;
+  http.begin(client, String(serverUrl) + "/api/devices/health");
+  http.addHeader("Content-Type", "application/json");
+  
+  StaticJsonDocument<250> doc;
+  doc["device_id"] = DEVICE_ID;
+  doc["serial_number"] = DEVICE_SERIAL;
+  doc["wifi_rssi"] = WiFi.RSSI();                // WiFi signal strength (-30 excellent to -90 poor)
+  doc["gps_satellites"] = gps.satellites.value(); // GPS satellite count
+  doc["free_ram"] = ESP.getFreeHeap();            // Free RAM in bytes
+  doc["uptime_seconds"] = millis() / 1000;        // Device uptime in seconds
+  doc["timestamp"] = getISO8601Timestamp();
+  
+  String body;
+  serializeJson(doc, body);
+  
+  int code = http.POST(body);
+  if (code == 200 || code == 201) {
+    Serial.print("[HEALTH] ✓ Heartbeat sent | WiFi: ");
+    Serial.print(WiFi.RSSI());
+    Serial.print(" dBm | GPS: ");
+    Serial.print(gps.satellites.value());
+    Serial.println(" sats");
+  } else {
+    Serial.print("[HEALTH] ✗ Send failed (HTTP ");
+    Serial.print(code);
+    Serial.println(")");
+  }
+  
+  http.end();
 }
 
 void setup() {
@@ -285,6 +429,8 @@ void networkLoop(void * pvParameters) {
   unsigned long lastLocationSend = 0;
   unsigned long lastObstacleSend = 0;
   unsigned long lastNightSend = 0;
+  unsigned long lastBatterySend = 0;    // NEW: Battery send timer
+  unsigned long lastHealthSend = 0;     // NEW: Health heartbeat timer
   
   float lastReportedDist = 0;
   String lastNightState = "";
@@ -342,6 +488,18 @@ void networkLoop(void * pvParameters) {
     }
 
     unsigned long currentMillis = millis();
+
+    // ===== SEND BATTERY STATUS (every 5 minutes) =====
+    if (currentMillis - lastBatterySend > BATTERY_INTERVAL) {
+      sendBatteryStatus();
+      lastBatterySend = currentMillis;
+    }
+
+    // ===== SEND DEVICE HEALTH HEARTBEAT (every 30 seconds) =====
+    if (currentMillis - lastHealthSend > HEALTH_INTERVAL) {
+      sendDeviceHealth();
+      lastHealthSend = currentMillis;
+    }
 
     // SEND LOCATION - Only if GPS recently valid
     unsigned long timeSinceLastGPS = currentMillis - lastGPSValidTime;

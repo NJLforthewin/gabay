@@ -59,7 +59,8 @@ const allowedOrigins = [
     process.env.FRONTEND_ORIGIN || 'http://localhost:3000',
     'https://gabaylakad.online',
     'https://www.gabaylakad.online',
-    'http://localhost:3000' // Development
+    'http://localhost:3000',
+    'http://localhost:3001' // Development - Admin frontend
 ];
 app.use((0, cors_1.default)({
     origin: (origin, callback) => {

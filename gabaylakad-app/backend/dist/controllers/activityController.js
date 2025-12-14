@@ -136,6 +136,7 @@ const getActivityLogs = (req, res) => __awaiter(void 0, void 0, void 0, function
 });
 exports.getActivityLogs = getActivityLogs;
 const createActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
     try {
         const { device_id, event_type, payload } = req.body;
         if (!device_id || !event_type) {
@@ -156,9 +157,9 @@ const createActivityLog = (req, res) => __awaiter(void 0, void 0, void 0, functi
                 device_id
             });
         }
-        const [deviceRows] = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [device_id]);
+        const [deviceRows] = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [device_id !== undefined ? device_id : null]);
         const deviceRowsArray = Array.isArray(deviceRows) ? deviceRows : [];
-        const serial_number = Array.isArray(deviceRowsArray) && deviceRowsArray.length > 0 ? deviceRowsArray[0].serial_number : null;
+        const serial_number = Array.isArray(deviceRowsArray) && deviceRowsArray.length > 0 ? (((_a = deviceRowsArray[0]) === null || _a === void 0 ? void 0 : _a.serial_number) || null) : null;
         // ✅ SMART FILTER: Debounce duplicate events
         const { shouldSave, reason, lastEventTime } = yield (0, smartFilters_1.shouldSaveActivity)(device_id, event_type);
         if (!shouldSave) {
