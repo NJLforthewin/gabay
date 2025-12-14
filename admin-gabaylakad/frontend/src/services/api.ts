@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE = 'http://localhost:5001/api/admin';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api/admin';
 
 export const createApiClient = (token: string | null) => {
   return axios.create({

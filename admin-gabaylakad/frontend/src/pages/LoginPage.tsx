@@ -19,7 +19,8 @@ const LoginPage: React.FC = () => {
 
     try {
       // Call the admin backend login endpoint
-      const response = await axios.post('http://localhost:5001/api/admin/login', {
+      const loginUrl = import.meta.env.VITE_API_LOGIN_URL || 'http://localhost:5001/api/admin/login';
+      const response = await axios.post(loginUrl, {
         username,
         password
       });
