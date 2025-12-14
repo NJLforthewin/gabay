@@ -5,10 +5,10 @@ let pool: Pool | null = null;
 
 export async function initializeDatabase() {
     pool = mysql.createPool({
-        host: process.env.DB_HOST || 'localhost',
-        user: process.env.DB_USER || 'root',
-        password: process.env.DB_PASSWORD || '',
-        database: process.env.DB_NAME || 'test',
+        host: process.env.DB_HOST || '153.92.15.31',
+        user: process.env.DB_USER || 'u875409848_sancija',
+        password: process.env.DB_PASSWORD || 'F7p|CEkY*bgh',
+        database: process.env.DB_NAME || 'u875409848_sancija',
         port: parseInt(process.env.DB_PORT || '3306'),
         waitForConnections: true,
         connectionLimit: 10,
