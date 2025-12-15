@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 
+// Explicitly extend the Express Request interface
 export interface AuthRequest extends Request {
     user?: {
         userId: number | string;
@@ -11,7 +12,8 @@ export interface AuthRequest extends Request {
 }
 
 export const authenticateToken = (req: AuthRequest, res: Response, next: NextFunction) => {
-    const authHeader = req.headers['authorization'];
+    // Cast to string safely to avoid type errors if headers are undefined
+    const authHeader = req.headers['authorization'] as string | undefined;
     const token = authHeader && authHeader.split(' ')[1];
 
     if (!token) {

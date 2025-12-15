@@ -1,5 +1,5 @@
 import mysql from 'mysql2/promise';
-import { Pool, Connection } from 'mysql2/promise';
+import { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 
 let pool: Pool | null = null;
 
@@ -37,18 +37,10 @@ export async function query(sql: string, values?: any[]): Promise<any> {
 }
 
 /**
- * Transaction wrapper for safe multi-step admin operations
- * Automatically rolls back on error, commits on success
- * 
- * Example:
- * await transaction(async (conn) => {
- *   const user = await conn.query('SELECT * FROM user WHERE user_id = ?', [userId]);
- *   if (!user[0].length) throw new Error('User not found');
- *   await conn.query('UPDATE user SET is_verified = 1 WHERE user_id = ?', [userId]);
- * }, 'Failed to verify user');
+ * Transaction wrapper using PoolConnection
  */
 export async function transaction<T>(
-    callback: (connection: Connection) => Promise<T>,
+    callback: (connection: PoolConnection) => Promise<T>, // CHANGED FROM Connection TO PoolConnection
     errorMessage: string = 'Transaction failed'
 ): Promise<T> {
     if (!pool) throw new Error('Database not initialized');
@@ -70,23 +62,15 @@ export async function transaction<T>(
             await connection.rollback();
             console.error(`⚠️ [admin-transaction] Rolled back due to: ${rollbackError}`);
         } catch (rbError) {
-            console.warn(`⚠️ [admin-transaction] Rollback error (connection may be closed):`, rbError instanceof Error ? rbError.message : String(rbError));
+            console.warn(`⚠️ [admin-transaction] Rollback error:`, rbError instanceof Error ? rbError.message : String(rbError));
         }
         throw new Error(`${errorMessage}: ${rollbackError}`);
     } finally {
-        try {
-            if (connection) {
-                connection.release();
-            }
-        } catch (releaseError) {
-            console.warn('[admin-transaction] Release error:', releaseError instanceof Error ? releaseError.message : String(releaseError));
-        }
+        connection.release();
     }
 }
 
-/**
- * Get device details for validation before operations
- */
+// Keep the rest of your helper functions (getDeviceDetails, etc.) as they are...
 export async function getDeviceDetails(deviceId: string | number): Promise<any | null> {
     try {
         const [rows] = await query('SELECT * FROM device WHERE device_id = ?', [deviceId]);
@@ -97,9 +81,6 @@ export async function getDeviceDetails(deviceId: string | number): Promise<any |
     }
 }
 
-/**
- * Get user details for validation before operations
- */
 export async function getUserDetails(userId: string | number): Promise<any | null> {
     try {
         const [rows] = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
@@ -110,9 +91,6 @@ export async function getUserDetails(userId: string | number): Promise<any | nul
     }
 }
 
-/**
- * Check if device has active verified users
- */
 export async function getDeviceActiveUsers(deviceId: string | number): Promise<any[]> {
     try {
         const [rows] = await query('SELECT user_id, email, name, is_verified FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
@@ -123,9 +101,6 @@ export async function getDeviceActiveUsers(deviceId: string | number): Promise<a
     }
 }
 
-/**
- * Check if device is already assigned to a different user
- */
 export async function isDeviceInUse(deviceId: string | number, excludeUserId?: number): Promise<boolean> {
     try {
         let sql = 'SELECT COUNT(*) as count FROM user WHERE device_id = ? AND is_verified = 1';
@@ -145,4 +120,3 @@ export async function isDeviceInUse(deviceId: string | number, excludeUserId?: n
 }
 
 export default pool;
-
