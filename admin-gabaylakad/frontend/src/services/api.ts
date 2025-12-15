@@ -1,8 +1,16 @@
 /// <reference types="vite/client" />
 import axios from 'axios';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api/admin';
+// HARDCODED FALLBACK: If .env fails, use this production URL
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://gabay-admin-backend.onrender.com/api/admin';
 
+// Public client for Login (No Token)
+const publicClient = axios.create({
+  baseURL: API_BASE,
+  headers: { 'Content-Type': 'application/json' }
+});
+
+// Private client factory
 export const createApiClient = (token: string | null) => {
   return axios.create({
     baseURL: API_BASE,
@@ -13,6 +21,14 @@ export const createApiClient = (token: string | null) => {
   });
 };
 
+// Auth endpoints (Login)
+export const authApi = {
+  // This automatically appends '/login' to API_BASE
+  // Resulting URL: https://gabay-admin-backend.onrender.com/api/admin/login
+  login: (credentials: { username: string; password: string }) => 
+    publicClient.post('/login', credentials) 
+};
+
 // Device endpoints
 export const deviceApi = {
   listDevices: (token: string) => createApiClient(token).get('/devices'),
@@ -20,7 +36,6 @@ export const deviceApi = {
   getDeviceStatus: (token: string, deviceId: string) => createApiClient(token).get(`/devices/${deviceId}`),
   activateDevice: (token: string, deviceId: string) => createApiClient(token).post(`/devices/${deviceId}/activate`),
   deactivateDevice: (token: string, deviceId: string) => createApiClient(token).post(`/devices/${deviceId}/deactivate`),
-  // NEW: Device health endpoints
   getDeviceHealth: (token: string, deviceId: string) => createApiClient(token).get(`/devices/${deviceId}/health`),
   getDeviceHealthHistory: (token: string, deviceId: string, hours = 24) => createApiClient(token).get(`/devices/${deviceId}/health-history?hours=${hours}`),
   getDeviceAlerts: (token: string, deviceId: string, limit = 20) => createApiClient(token).get(`/devices/${deviceId}/alerts?limit=${limit}`),
