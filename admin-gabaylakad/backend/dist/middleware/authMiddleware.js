@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.requireAdmin = exports.authenticateToken = void 0;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const authenticateToken = (req, res, next) => {
+    // 2. Cast headers safely
     const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1];
     if (!token) {
@@ -31,14 +32,11 @@ const authenticateToken = (req, res, next) => {
 exports.authenticateToken = authenticateToken;
 const requireAdmin = (req, res, next) => {
     if (!req.user) {
-        console.log(`❌ [auth] No user object found in request for ${req.method} ${req.path}`);
         return res.status(401).json({ message: 'Authentication required' });
     }
     if (req.user.userType !== 'super_admin' || !req.user.isSystemAdmin) {
-        console.log(`❌ [auth] Admin access denied - user ${req.user.userId} is ${req.user.userType} (isSystemAdmin: ${req.user.isSystemAdmin})`);
         return res.status(403).json({ message: 'Admin access required' });
     }
-    console.log(`✓ [auth] Admin access granted for user ${req.user.userId} - ${req.method} ${req.path}`);
     next();
 };
 exports.requireAdmin = requireAdmin;

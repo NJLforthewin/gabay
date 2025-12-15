@@ -4,7 +4,7 @@
   "description": "Admin dashboard backend API",
   "main": "dist/app.js",
   "scripts": {
-    "build": "tsc || true",
+    "build": "tsc",
     "start": "node dist/app.js",
     "dev": "ts-node src/app.ts"
   },
@@ -15,9 +15,7 @@
     "express": "^4.17.1",
     "jsonwebtoken": "^9.0.0",
     "mysql2": "^3.4.0",
-    "redis": "^4.6.0"
-  },
-  "devDependencies": {
+    "redis": "^4.6.0",
     "@types/bcrypt": "^5.0.2",
     "@types/cors": "^2.8.19",
     "@types/express": "^4.17.25",

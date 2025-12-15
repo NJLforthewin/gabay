@@ -28,7 +28,7 @@ const adminLogin = (req, res) => {
             email: 'admin@gabaylakad.local',
             userType: 'super_admin',
             isSystemAdmin: 1
-        }, process.env.JWT_SECRET || 'your_secret_key', { expiresIn: '24h' });
+        }, process.env.JWT_SECRET || '74a72d5ce25b42f476ffc131749119e3ba4a0640cbba03ad399e48e97a772a1b', { expiresIn: '24h' });
         const user = {
             userId: '001',
             username: 'admin',

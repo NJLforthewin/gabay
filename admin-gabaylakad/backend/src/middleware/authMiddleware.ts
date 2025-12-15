@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 
-// Explicitly extend the Express Request interface
+// 1. EXTEND the standard Request interface
 export interface AuthRequest extends Request {
     user?: {
         userId: number | string;
@@ -12,7 +12,7 @@ export interface AuthRequest extends Request {
 }
 
 export const authenticateToken = (req: AuthRequest, res: Response, next: NextFunction) => {
-    // Cast to string safely to avoid type errors if headers are undefined
+    // 2. Cast headers safely
     const authHeader = req.headers['authorization'] as string | undefined;
     const token = authHeader && authHeader.split(' ')[1];
 
@@ -39,15 +39,12 @@ export const authenticateToken = (req: AuthRequest, res: Response, next: NextFun
 
 export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction) => {
     if (!req.user) {
-        console.log(`❌ [auth] No user object found in request for ${req.method} ${req.path}`);
         return res.status(401).json({ message: 'Authentication required' });
     }
 
     if (req.user.userType !== 'super_admin' || !req.user.isSystemAdmin) {
-        console.log(`❌ [auth] Admin access denied - user ${req.user.userId} is ${req.user.userType} (isSystemAdmin: ${req.user.isSystemAdmin})`);
         return res.status(403).json({ message: 'Admin access required' });
     }
     
-    console.log(`✓ [auth] Admin access granted for user ${req.user.userId} - ${req.method} ${req.path}`);
     next();
 };

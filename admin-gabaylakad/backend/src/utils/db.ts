@@ -4,21 +4,27 @@ import { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/pro
 let pool: Pool | null = null;
 
 export async function initializeDatabase() {
+    // Security Check: Fail if credentials are missing
+    if (!process.env.DB_HOST || !process.env.DB_USER || !process.env.DB_PASSWORD) {
+        throw new Error('❌ Database credentials missing! Check your .env file or Render Environment Variables.');
+    }
+
     pool = mysql.createPool({
-        host: process.env.DB_HOST || '153.92.15.31',
-        user: process.env.DB_USER || 'u875409848_sancija',
-        password: process.env.DB_PASSWORD || 'F7p|CEkY*bgh',
-        database: process.env.DB_NAME || 'u875409848_sancija',
+        host: process.env.DB_HOST,
+        user: process.env.DB_USER,
+        password: process.env.DB_PASSWORD,
+        database: process.env.DB_NAME,
         port: parseInt(process.env.DB_PORT || '3306'),
         waitForConnections: true,
         connectionLimit: 10,
         queueLimit: 0,
+        // Required for many remote database connections (like Hostinger -> Render)
         ssl: { rejectUnauthorized: false }
     });
 
     try {
         const connection = await pool.getConnection();
-        console.log('✓ [admin] Database pool initialized');
+        console.log('✓ [admin] Database pool initialized successfully');
         connection.release();
     } catch (error) {
         console.error('❌ [admin] Database connection failed:', error);
@@ -26,6 +32,9 @@ export async function initializeDatabase() {
     }
 }
 
+/**
+ * General query wrapper
+ */
 export async function query(sql: string, values?: any[]): Promise<any> {
     if (!pool) throw new Error('Database not initialized. Call initializeDatabase() first.');
     try {
@@ -38,9 +47,10 @@ export async function query(sql: string, values?: any[]): Promise<any> {
 
 /**
  * Transaction wrapper using PoolConnection
+ * Automatically handles commit/rollback and connection release
  */
 export async function transaction<T>(
-    callback: (connection: PoolConnection) => Promise<T>, // CHANGED FROM Connection TO PoolConnection
+    callback: (connection: PoolConnection) => Promise<T>,
     errorMessage: string = 'Transaction failed'
 ): Promise<T> {
     if (!pool) throw new Error('Database not initialized');
@@ -70,7 +80,10 @@ export async function transaction<T>(
     }
 }
 
-// Keep the rest of your helper functions (getDeviceDetails, etc.) as they are...
+// ==========================================
+// Helper Functions for Validation
+// ==========================================
+
 export async function getDeviceDetails(deviceId: string | number): Promise<any | null> {
     try {
         const [rows] = await query('SELECT * FROM device WHERE device_id = ?', [deviceId]);
