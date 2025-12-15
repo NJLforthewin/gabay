@@ -41,7 +41,7 @@ async function startServer() {
             console.log(`⚡ [admin] Server running on port ${PORT}`);
             const env = process.env.NODE_ENV || 'development';
             const baseUrl = env === 'production' 
-                ? 'https://gabay-admin-backend.onrender.com'
+                ? 'https://admin-backend-gabay.onrender.com'
                 : `http://localhost:${PORT}`;
             console.log(`📋 [admin] Admin routes at ${baseUrl}/api/admin`);
         });
