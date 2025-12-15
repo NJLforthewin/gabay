@@ -12,19 +12,14 @@ const ArchivedUsersPage: React.FC = () => {
     setLoading(true);
     setError('');
     try {
-      console.log('[Admin] Fetching archived users with token:', token);
       const response = await userApi.listUsers(token!);
-      console.log('[Admin] Users response:', response.data);
       
       if (response.data && response.data.users) {
         setUsers(response.data.users);
-        console.log('[Admin] Users set:', response.data.users.length, 'users');
       } else {
-        console.warn('[Admin] No users in response:', response.data);
         setUsers([]);
       }
     } catch (err: any) {
-      console.error('[Admin] Error fetching users:', err);
       const errorMsg = err.response?.data?.message || err.message || 'Failed to fetch users';
       setError(errorMsg);
       setUsers([]);
@@ -36,7 +31,6 @@ const ArchivedUsersPage: React.FC = () => {
   const handleRestore = async (userId: string) => {
     if(!window.confirm('CONFIRM: Restore this user account?')) return;
     try {
-      console.log('[Admin] Restoring user:', userId);
       await userApi.restoreUser(token!, userId);
       setError('User restored successfully');
       fetchUsers();
@@ -51,7 +45,6 @@ const ArchivedUsersPage: React.FC = () => {
     if (userInput !== confirmText) return;
 
     try {
-      console.log('[Admin] Permanently deleting user:', userId);
       await userApi.permanentlyDeleteUser(token!, userId);
       setError('User permanently deleted');
       fetchUsers();

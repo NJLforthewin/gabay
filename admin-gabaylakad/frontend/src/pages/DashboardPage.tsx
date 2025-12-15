@@ -17,16 +17,11 @@ const DashboardPage: React.FC = () => {
     setLoading(true);
     setError('');
     try {
-      console.log('[Dashboard] Fetching stats with token:', token);
       const [devicesRes, usersRes, overviewRes] = await Promise.all([
         deviceApi.listDevices(token!),
         userApi.getUserStats(token!),
         systemApi.getOverview(token!)
       ]);
-
-      console.log('[Dashboard] Devices response:', devicesRes.data);
-      console.log('[Dashboard] Users response:', usersRes.data);
-      console.log('[Dashboard] Overview response:', overviewRes.data);
 
       const deviceList = devicesRes.data?.devices || [];
       setDevices(deviceList);
@@ -45,10 +40,8 @@ const DashboardPage: React.FC = () => {
           archived_users: overviewRes.data?.overview?.users?.archived_users || 0
         }
       };
-      console.log('[Dashboard] Combined stats:', combinedStats);
       setStats(combinedStats);
     } catch (err: any) {
-      console.error('[Dashboard] Error fetching stats:', err);
       const errorMsg = err.response?.data?.message || err.message || 'Failed to fetch dashboard data';
       setError(errorMsg);
       setStats(null);
@@ -58,7 +51,6 @@ const DashboardPage: React.FC = () => {
 
   useEffect(() => {
     if (token) {
-      console.log('[Dashboard] useEffect triggered, fetching stats');
       fetchStats();
     }
   }, [token]);

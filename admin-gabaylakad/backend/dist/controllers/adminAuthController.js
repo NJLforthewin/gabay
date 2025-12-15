@@ -18,7 +18,6 @@ const adminLogin = (req, res) => {
     }
     // Check credentials
     if (username !== ADMIN_CREDENTIALS.username || password !== ADMIN_CREDENTIALS.password) {
-        console.log(`[auth] Failed login attempt: invalid credentials for ${username}`);
         return res.status(401).json({ message: 'Invalid credentials' });
     }
     try {
@@ -36,7 +35,6 @@ const adminLogin = (req, res) => {
             userType: 'super_admin',
             isSystemAdmin: true
         };
-        console.log(`✓ [auth] Admin logged in successfully at ${new Date().toISOString()}`);
         return res.status(200).json({
             message: 'Login successful',
             token,
@@ -44,7 +42,6 @@ const adminLogin = (req, res) => {
         });
     }
     catch (error) {
-        console.error('❌ [auth] Login error:', error);
         return res.status(500).json({ message: 'Internal server error' });
     }
 };

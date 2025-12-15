@@ -14,24 +14,19 @@ const SystemOverviewPage: React.FC = () => {
     setLoading(true);
     setDebugInfo('');
     try {
-      console.log('[System] Fetching system overview...');
       const overviewRes = await systemApi.getOverview(token!);
-      console.log('[System] Overview response:', overviewRes.data);
       
       setOverview(overviewRes.data.overview);
       setHealth(overviewRes.data.overview);
       
       try {
         const auditRes = await systemApi.getAuditLog(token!);
-        console.log('[System] Audit response:', auditRes.data);
         setAuditLog(auditRes.data.audit_log || []);
       } catch (auditErr) {
-        console.warn('[System] Audit log fetch failed:', auditErr);
       }
       
       setDebugInfo('Data loaded successfully');
     } catch (err: any) {
-      console.error('[System] Error fetching data:', err);
       const errorMsg = err.response?.data?.message || err.message || 'Failed to fetch system data';
       setDebugInfo(`Error: ${errorMsg}`);
     } finally {

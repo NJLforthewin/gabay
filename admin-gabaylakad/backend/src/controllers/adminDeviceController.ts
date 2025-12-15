@@ -842,7 +842,6 @@ export const getDeviceLocation = async (req: AuthRequest, res: Response) => {
             }
         });
     } catch (error) {
-        console.error(formatLog('❌', 'Failed to get location'));
         return res.status(500).json({
             message: 'Failed to retrieve location',
             error: error instanceof Error ? error.message : String(error)

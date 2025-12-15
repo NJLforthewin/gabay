@@ -32,7 +32,6 @@ const LoginPage: React.FC = () => {
       login(token, user);
       navigate('/dashboard');
     } catch (err: any) {
-      console.error('Login error:', err);
       setError(err.response?.data?.message || 'ACCESS DENIED: Invalid credentials');
       setIsLoading(false);
     }

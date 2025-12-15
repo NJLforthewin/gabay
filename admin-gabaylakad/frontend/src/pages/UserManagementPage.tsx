@@ -19,19 +19,14 @@ const UserManagementPage: React.FC = () => {
     setLoading(true);
     setError('');
     try {
-      console.log('[Admin] Fetching users with token:', token);
       const response = await userApi.listUsers(token!);
-      console.log('[Admin] Users response:', response.data);
       
       if (response.data && response.data.users) {
         setUsers(response.data.users);
-        console.log('[Admin] Users set:', response.data.users.length, 'users');
       } else {
-        console.warn('[Admin] No users in response:', response.data);
         setUsers([]);
       }
     } catch (err: any) {
-      console.error('[Admin] Error fetching users:', err);
       const errorMsg = err.response?.data?.message || err.message || 'Failed to fetch users';
       setError(errorMsg);
       setUsers([]);
@@ -86,13 +81,10 @@ const UserManagementPage: React.FC = () => {
 
     try {
       if (action === 'deactivate') {
-        console.log('[Admin] Deactivating user:', userId);
         await userApi.deactivateUser(token!, userId);
       } else if (action === 'activate') {
-        console.log('[Admin] Activating user:', userId);
         await userApi.activateUser(token!, userId);
       } else if (action === 'delete') {
-        console.log('[Admin] Soft deleting user:', userId);
         await userApi.deleteUser(token!, userId);
         setError('User marked for deletion. Check /admin/archived-users for restoration options.');
       }

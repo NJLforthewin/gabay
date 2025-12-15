@@ -43,7 +43,6 @@ const DeviceDetailPage: React.FC = () => {
         setGsmStatus(gsmRes.data.status);
         setLocation(locationRes.data.location);
       } catch (err: any) {
-        console.error('[DEVICE-DETAIL] Error fetching:', err);
         setError(err.response?.data?.message || 'Failed to fetch device details');
       }
       setLoading(false);
