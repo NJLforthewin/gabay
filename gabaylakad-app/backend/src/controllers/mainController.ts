@@ -25,13 +25,13 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
     } = req.body;
 
     // First, fetch the current user profile to compare changes
-    const [currentUserRows] = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
+    const [currentUserRows] = await query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
     const currentUser = currentUserRows[0] || {};
 
     // Only update device_id if serial_number is provided; otherwise keep existing device_id
     let device_id = currentUser.device_id;
     if (serial_number) {
-      const [deviceRows] = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
+      const [deviceRows] = await query('SELECT device_id FROM device WHERE serial_number = $1', [serial_number]);
       if (deviceRows.length > 0) {
         device_id = deviceRows[0].device_id;
       }
@@ -56,7 +56,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
 
     // Update user profile fields including avatar
     await query(
-      `UPDATE user SET first_name = ?, last_name = ?, phone_number = ?, email = ?, relationship = ?, impairment_level = ?, device_id = ?, avatar = ? WHERE user_id = ?`,
+      `UPDATE "user" SET first_name = $1, last_name = $2, phone_number = $3, email = $4, relationship = $5, impairment_level = $6, device_id = $7, avatar = $8 WHERE user_id = $9`,
       [first_name, last_name, phone_number, email, relationship, impairment_level, device_id, avatar, userId]
     );
     
@@ -87,7 +87,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
     }
     
     // Return updated profile
-    const [userRows] = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
+    const [userRows] = await query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
     const user = userRows[0] || null;
     res.json(user);
   } catch (error) {
@@ -106,7 +106,7 @@ export const dashboard = async (req: AuthRequest, res: Response) => {
     let userResult;
     try {
       userResult = await query(
-        'SELECT user_id, name, first_name, last_name, email, phone_number, impairment_level, device_id, is_verified, created_at, updated_at, relationship, blind_full_name, blind_age, blind_phone_number, avatar FROM user WHERE user_id = ?',
+        'SELECT user_id, name, first_name, last_name, email, phone_number, impairment_level, device_id, is_verified, created_at, updated_at, relationship, blind_full_name, blind_age, blind_phone_number, avatar FROM "user" WHERE user_id = $1',
         [userId]
       );
     } catch (dbErr) {
@@ -123,7 +123,7 @@ export const dashboard = async (req: AuthRequest, res: Response) => {
     let serial_number = null;
     if (user && user.device_id) {
       try {
-        const [deviceRows] = await query('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
+        const [deviceRows] = await query('SELECT serial_number FROM device WHERE device_id = $1', [user.device_id]);
         if (deviceRows.length > 0) {
           serial_number = deviceRows[0].serial_number;
         }
@@ -135,7 +135,7 @@ export const dashboard = async (req: AuthRequest, res: Response) => {
     // Example: Get recent history (limit 5)
   let recent: { action: string; date: string }[] = [];
     try {
-      const [historyResult] = await query('SELECT action, date FROM history WHERE user_id = ? ORDER BY date DESC LIMIT 5', [userId]);
+      const [historyResult] = await query('SELECT action, date FROM history WHERE user_id = $1 ORDER BY date DESC LIMIT 5', [userId]);
       // Ensure result is always an array of {action, date}
       if (Array.isArray(historyResult) && historyResult.length > 0) {
         recent = historyResult.map((row: any) => ({
@@ -184,7 +184,7 @@ export const getUserProfile = async (req: AuthRequest, res: Response) => {
   console.log(`${now} [INFO]: 🔍 [server]: Profile lookup started`);
   
   try {
-    const [userRows] = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
+    const [userRows] = await query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
     const user = userRows[0] || null;
     
     if (!user) {
@@ -199,7 +199,7 @@ export const getUserProfile = async (req: AuthRequest, res: Response) => {
     // Always attach device serial number from device table
     let serial_number = null;
     if (user && user.device_id) {
-      const deviceRes = await query('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
+      const deviceRes = await query('SELECT serial_number FROM device WHERE device_id = $1', [user.device_id]);
       const deviceRows = Array.isArray(deviceRes.rows) ? (deviceRes.rows as any[]) : [];
       serial_number = deviceRows[0]?.serial_number || null;
     }

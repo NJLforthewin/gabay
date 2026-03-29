@@ -1,4 +1,3 @@
-import { ResultSetHeader } from 'mysql2';
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { query as dbQuery } from '../utils/db';
@@ -35,7 +34,7 @@ export const getDeviceInfoById = async (req: AuthRequest, res: Response) => {
         // Get device basic info
         const deviceResult = await dbQuery(
             `SELECT d.device_id, d.serial_number FROM device d
-             WHERE d.device_id = ?
+             WHERE d.device_id = $1
              LIMIT 1`,
             [deviceId]
         );
@@ -50,7 +49,7 @@ export const getDeviceInfoById = async (req: AuthRequest, res: Response) => {
         // Get device status
         try {
             const statusResult = await dbQuery(
-                `SELECT * FROM device_status WHERE device_id = ? LIMIT 1`,
+                `SELECT * FROM device_status WHERE device_id = $1 LIMIT 1`,
                 [deviceId]
             );
             const statusRows = Array.isArray(statusResult) ? statusResult[0] : statusResult.rows;
@@ -64,7 +63,7 @@ export const getDeviceInfoById = async (req: AuthRequest, res: Response) => {
         // Also attempt to fetch latest location entry for this device (if any)
         try {
             const locResult = await dbQuery(
-                `SELECT * FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`,
+                `SELECT * FROM location_log WHERE device_id = $1 ORDER BY timestamp DESC LIMIT 1`,
                 [deviceId]
             );
             const locRows = Array.isArray(locResult) ? locResult[0] : locResult.rows;
@@ -111,7 +110,7 @@ export const getLocationHistoryBySerial = async (req: AuthRequest, res: Response
     }
     try {
         // Always join device table to get serial_number
-        const sql = `SELECT ll.*, d.serial_number FROM location_log ll LEFT JOIN device d ON ll.device_id = d.device_id WHERE d.serial_number = ? ORDER BY ll.timestamp DESC LIMIT 100`;
+        const sql = `SELECT ll.*, d.serial_number FROM location_log ll LEFT JOIN device d ON ll.device_id = d.device_id WHERE d.serial_number = $1 ORDER BY ll.timestamp DESC LIMIT 100`;
         const [rows]: [any[], any] = await dbQuery(sql, [serial_number]);
         // Ensure every row has serial_number from device table
         const mapped = rows.map((row: any) => ({
@@ -160,7 +159,7 @@ export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
     }
     try {
         // Get device_id for authenticated user
-        const [userRows]: [any[], any] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const [userRows]: [any[], any] = await dbQuery('SELECT device_id FROM "user" WHERE user_id = $1', [userId]);
         if (!userRows || userRows.length === 0 || !userRows[0].device_id) {
             return res.status(404).json({ message: 'No device found for user' });
         }
@@ -168,7 +167,7 @@ export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
         
         // Get device basic info
         const [deviceRows] = await dbQuery(
-            `SELECT d.device_id, d.serial_number FROM device d WHERE d.device_id = ? LIMIT 1`,
+            `SELECT d.device_id, d.serial_number FROM device d WHERE d.device_id = $1 LIMIT 1`,
             [deviceId]
         );
         
@@ -181,7 +180,7 @@ export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
         // Get device status
         try {
             const [statusRows] = await dbQuery(
-                `SELECT * FROM device_status WHERE device_id = ? LIMIT 1`,
+                `SELECT * FROM device_status WHERE device_id = $1 LIMIT 1`,
                 [deviceId]
             );
             if (statusRows && (statusRows as any[]).length > 0) {
@@ -196,7 +195,7 @@ export const getDeviceInfo = async (req: AuthRequest, res: Response) => {
             const [locRows] = await dbQuery(
                 `SELECT latitude, longitude, altitude, speed, heading, accuracy, signal_strength, 
                         street_name, place_name, context_tag, city_name, timestamp 
-                 FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`,
+                 FROM location_log WHERE device_id = $1 ORDER BY timestamp DESC LIMIT 1`,
                 [deviceId]
             );
             if (locRows && (locRows as any[]).length > 0) {
@@ -226,12 +225,12 @@ export const getLocationHistory = async (req: AuthRequest, res: Response) => {
     }
     try {
         // Get device_id for authenticated user
-        const [userRows]: [any[], any] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const [userRows]: [any[], any] = await dbQuery('SELECT device_id FROM "user" WHERE user_id = $1', [userId]);
         if (!userRows || userRows.length === 0 || !userRows[0].device_id) {
             return res.status(404).json({ success: false, message: 'No device found for user' });
         }
         const deviceId = userRows[0].device_id;
-        const sql = `SELECT * FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 100`;
+        const sql = `SELECT * FROM location_log WHERE device_id = $1 ORDER BY timestamp DESC LIMIT 100`;
         const [rows] = await dbQuery(sql, [deviceId]);
         return res.json({ success: true, data: rows });
     } catch (error) {
@@ -253,7 +252,7 @@ export const getAllLocations = async (req: AuthRequest, res: Response) => {
 export const getLocationById = async (req: AuthRequest, res: Response) => {
     try {
         const { id } = req.params;
-        const [rows] = await dbQuery('SELECT * FROM location WHERE location_id = ?', [id]);
+        const [rows] = await dbQuery('SELECT * FROM location WHERE location_id = $1', [id]);
         const locations = rows as any[];
         if (locations.length === 0) return res.status(404).json({ message: 'Location not found' });
         res.json(locations[0]);
@@ -289,7 +288,7 @@ export const createLocation = async (req: AuthRequest, res: Response) => {
         let serial_number: string | null = null;
         try {
             const deviceResult = await dbQuery(
-                'SELECT serial_number FROM device WHERE device_id = ?',
+                'SELECT serial_number FROM device WHERE device_id = $1',
                 [device_id]
             );
             // Support both tuple and object return formats
@@ -315,7 +314,7 @@ export const createLocation = async (req: AuthRequest, res: Response) => {
             const lastResult = await dbQuery(
                 `SELECT latitude, longitude, timestamp 
                  FROM location_log 
-                 WHERE device_id = ? 
+                 WHERE device_id = $1 
                  ORDER BY timestamp DESC 
                  LIMIT 1`,
                 [device_id]
@@ -472,10 +471,10 @@ export const createLocation = async (req: AuthRequest, res: Response) => {
                         signal_strength, street_name, barangay, city_name, place_name, context_tag,
                         poi_name, poi_type, poi_distance_m, poi_distance_km, poi_lat, poi_lon,
                         timestamp
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
                 `;
                 
-                // Sanitize all values to convert undefined to null (MySQL2 requirement)
+                // Sanitize all values to convert undefined to null (PostgreSQL requirement)
                 const insertValues = [
                     location.device_id ?? null,
                     location.serial_number ?? null,
@@ -549,7 +548,7 @@ export const createLocation = async (req: AuthRequest, res: Response) => {
         try {
             const now = new Date();
             const [existingPower] = await dbQuery(
-                'SELECT device_id FROM device_power_control WHERE device_id = ?',
+                'SELECT device_id FROM device_power_control WHERE device_id = $1',
                 [device_id]
             );
             
@@ -558,14 +557,14 @@ export const createLocation = async (req: AuthRequest, res: Response) => {
             if (!existingPowerArray || existingPowerArray.length === 0) {
                 // Initialize power control if not exists
                 await dbQuery(
-                    'INSERT INTO device_power_control (device_id, power_status, last_heartbeat, is_online) VALUES (?, ?, ?, ?)',
+                    'INSERT INTO device_power_control (device_id, power_status, last_heartbeat, is_online) VALUES ($1, $2, $3, $4)',
                     [device_id, 'ON', now, 1]
                 );
                 console.log(formatLog('⚡', 'Power control initialized for device'));
             } else {
                 // Update existing heartbeat and online status
                 await dbQuery(
-                    'UPDATE device_power_control SET last_heartbeat = ?, is_online = 1 WHERE device_id = ?',
+                    'UPDATE device_power_control SET last_heartbeat = $1, is_online = 1 WHERE device_id = $2',
                     [now, device_id]
                 );
             }
@@ -601,7 +600,7 @@ export const createLocation = async (req: AuthRequest, res: Response) => {
 
                             const [lastRows]: [any[], any] = await dbQuery(
                                 `SELECT ${typeColumn} as event_type, timestamp FROM ${table} 
-                                 WHERE device_id = ? 
+                                 WHERE device_id = $1 
                                  ORDER BY timestamp DESC LIMIT 1`,
                                 [device_id]
                             );
@@ -632,7 +631,7 @@ export const createLocation = async (req: AuthRequest, res: Response) => {
                         // Insert activity event
                         try {
                             await dbQuery(
-                                `INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`,
+                                `INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES ($1, $2, $3, $4)`,
                                 [
                                     device_id,
                                     activityType,
@@ -687,7 +686,7 @@ export const createLocation = async (req: AuthRequest, res: Response) => {
             try {
                 const prevResult = await dbQuery(
                     `SELECT latitude, longitude FROM location_log 
-                     WHERE device_id = ? 
+                     WHERE device_id = $1 
                      ORDER BY timestamp DESC 
                      LIMIT 1`,
                     [device_id]
@@ -776,8 +775,8 @@ export const updateLocation = async (req: AuthRequest, res: Response) => {
     try {
         const { id } = req.params;
         const location = req.body;
-        const [result] = await dbQuery('UPDATE location SET ? WHERE location_id = ?', [location, id]);
-        const updateResult = result as ResultSetHeader;
+        const [result] = await dbQuery('UPDATE location SET $1 WHERE location_id = $2', [location, id]);
+        const updateResult = result as any;
         if (updateResult.affectedRows === 0) return res.status(404).json({ message: 'Location not found' });
         res.json({ location_id: id, ...location });
     } catch (error) {
@@ -788,8 +787,8 @@ export const updateLocation = async (req: AuthRequest, res: Response) => {
 export const deleteLocation = async (req: AuthRequest, res: Response) => {
     try {
         const { id } = req.params;
-        const [result] = await dbQuery('DELETE FROM location WHERE location_id = ?', [id]);
-        const deleteResult = result as ResultSetHeader;
+        const [result] = await dbQuery('DELETE FROM location WHERE location_id = $1', [id]);
+        const deleteResult = result as any;
         if (deleteResult.affectedRows === 0) return res.status(404).json({ message: 'Location not found' });
         res.json({ message: 'Location deleted' });
     } catch (error) {

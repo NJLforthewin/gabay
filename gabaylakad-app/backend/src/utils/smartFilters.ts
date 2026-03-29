@@ -1,4 +1,3 @@
-import { Pool } from 'mysql2/promise';
 import { query as dbQuery } from './db';
 
 /**
@@ -13,12 +12,13 @@ export const shouldSaveBattery = async (
   currentLevel: number
 ): Promise<{ shouldSave: boolean; reason: string; lastLevel: number | null }> => {
   try {
-    const [lastRows]: [any[], any] = await dbQuery(
+    const result = await dbQuery(
       `SELECT battery_level, timestamp FROM battery_status 
-       WHERE device_id = ? 
+       WHERE device_id = $1 
        ORDER BY timestamp DESC LIMIT 1`,
       [deviceId]
     );
+    const lastRows = result[0];
 
     if (!lastRows || lastRows.length === 0) {
       return { shouldSave: true, reason: 'First battery reading', lastLevel: null };
@@ -73,12 +73,13 @@ export const shouldSaveWaterStatus = async (
   currentStatus: number
 ): Promise<{ shouldSave: boolean; reason: string; lastStatus: number | null }> => {
   try {
-    const [lastRows]: [any[], any] = await dbQuery(
+    const result = await dbQuery(
       `SELECT detected FROM water_detector_status 
-       WHERE device_id = ? 
+       WHERE device_id = $1 
        ORDER BY timestamp DESC LIMIT 1`,
       [deviceId]
     );
+    const lastRows = result[0];
 
     if (!lastRows || lastRows.length === 0) {
       return { shouldSave: true, reason: 'First water reading', lastStatus: null };
@@ -134,7 +135,7 @@ export const shouldSaveActivity = async (
     
     const [lastRows]: [any[], any] = await dbQuery(
       `SELECT ${typeColumn} as event_type, timestamp FROM ${table} 
-       WHERE device_id = ? 
+       WHERE device_id = $1 
        ORDER BY timestamp DESC LIMIT 1`,
       [deviceId]
     );

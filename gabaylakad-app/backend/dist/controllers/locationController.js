@@ -40,7 +40,7 @@ const getDeviceInfoById = (req, res) => __awaiter(void 0, void 0, void 0, functi
     try {
         // Get device basic info
         const deviceResult = yield (0, db_1.query)(`SELECT d.device_id, d.serial_number FROM device d
-             WHERE d.device_id = ?
+             WHERE d.device_id = $1
              LIMIT 1`, [deviceId]);
         const deviceRows = Array.isArray(deviceResult) ? deviceResult[0] : deviceResult.rows;
         if (!deviceRows || deviceRows.length === 0) {
@@ -49,7 +49,7 @@ const getDeviceInfoById = (req, res) => __awaiter(void 0, void 0, void 0, functi
         const device = deviceRows[0];
         // Get device status
         try {
-            const statusResult = yield (0, db_1.query)(`SELECT * FROM device_status WHERE device_id = ? LIMIT 1`, [deviceId]);
+            const statusResult = yield (0, db_1.query)(`SELECT * FROM device_status WHERE device_id = $1 LIMIT 1`, [deviceId]);
             const statusRows = Array.isArray(statusResult) ? statusResult[0] : statusResult.rows;
             if (statusRows && statusRows.length > 0) {
                 Object.assign(device, statusRows[0]);
@@ -60,7 +60,7 @@ const getDeviceInfoById = (req, res) => __awaiter(void 0, void 0, void 0, functi
         }
         // Also attempt to fetch latest location entry for this device (if any)
         try {
-            const locResult = yield (0, db_1.query)(`SELECT * FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`, [deviceId]);
+            const locResult = yield (0, db_1.query)(`SELECT * FROM location_log WHERE device_id = $1 ORDER BY timestamp DESC LIMIT 1`, [deviceId]);
             const locRows = Array.isArray(locResult) ? locResult[0] : locResult.rows;
             if (Array.isArray(locRows) && locRows.length > 0) {
                 const loc = locRows[0];
@@ -99,7 +99,7 @@ const getLocationHistoryBySerial = (req, res) => __awaiter(void 0, void 0, void 
     }
     try {
         // Always join device table to get serial_number
-        const sql = `SELECT ll.*, d.serial_number FROM location_log ll LEFT JOIN device d ON ll.device_id = d.device_id WHERE d.serial_number = ? ORDER BY ll.timestamp DESC LIMIT 100`;
+        const sql = `SELECT ll.*, d.serial_number FROM location_log ll LEFT JOIN device d ON ll.device_id = d.device_id WHERE d.serial_number = $1 ORDER BY ll.timestamp DESC LIMIT 100`;
         const [rows] = yield (0, db_1.query)(sql, [serial_number]);
         // Ensure every row has serial_number from device table
         const mapped = rows.map((row) => {
@@ -151,20 +151,20 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
     }
     try {
         // Get device_id for authenticated user
-        const [userRows] = yield (0, db_1.query)('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const [userRows] = yield (0, db_1.query)('SELECT device_id FROM "user" WHERE user_id = $1', [userId]);
         if (!userRows || userRows.length === 0 || !userRows[0].device_id) {
             return res.status(404).json({ message: 'No device found for user' });
         }
         const deviceId = userRows[0].device_id;
         // Get device basic info
-        const [deviceRows] = yield (0, db_1.query)(`SELECT d.device_id, d.serial_number FROM device d WHERE d.device_id = ? LIMIT 1`, [deviceId]);
+        const [deviceRows] = yield (0, db_1.query)(`SELECT d.device_id, d.serial_number FROM device d WHERE d.device_id = $1 LIMIT 1`, [deviceId]);
         if (!deviceRows || deviceRows.length === 0) {
             return res.status(404).json({ error: 'Device not found' });
         }
         const device = deviceRows[0];
         // Get device status
         try {
-            const [statusRows] = yield (0, db_1.query)(`SELECT * FROM device_status WHERE device_id = ? LIMIT 1`, [deviceId]);
+            const [statusRows] = yield (0, db_1.query)(`SELECT * FROM device_status WHERE device_id = $1 LIMIT 1`, [deviceId]);
             if (statusRows && statusRows.length > 0) {
                 Object.assign(device, statusRows[0]);
             }
@@ -176,7 +176,7 @@ const getDeviceInfo = (req, res) => __awaiter(void 0, void 0, void 0, function* 
         try {
             const [locRows] = yield (0, db_1.query)(`SELECT latitude, longitude, altitude, speed, heading, accuracy, signal_strength, 
                         street_name, place_name, context_tag, city_name, timestamp 
-                 FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`, [deviceId]);
+                 FROM location_log WHERE device_id = $1 ORDER BY timestamp DESC LIMIT 1`, [deviceId]);
             if (locRows && locRows.length > 0) {
                 Object.assign(device, locRows[0]);
             }
@@ -200,12 +200,12 @@ const getLocationHistory = (req, res) => __awaiter(void 0, void 0, void 0, funct
     }
     try {
         // Get device_id for authenticated user
-        const [userRows] = yield (0, db_1.query)('SELECT device_id FROM user WHERE user_id = ?', [userId]);
+        const [userRows] = yield (0, db_1.query)('SELECT device_id FROM "user" WHERE user_id = $1', [userId]);
         if (!userRows || userRows.length === 0 || !userRows[0].device_id) {
             return res.status(404).json({ success: false, message: 'No device found for user' });
         }
         const deviceId = userRows[0].device_id;
-        const sql = `SELECT * FROM location_log WHERE device_id = ? ORDER BY timestamp DESC LIMIT 100`;
+        const sql = `SELECT * FROM location_log WHERE device_id = $1 ORDER BY timestamp DESC LIMIT 100`;
         const [rows] = yield (0, db_1.query)(sql, [deviceId]);
         return res.json({ success: true, data: rows });
     }
@@ -229,7 +229,7 @@ exports.getAllLocations = getAllLocations;
 const getLocationById = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const { id } = req.params;
-        const [rows] = yield (0, db_1.query)('SELECT * FROM location WHERE location_id = ?', [id]);
+        const [rows] = yield (0, db_1.query)('SELECT * FROM location WHERE location_id = $1', [id]);
         const locations = rows;
         if (locations.length === 0)
             return res.status(404).json({ message: 'Location not found' });
@@ -251,7 +251,7 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
         // STEP 2: Fetch serial number
         let serial_number = null;
         try {
-            const deviceResult = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [device_id]);
+            const deviceResult = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = $1', [device_id]);
             // Support both tuple and object return formats
             const deviceRows = Array.isArray(deviceResult) ? deviceResult[0] : deviceResult.rows;
             if (deviceRows && deviceRows.length > 0) {
@@ -273,7 +273,7 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
             // Get the last location for this device
             const lastResult = yield (0, db_1.query)(`SELECT latitude, longitude, timestamp 
                  FROM location_log 
-                 WHERE device_id = ? 
+                 WHERE device_id = $1 
                  ORDER BY timestamp DESC 
                  LIMIT 1`, [device_id]);
             // Support both tuple and object return formats
@@ -407,9 +407,9 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
                         signal_strength, street_name, barangay, city_name, place_name, context_tag,
                         poi_name, poi_type, poi_distance_m, poi_distance_km, poi_lat, poi_lon,
                         timestamp
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
                 `;
-                // Sanitize all values to convert undefined to null (MySQL2 requirement)
+                // Sanitize all values to convert undefined to null (PostgreSQL requirement)
                 const insertValues = [
                     (_16 = location.device_id) !== null && _16 !== void 0 ? _16 : null,
                     (_17 = location.serial_number) !== null && _17 !== void 0 ? _17 : null,
@@ -482,16 +482,16 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
         // Update device power control with heartbeat to track online status
         try {
             const now = new Date();
-            const [existingPower] = yield (0, db_1.query)('SELECT device_id FROM device_power_control WHERE device_id = ?', [device_id]);
+            const [existingPower] = yield (0, db_1.query)('SELECT device_id FROM device_power_control WHERE device_id = $1', [device_id]);
             const existingPowerArray = existingPower;
             if (!existingPowerArray || existingPowerArray.length === 0) {
                 // Initialize power control if not exists
-                yield (0, db_1.query)('INSERT INTO device_power_control (device_id, power_status, last_heartbeat, is_online) VALUES (?, ?, ?, ?)', [device_id, 'ON', now, 1]);
+                yield (0, db_1.query)('INSERT INTO device_power_control (device_id, power_status, last_heartbeat, is_online) VALUES ($1, $2, $3, $4)', [device_id, 'ON', now, 1]);
                 console.log(formatLog('⚡', 'Power control initialized for device'));
             }
             else {
                 // Update existing heartbeat and online status
-                yield (0, db_1.query)('UPDATE device_power_control SET last_heartbeat = ?, is_online = 1 WHERE device_id = ?', [now, device_id]);
+                yield (0, db_1.query)('UPDATE device_power_control SET last_heartbeat = $1, is_online = 1 WHERE device_id = $2', [now, device_id]);
             }
         }
         catch (heartbeatErr) {
@@ -523,7 +523,7 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
                             const table = isUserMovement ? 'activity_log' : 'sensor_log';
                             const typeColumn = isUserMovement ? 'event_type' : 'sensor_type';
                             const [lastRows] = yield (0, db_1.query)(`SELECT ${typeColumn} as event_type, timestamp FROM ${table} 
-                                 WHERE device_id = ? 
+                                 WHERE device_id = $1 
                                  ORDER BY timestamp DESC LIMIT 1`, [device_id]);
                             if (!lastRows || lastRows.length === 0) {
                                 return { shouldSave: true, reason: 'First activity' };
@@ -547,7 +547,7 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
                     if (shouldSaveActivity) {
                         // Insert activity event
                         try {
-                            yield (0, db_1.query)(`INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`, [
+                            yield (0, db_1.query)(`INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES ($1, $2, $3, $4)`, [
                                 device_id,
                                 activityType,
                                 JSON.stringify({ speed: speedKmh, speed_ms: speedMs }),
@@ -599,7 +599,7 @@ const createLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
             let prevLng;
             try {
                 const prevResult = yield (0, db_1.query)(`SELECT latitude, longitude FROM location_log 
-                     WHERE device_id = ? 
+                     WHERE device_id = $1 
                      ORDER BY timestamp DESC 
                      LIMIT 1`, [device_id]);
                 const prevRows = Array.isArray(prevResult) ? prevResult[0] : prevResult.rows;
@@ -685,7 +685,7 @@ const updateLocation = (req, res) => __awaiter(void 0, void 0, void 0, function*
     try {
         const { id } = req.params;
         const location = req.body;
-        const [result] = yield (0, db_1.query)('UPDATE location SET ? WHERE location_id = ?', [location, id]);
+        const [result] = yield (0, db_1.query)('UPDATE location SET $1 WHERE location_id = $2', [location, id]);
         const updateResult = result;
         if (updateResult.affectedRows === 0)
             return res.status(404).json({ message: 'Location not found' });
@@ -699,7 +699,7 @@ exports.updateLocation = updateLocation;
 const deleteLocation = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const { id } = req.params;
-        const [result] = yield (0, db_1.query)('DELETE FROM location WHERE location_id = ?', [id]);
+        const [result] = yield (0, db_1.query)('DELETE FROM location WHERE location_id = $1', [id]);
         const deleteResult = result;
         if (deleteResult.affectedRows === 0)
             return res.status(404).json({ message: 'Location not found' });

@@ -59,6 +59,7 @@ const allowedOrigins = [
     process.env.FRONTEND_ORIGIN || 'http://localhost:3000',
     'https://gabaylakad.online',
     'https://www.gabaylakad.online',
+    'https://gabay-admin.netlify.app',
     'http://localhost:3000',
     'http://localhost:3001' // Development - Admin frontend
 ];

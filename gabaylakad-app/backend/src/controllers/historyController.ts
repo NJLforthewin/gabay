@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { query } from '../utils/db';
-import { RowDataPacket } from 'mysql2';
 import { calculateTotalDistance } from '../utils/distanceCalculations';
 
 /**
@@ -34,12 +33,12 @@ export const getHistoryStats = async (req: AuthRequest, res: Response) => {
     // Determine device_id from either deviceId or serialNumber
     let device_id = deviceId;
     if (!device_id && serialNumber) {
-      const [deviceRows] = await query(
-        'SELECT device_id FROM device WHERE serial_number = ?',
+      const result = await query(
+        'SELECT device_id FROM device WHERE serial_number = $1',
         [serialNumber]
       );
-      const deviceRowArr = deviceRows as RowDataPacket[];
-      if (deviceRowArr.length === 0) {
+      const deviceRowArr = result[0];
+      if (!deviceRowArr || deviceRowArr.length === 0) {
         return res.status(404).json({ success: false, message: 'Device not found' });
       }
       device_id = deviceRowArr[0].device_id;
@@ -101,19 +100,19 @@ async function getPeakActivityTime(
   endDate: string
 ): Promise<any> {
   try {
-    const [rows] = await query(
+    const result = await query(
       `
-      SELECT HOUR(timestamp) as hour, COUNT(*) as count
+      SELECT EXTRACT(HOUR FROM timestamp) as hour, COUNT(*) as count
       FROM activity_log
-      WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
-      GROUP BY HOUR(timestamp)
+      WHERE device_id = $1 AND DATE(timestamp) BETWEEN $2 AND $3
+      GROUP BY EXTRACT(HOUR FROM timestamp)
       ORDER BY count DESC
       LIMIT 1
     `,
       [deviceId, startDate, endDate]
     );
 
-    const rowsArr = rows as RowDataPacket[];
+    const rowsArr = result[0];
 
     if (rowsArr.length === 0) {
       return {
@@ -147,17 +146,17 @@ async function getDistanceMetrics(
   endDate: string
 ): Promise<any> {
   try {
-    const [locationRows] = await query(
+    const result = await query(
       `
       SELECT latitude, longitude, timestamp
       FROM location_log
-      WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
+      WHERE device_id = $1 AND DATE(timestamp) BETWEEN $2 AND $3
       ORDER BY timestamp ASC
     `,
       [deviceId, startDate, endDate]
     );
 
-    const locArray = locationRows as RowDataPacket[];
+    const locArray = result[0];
 
     if (locArray.length < 2) {
       return {
@@ -211,13 +210,13 @@ async function getMostFrequentLocation(
   endDate: string
 ): Promise<any> {
   try {
-    const [rows] = await query(
+    const result = await query(
       `
       SELECT 
         COALESCE(place_name, street_name, city_name, 'Unknown') as location_name,
         COUNT(*) as visits
       FROM location_log
-      WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
+      WHERE device_id = $1 AND DATE(timestamp) BETWEEN $2 AND $3
       GROUP BY location_name
       ORDER BY visits DESC
       LIMIT 1
@@ -225,9 +224,9 @@ async function getMostFrequentLocation(
       [deviceId, startDate, endDate]
     );
 
-    const rowsArr = rows as RowDataPacket[];
+    const rowsArr = result[0];
 
-    if (rowsArr.length === 0) {
+    if (!rowsArr || rowsArr.length === 0) {
       return {
         name: '--',
         visits: 0,
@@ -237,16 +236,16 @@ async function getMostFrequentLocation(
     }
 
     // Get total records for percentage calculation
-    const [totalRows] = await query(
+    const totalResult = await query(
       `
       SELECT COUNT(*) as total
       FROM location_log
-      WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
+      WHERE device_id = $1 AND DATE(timestamp) BETWEEN $2 AND $3
     `,
       [deviceId, startDate, endDate]
     );
 
-    const totalRowsArr = totalRows as RowDataPacket[];
+    const totalRowsArr = totalResult[0];
     const total = totalRowsArr[0].total || 1;
     const visits = rowsArr[0].visits;
     const percentage = (visits / total) * 100;
@@ -278,19 +277,19 @@ async function getDeviceUptime(
 ): Promise<any> {
   try {
     // Get distinct days with activity from both activity_log and location_log
-    const [activeDaysRows] = await query(
+    const result = await query(
       `
       SELECT COUNT(DISTINCT DATE(timestamp)) as active_days
       FROM (
-        SELECT timestamp FROM activity_log WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
+        SELECT timestamp FROM activity_log WHERE device_id = $1 AND DATE(timestamp) BETWEEN $2 AND $3
         UNION ALL
-        SELECT timestamp FROM location_log WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
+        SELECT timestamp FROM location_log WHERE device_id = $4 AND DATE(timestamp) BETWEEN $5 AND $6
       ) combined
     `,
       [deviceId, startDate, endDate, deviceId, startDate, endDate]
     );
 
-    const activeDaysArr = activeDaysRows as RowDataPacket[];
+    const activeDaysArr = result[0];
     const activeDays = activeDaysArr[0].active_days || 0;
 
     // Calculate total days in range

@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { query as dbQuery } from '../utils/db';
-import { ResultSetHeader } from 'mysql2';
 import { shouldSaveActivity } from '../utils/smartFilters';
 import { saveNightReflectorEvent } from './reflectorController';
 
@@ -81,8 +80,8 @@ async function updateDeviceStatus(
 
       await dbQuery(
         `INSERT INTO device_status (device_id, ${Object.keys(updateFields).join(', ')})
-         VALUES (?, ${Object.keys(updateFields).map(() => '?').join(', ')})
-         ON DUPLICATE KEY UPDATE ${setClause}`,
+         VALUES ($1, ${Object.keys(updateFields).map((_, i) => '$' + (i + 2)).join(', ')})
+         ON DUPLICATE KEY UPDATE ${Object.keys(updateFields).map((key, i) => `${key} = $${i + Object.keys(updateFields).length + 2}`).join(', ')}`,
         [device_id, ...values, ...values]
       );
 
@@ -111,10 +110,10 @@ export const getActivityLogs = async (req: AuthRequest, res: Response) => {
         const params: any[] = [];
         
         if (serial_number) {
-            queryStr += ' JOIN device d ON al.device_id = d.device_id WHERE d.serial_number = ?';
+            queryStr += ' JOIN device d ON al.device_id = d.device_id WHERE d.serial_number = $1';
             params.push(serial_number);
         } else if (device_id) {
-            queryStr += ' WHERE al.device_id = ?';
+            queryStr += ' WHERE al.device_id = $1';
             params.push(device_id);
         } else {
             // No device specified, return empty
@@ -122,12 +121,12 @@ export const getActivityLogs = async (req: AuthRequest, res: Response) => {
         }
         
         if (eventType) {
-            queryStr += ' AND al.event_type = ?';
+            queryStr += ' AND al.event_type = $' + (params.length + 1);
             params.push(eventType);
         }
         
         if (startDate && endDate) {
-            queryStr += ' AND DATE(al.timestamp) BETWEEN ? AND ?';
+            queryStr += ' AND DATE(al.timestamp) BETWEEN $' + (params.length + 1) + ' AND $' + (params.length + 2);
             params.push(startDate, endDate);
         }
         
@@ -170,7 +169,7 @@ export const getActivityLogs = async (req: AuthRequest, res: Response) => {
         }
 
         const [deviceRows] = await dbQuery(
-            'SELECT serial_number FROM device WHERE device_id = ?',
+            'SELECT serial_number FROM device WHERE device_id = $1',
             [device_id !== undefined ? device_id : null]
         );
         const deviceRowsArray = Array.isArray(deviceRows) ? deviceRows : [];
@@ -215,10 +214,10 @@ export const getActivityLogs = async (req: AuthRequest, res: Response) => {
             if (event_type === 'panic_button') {
                 try {
                     const [result] = await dbQuery(
-                        `INSERT INTO emergency_log (device_id, event_type, status, triggered_by, timestamp) VALUES (?, ?, ?, ?, ?)`,
+                        `INSERT INTO emergency_log (device_id, event_type, status, triggered_by, timestamp) VALUES ($1, $2, $3, $4, $5)`,
                         [device_id, 'panic_button', 'active', 'device', new Date()]
                     );
-                    activityId = (result as ResultSetHeader).insertId;
+                    activityId = (result as any).insertId;
                     console.log(formatLog('🚨', 'Panic button saved to emergency_log'));
                 } catch (error) {
                     console.error(formatLog('⚠️', 'Failed to save panic_button to emergency_log'));
@@ -231,18 +230,18 @@ export const getActivityLogs = async (req: AuthRequest, res: Response) => {
                 if (isUserMovement) {
                     // User movement events (walking, idle, error, running) go to activity_log
                     const [result] = await dbQuery(
-                        `INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES (?, ?, ?, ?)`,
+                        `INSERT INTO activity_log (device_id, event_type, payload, timestamp) VALUES ($1, $2, $3, $4)`,
                         [device_id, event_type, typeof payload === 'string' ? payload : JSON.stringify(payload || {}), new Date()]
                     );
-                    activityId = (result as ResultSetHeader).insertId;
+                    activityId = (result as any).insertId;
                     console.log(formatLog('✓', 'User movement activity saved'));
                 } else {
                     // Sensor events (obstacle, dark_detected, light_detected, etc) go to sensor_log
                     const [result] = await dbQuery(
-                        `INSERT INTO sensor_log (device_id, sensor_type, sensor_value, timestamp) VALUES (?, ?, ?, ?)`,
+                        `INSERT INTO sensor_log (device_id, sensor_type, sensor_value, timestamp) VALUES ($1, $2, $3, $4)`,
                         [device_id, event_type, JSON.stringify(payload || {}), new Date()]
                     );
-                    activityId = (result as ResultSetHeader).insertId;
+                    activityId = (result as any).insertId;
                     console.log(formatLog('✓', 'Sensor event saved'));
                 }
             }

@@ -40,9 +40,9 @@ const getHistoryStats = (req, res) => __awaiter(void 0, void 0, void 0, function
         // Determine device_id from either deviceId or serialNumber
         let device_id = deviceId;
         if (!device_id && serialNumber) {
-            const [deviceRows] = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = ?', [serialNumber]);
-            const deviceRowArr = deviceRows;
-            if (deviceRowArr.length === 0) {
+            const result = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = $1', [serialNumber]);
+            const deviceRowArr = result[0];
+            if (!deviceRowArr || deviceRowArr.length === 0) {
                 return res.status(404).json({ success: false, message: 'Device not found' });
             }
             device_id = deviceRowArr[0].device_id;
@@ -98,15 +98,15 @@ exports.getHistoryStats = getHistoryStats;
 function getPeakActivityTime(deviceId, startDate, endDate) {
     return __awaiter(this, void 0, void 0, function* () {
         try {
-            const [rows] = yield (0, db_1.query)(`
-      SELECT HOUR(timestamp) as hour, COUNT(*) as count
+            const result = yield (0, db_1.query)(`
+      SELECT EXTRACT(HOUR FROM timestamp) as hour, COUNT(*) as count
       FROM activity_log
-      WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
-      GROUP BY HOUR(timestamp)
+      WHERE device_id = $1 AND DATE(timestamp) BETWEEN $2 AND $3
+      GROUP BY EXTRACT(HOUR FROM timestamp)
       ORDER BY count DESC
       LIMIT 1
     `, [deviceId, startDate, endDate]);
-            const rowsArr = rows;
+            const rowsArr = result[0];
             if (rowsArr.length === 0) {
                 return {
                     hour: '--',
@@ -135,13 +135,13 @@ function getPeakActivityTime(deviceId, startDate, endDate) {
 function getDistanceMetrics(deviceId, startDate, endDate) {
     return __awaiter(this, void 0, void 0, function* () {
         try {
-            const [locationRows] = yield (0, db_1.query)(`
+            const result = yield (0, db_1.query)(`
       SELECT latitude, longitude, timestamp
       FROM location_log
-      WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
+      WHERE device_id = $1 AND DATE(timestamp) BETWEEN $2 AND $3
       ORDER BY timestamp ASC
     `, [deviceId, startDate, endDate]);
-            const locArray = locationRows;
+            const locArray = result[0];
             if (locArray.length < 2) {
                 return {
                     value: 0,
@@ -188,18 +188,18 @@ function getDistanceMetrics(deviceId, startDate, endDate) {
 function getMostFrequentLocation(deviceId, startDate, endDate) {
     return __awaiter(this, void 0, void 0, function* () {
         try {
-            const [rows] = yield (0, db_1.query)(`
+            const result = yield (0, db_1.query)(`
       SELECT 
         COALESCE(place_name, street_name, city_name, 'Unknown') as location_name,
         COUNT(*) as visits
       FROM location_log
-      WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
+      WHERE device_id = $1 AND DATE(timestamp) BETWEEN $2 AND $3
       GROUP BY location_name
       ORDER BY visits DESC
       LIMIT 1
     `, [deviceId, startDate, endDate]);
-            const rowsArr = rows;
-            if (rowsArr.length === 0) {
+            const rowsArr = result[0];
+            if (!rowsArr || rowsArr.length === 0) {
                 return {
                     name: '--',
                     visits: 0,
@@ -208,12 +208,12 @@ function getMostFrequentLocation(deviceId, startDate, endDate) {
                 };
             }
             // Get total records for percentage calculation
-            const [totalRows] = yield (0, db_1.query)(`
+            const totalResult = yield (0, db_1.query)(`
       SELECT COUNT(*) as total
       FROM location_log
-      WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
+      WHERE device_id = $1 AND DATE(timestamp) BETWEEN $2 AND $3
     `, [deviceId, startDate, endDate]);
-            const totalRowsArr = totalRows;
+            const totalRowsArr = totalResult[0];
             const total = totalRowsArr[0].total || 1;
             const visits = rowsArr[0].visits;
             const percentage = (visits / total) * 100;
@@ -242,15 +242,15 @@ function getDeviceUptime(deviceId, startDate, endDate) {
     return __awaiter(this, void 0, void 0, function* () {
         try {
             // Get distinct days with activity from both activity_log and location_log
-            const [activeDaysRows] = yield (0, db_1.query)(`
+            const result = yield (0, db_1.query)(`
       SELECT COUNT(DISTINCT DATE(timestamp)) as active_days
       FROM (
-        SELECT timestamp FROM activity_log WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
+        SELECT timestamp FROM activity_log WHERE device_id = $1 AND DATE(timestamp) BETWEEN $2 AND $3
         UNION ALL
-        SELECT timestamp FROM location_log WHERE device_id = ? AND DATE(timestamp) BETWEEN ? AND ?
+        SELECT timestamp FROM location_log WHERE device_id = $4 AND DATE(timestamp) BETWEEN $5 AND $6
       ) combined
     `, [deviceId, startDate, endDate, deviceId, startDate, endDate]);
-            const activeDaysArr = activeDaysRows;
+            const activeDaysArr = result[0];
             const activeDays = activeDaysArr[0].active_days || 0;
             // Calculate total days in range
             const startDateObj = new Date(startDate);

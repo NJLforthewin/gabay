@@ -8,12 +8,9 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getWaterDetectorStats = exports.createWaterDetectionEvent = exports.getWaterDetectorHistory = exports.getWaterDetectorStatus = void 0;
-const db_1 = __importDefault(require("../../db/db"));
+const db_1 = require("../utils/db");
 const smartFilters_1 = require("../utils/smartFilters");
 /**
  * Get latest water detector status for user's device
@@ -27,13 +24,13 @@ const getWaterDetectorStatus = (req, res) => __awaiter(void 0, void 0, void 0, f
             return res.status(401).json({ success: false, message: 'Unauthorized' });
         }
         // Get user's device_id
-        const [userRows] = yield db_1.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
-        if (userRows.length === 0) {
-            return res.status(404).json({ success: false, message: 'User device not found' });
+        const userResult = yield (0, db_1.query)('SELECT device_id FROM \"user\" WHERE user_id = $1', [userId]);
+        if (!userResult[0] || userResult[0].length === 0) {
+            return res.status(401).json({ success: false, message: 'User device not found' });
         }
-        const deviceId = userRows[0].device_id;
+        const deviceId = userResult[0][0].device_id;
         // Get latest water detector status
-        const [rows] = yield db_1.default.query(`SELECT 
+        const result = yield (0, db_1.query)(`SELECT 
         wd.water_id,
         wd.device_id,
         wd.detected,
@@ -43,10 +40,10 @@ const getWaterDetectorStatus = (req, res) => __awaiter(void 0, void 0, void 0, f
         d.serial_number
       FROM water_detector_status wd
       JOIN device d ON wd.device_id = d.device_id
-      WHERE wd.device_id = ?
+      WHERE wd.device_id = $1
       ORDER BY wd.timestamp DESC
       LIMIT 1`, [deviceId]);
-        const data = rows;
+        const data = result[0];
         if (data.length === 0) {
             return res.json({
                 success: true,
@@ -84,12 +81,12 @@ const getWaterDetectorHistory = (req, res) => __awaiter(void 0, void 0, void 0, 
             return res.status(401).json({ success: false, message: 'Unauthorized' });
         }
         // Get user's device_id
-        const [userRows] = yield db_1.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
-        if (userRows.length === 0) {
+        const userResult = yield (0, db_1.query)('SELECT device_id FROM \"user\" WHERE user_id = $1', [userId]);
+        if (!userResult[0] || userResult[0].length === 0) {
             return res.status(404).json({ success: false, message: 'User device not found' });
         }
-        const deviceId = userRows[0].device_id;
-        let query = `
+        const deviceId = userResult[0][0].device_id;
+        let queryStr = `
       SELECT 
         wd.water_id,
         wd.device_id,
@@ -100,20 +97,20 @@ const getWaterDetectorHistory = (req, res) => __awaiter(void 0, void 0, void 0, 
         d.serial_number
       FROM water_detector_status wd
       JOIN device d ON wd.device_id = d.device_id
-      WHERE wd.device_id = ?
+      WHERE wd.device_id = $1
     `;
         const params = [deviceId];
         if (startDate && endDate) {
-            query += ' AND wd.timestamp BETWEEN ? AND ?';
+            queryStr += ' AND wd.timestamp BETWEEN $2 AND $3';
             params.push(startDate, endDate);
         }
-        query += ' ORDER BY wd.timestamp DESC LIMIT ?';
+        queryStr += ' ORDER BY wd.timestamp DESC LIMIT $' + (params.length + 1);
         params.push(parseInt(limit) || 100);
-        const [rows] = yield db_1.default.query(query, params);
+        const result = yield (0, db_1.query)(queryStr, params);
         res.json({
             success: true,
-            count: rows.length,
-            data: rows
+            count: result[0] ? result[0].length : 0,
+            data: result[0]
         });
     }
     catch (error) {
@@ -149,11 +146,11 @@ const createWaterDetectionEvent = (req, res) => __awaiter(void 0, void 0, void 0
             });
         }
         // Verify device exists
-        const [deviceRows] = yield db_1.default.query('SELECT serial_number FROM device WHERE device_id = ?', [device_id]);
-        if (deviceRows.length === 0) {
+        const deviceResult = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = $1', [device_id]);
+        if (!deviceResult[0] || deviceResult[0].length === 0) {
             return res.status(404).json({ success: false, message: 'Device not found' });
         }
-        const serial_number = deviceRows[0].serial_number;
+        const serial_number = deviceResult[0][0].serial_number;
         const statusInt = detected ? 1 : 0;
         // ✅ SMART FILTER: Check if status changed
         const { shouldSave, reason, lastStatus } = yield (0, smartFilters_1.shouldSaveWaterStatus)(device_id, statusInt);
@@ -181,25 +178,26 @@ const createWaterDetectionEvent = (req, res) => __awaiter(void 0, void 0, void 0
         // ✅ CONDITIONALLY save to database
         let water_id = null;
         if (shouldSave) {
-            const [result] = yield db_1.default.query(`INSERT INTO water_detector_status 
+            const result = yield (0, db_1.query)(`INSERT INTO water_detector_status 
          (device_id, detected, sensor_value, sensitivity_level, timestamp) 
-         VALUES (?, ?, ?, ?, NOW())`, [device_id, statusInt, sensor_value || null, sensitivity_level || 500]);
-            water_id = result.insertId;
+         VALUES ($1, $2, $3, $4, NOW()) RETURNING water_id`, [device_id, statusInt, sensor_value || null, sensitivity_level || 500]);
+            const resultRows = result[0];
+            water_id = resultRows && resultRows.length > 0 ? resultRows[0].water_id : null;
             console.log(`✅ Water saved: device ${device_id} = ${statusInt === 1 ? 'WET' : 'DRY'}`);
             // Update device_status for real-time display
-            yield db_1.default.query(`UPDATE device_status 
-         SET water_detected = ?, water_sensor_value = ?, updated_at = NOW()
-         WHERE device_id = ?`, [statusInt, sensor_value || null, device_id]).catch(() => {
+            yield (0, db_1.query)(`UPDATE device_status 
+         SET water_detected = $1, water_sensor_value = $2, updated_at = NOW()
+         WHERE device_id = $3`, [statusInt, sensor_value || null, device_id]).catch(() => {
                 // Silent fail for device_status update
             });
             // If water detected, create alert
             if (statusInt === 1) {
                 try {
-                    const [userRows] = yield db_1.default.query('SELECT user_id FROM user WHERE device_id = ?', [device_id]);
-                    if (userRows.length > 0) {
-                        const user_id = userRows[0].user_id;
-                        yield db_1.default.query(`INSERT INTO alert (device_id, user_id, serial_number, alert_type, alert_description, trigger_type, timestamp)
-               VALUES (?, ?, ?, ?, ?, ?, NOW())`, [device_id, user_id, serial_number, 'Water Detection', 'Water detected near device', 'water_detector']);
+                    const userResult = yield (0, db_1.query)('SELECT user_id FROM \"user\" WHERE device_id = $1', [device_id]);
+                    if (userResult[0] && userResult[0].length > 0) {
+                        const user_id = userResult[0][0].user_id;
+                        yield (0, db_1.query)(`INSERT INTO alert (device_id, user_id, serial_number, alert_type, alert_description, trigger_type, timestamp)
+               VALUES ($1, $2, $3, $4, $5, $6, NOW())`, [device_id, user_id, serial_number, 'Water Detection', 'Water detected near device', 'water_detector']);
                         console.log(`⚠️ Water detection alert created for device ${device_id}`);
                     }
                 }
@@ -248,13 +246,13 @@ const getWaterDetectorStats = (req, res) => __awaiter(void 0, void 0, void 0, fu
             return res.status(401).json({ success: false, message: 'Unauthorized' });
         }
         // Get user's device_id
-        const [userRows] = yield db_1.default.query('SELECT device_id FROM user WHERE user_id = ?', [userId]);
-        if (userRows.length === 0) {
+        const userResult = yield (0, db_1.query)('SELECT device_id FROM \"user\" WHERE user_id = $1', [userId]);
+        if (!userResult[0] || userResult[0].length === 0) {
             return res.status(404).json({ success: false, message: 'User device not found' });
         }
-        const deviceId = userRows[0].device_id;
+        const deviceId = userResult[0][0].device_id;
         // Get detection count and statistics
-        const [stats] = yield db_1.default.query(`SELECT 
+        const result = yield (0, db_1.query)(`SELECT 
         COUNT(*) as total_detections,
         SUM(CASE WHEN detected = 1 THEN 1 ELSE 0 END) as water_detected_count,
         AVG(sensor_value) as avg_sensor_value,
@@ -262,7 +260,8 @@ const getWaterDetectorStats = (req, res) => __awaiter(void 0, void 0, void 0, fu
         MIN(sensor_value) as min_sensor_value,
         MAX(timestamp) as last_detection_time
       FROM water_detector_status
-      WHERE device_id = ? AND timestamp >= DATE_SUB(NOW(), INTERVAL ? DAY)`, [deviceId, days]);
+      WHERE device_id = $1 AND timestamp >= NOW() - INTERVAL '1 day' * $2`, [deviceId, days]);
+        const stats = result[0] && result[0].length > 0 ? result[0][0] : {};
         res.json({
             success: true,
             data: stats[0] || {

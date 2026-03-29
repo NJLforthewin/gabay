@@ -2,13 +2,12 @@
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { query } from '../utils/db';
-import { ResultSetHeader } from 'mysql2';
 
 // Get device by serial number
 export const getDeviceBySerial = async (req: AuthRequest, res: Response) => {
     try {
         const { serial_number } = req.params;
-        const [rows] = await query('SELECT * FROM device WHERE serial_number = ?', [serial_number]);
+        const [rows] = await query('SELECT * FROM device WHERE serial_number = $1', [serial_number]);
         const devices = rows as any[];
         if (devices.length === 0) return res.status(404).json({ message: 'Device not found' });
         res.json(devices[0]);
@@ -24,7 +23,7 @@ export const getAllDevices = async (req: AuthRequest, res: Response) => {
         const userId = req.user?.userId;
         let rows;
         if (userId) {
-            [rows] = await query('SELECT * FROM device WHERE user_id = ?', [userId]);
+            [rows] = await query('SELECT * FROM device WHERE user_id = $1', [userId]);
         } else {
             [rows] = await query('SELECT * FROM device');
         }
@@ -41,9 +40,9 @@ export const getDeviceById = async (req: AuthRequest, res: Response) => {
         const { id } = req.params;
         let rows;
         if (userId) {
-            [rows] = await query('SELECT * FROM device WHERE device_id = ? AND user_id = ?', [id, userId]);
+            [rows] = await query('SELECT * FROM device WHERE device_id = $1 AND user_id = $2', [id, userId]);
         } else {
-            [rows] = await query('SELECT * FROM device WHERE device_id = ?', [id]);
+            [rows] = await query('SELECT * FROM device WHERE device_id = $1', [id]);
         }
         const devices = rows as any[];
         if (devices.length === 0) return res.status(404).json({ message: 'Device not found' });
@@ -59,8 +58,8 @@ export const createDevice = async (req: AuthRequest, res: Response) => {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const device = { ...req.body, user_id: userId };
-        const [result] = await query('INSERT INTO device SET ?', [device]);
-        const insertResult = result as ResultSetHeader;
+        const [result] = await query('INSERT INTO device SET $1', [device]);
+        const insertResult = result as any;
         res.status(201).json({ device_id: insertResult.insertId, ...device });
     } catch (error) {
         res.status(500).json({ message: 'Database error', error });
@@ -73,8 +72,8 @@ export const updateDevice = async (req: AuthRequest, res: Response) => {
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
         const device = req.body;
-        const [result] = await query('UPDATE device SET ? WHERE device_id = ? AND user_id = ?', [device, id, userId]);
-        const updateResult = result as ResultSetHeader;
+        const [result] = await query('UPDATE device SET $1 WHERE device_id = $2 AND user_id = $3', [device, id, userId]);
+        const updateResult = result as any;
         if (updateResult.affectedRows === 0) return res.status(404).json({ message: 'Device not found' });
         res.json({ device_id: id, ...device });
     } catch (error) {
@@ -87,8 +86,8 @@ export const deleteDevice = async (req: AuthRequest, res: Response) => {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const [result] = await query('DELETE FROM device WHERE device_id = ? AND user_id = ?', [id, userId]);
-        const deleteResult = result as ResultSetHeader;
+        const [result] = await query('DELETE FROM device WHERE device_id = $1 AND user_id = $2', [id, userId]);
+        const deleteResult = result as any;
         if (deleteResult.affectedRows === 0) return res.status(404).json({ message: 'Device not found' });
         res.json({ device_id: id, message: 'Device deleted' });
     } catch (error) {
@@ -124,7 +123,7 @@ export const receiveBatteryStatus = async (req: Request, res: Response) => {
 
         // Verify device exists and matches serial number
         const [deviceRows] = await query(
-            'SELECT device_id FROM device WHERE device_id = ? AND serial_number = ?',
+            'SELECT device_id FROM device WHERE device_id = $1 AND serial_number = $2',
             [device_id, serial_number]
         );
 
@@ -138,15 +137,15 @@ export const receiveBatteryStatus = async (req: Request, res: Response) => {
         // Update device table with current battery status
         await query(
             `UPDATE device 
-             SET battery_level = ?, is_charging = ?, battery_last_update = NOW()
-             WHERE device_id = ?`,
+             SET battery_level = $1, is_charging = $2, battery_last_update = NOW()
+             WHERE device_id = $3`,
             [battery_level, is_charging ? 1 : 0, device_id]
         );
 
         // Insert into device_health table for historical tracking
         await query(
             `INSERT INTO device_health (device_id, battery_level, battery_is_charging, timestamp)
-             VALUES (?, ?, ?, ?)`,
+             VALUES ($1, $2, $3, $4)`,
             [device_id, battery_level, is_charging ? 1 : 0, timestamp || new Date().toISOString()]
         );
 
@@ -199,7 +198,7 @@ export const receiveDeviceHealth = async (req: Request, res: Response) => {
 
         // Verify device exists
         const [deviceRows] = await query(
-            'SELECT device_id FROM device WHERE device_id = ? AND serial_number = ?',
+            'SELECT device_id FROM device WHERE device_id = $1 AND serial_number = $2',
             [device_id, serial_number]
         );
 
@@ -213,15 +212,15 @@ export const receiveDeviceHealth = async (req: Request, res: Response) => {
         // Update device table with current health metrics
         await query(
             `UPDATE device 
-             SET wifi_rssi = ?, gps_satellites = ?, device_uptime = ?, health_last_update = NOW()
-             WHERE device_id = ?`,
+             SET wifi_rssi = $1, gps_satellites = $2, device_uptime = $3, health_last_update = NOW()
+             WHERE device_id = $4`,
             [wifi_rssi || null, gps_satellites || null, uptime_seconds || null, device_id]
         );
 
         // Insert into device_health table for historical tracking
         await query(
             `INSERT INTO device_health (device_id, wifi_rssi, gps_satellites, device_uptime, free_ram, timestamp)
-             VALUES (?, ?, ?, ?, ?, ?)`,
+             VALUES ($1, $2, $3, $4, $5, $6)`,
             [device_id, wifi_rssi || null, gps_satellites || null, uptime_seconds || null, free_ram || null, timestamp || new Date().toISOString()]
         );
 
@@ -259,7 +258,7 @@ export const getDeviceHealthHistory = async (req: AuthRequest, res: Response) =>
 
         // Verify device exists
         const [deviceRows] = await query(
-            'SELECT device_id, serial_number FROM device WHERE device_id = ?',
+            'SELECT device_id, serial_number FROM device WHERE device_id = $1',
             [deviceId]
         );
 
@@ -272,7 +271,7 @@ export const getDeviceHealthHistory = async (req: AuthRequest, res: Response) =>
             `SELECT id, device_id, battery_level, wifi_rssi, gps_satellites, 
                     device_uptime, free_ram, timestamp
              FROM device_health 
-             WHERE device_id = ? AND timestamp > DATE_SUB(NOW(), INTERVAL ? HOUR)
+             WHERE device_id = $1 AND timestamp > DATE_SUB(NOW(), INTERVAL $2 HOUR)
              ORDER BY timestamp DESC`,
             [deviceId, hours]
         );
@@ -281,7 +280,7 @@ export const getDeviceHealthHistory = async (req: AuthRequest, res: Response) =>
         const [currentStatus] = await query(
             `SELECT battery_level, battery_last_update, is_charging, wifi_rssi, 
                     gps_satellites, device_uptime, health_last_update
-             FROM device WHERE device_id = ?`,
+             FROM device WHERE device_id = $1`,
             [deviceId]
         );
 

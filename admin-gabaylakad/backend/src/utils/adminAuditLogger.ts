@@ -46,7 +46,7 @@ export async function logAdminActionWithImpact(
         await query(
             `INSERT INTO admin_audit_log 
             (admin_user_id, action, target_type, target_id, target_details, impact_summary, affected_records)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            VALUES ($1, $2, $3, $4, $5, $6, $7)`,
             [adminUserId, action, targetType, targetId, detailsJson, impact, affectedRecords || 0]
         );
         
@@ -76,7 +76,7 @@ export async function logAdminActionFailure(
         await query(
             `INSERT INTO admin_audit_log 
             (admin_user_id, action, target_type, target_id, target_details, impact_summary)
-            VALUES (?, ?, ?, ?, ?, ?)`,
+            VALUES ($1, $2, $3, $4, $5, $6)`,
             [adminUserId, `${action}_FAILED`, targetType, targetId, detailsJson, `Failed: ${errorMessage}`]
         );
         
@@ -216,15 +216,15 @@ export async function getAdminAuditLog(
         const params: any[] = [];
         
         if (adminUserId) {
-            sql += ' WHERE admin_user_id = ?';
+            sql += ' WHERE admin_user_id = $1';
             params.push(adminUserId);
         }
         
-        sql += ' ORDER BY created_at DESC LIMIT ? OFFSET ?';
+        sql += ' ORDER BY created_at DESC LIMIT $' + (params.length + 1) + ' OFFSET $' + (params.length + 2);
         params.push(limit, offset);
         
-        const [rows] = await query(sql, params);
-        return rows as any[];
+        const result = await query(sql, params);
+        return result.rows as any[];
     } catch (error) {
         console.error(formatLog('❌', `Failed to retrieve audit log: ${error instanceof Error ? error.message : String(error)}`));
         return [];
@@ -243,26 +243,26 @@ export async function checkSuspiciousActivity(
     
     try {
         // Check for high action frequency
-        const [recentActions] = await query(
+        const recentActionsResult = await query(
             `SELECT COUNT(*) as count FROM admin_audit_log 
-            WHERE admin_user_id = ? AND created_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)`,
+            WHERE admin_user_id = $1 AND created_at > (NOW() - ($2::text || ' minutes')::interval)`,
             [adminUserId, timeWindowMinutes]
         );
         
-        const actionCount = (recentActions as any[])[0]?.count || 0;
+        const actionCount = (recentActionsResult.rows?.[0] as any)?.count || 0;
         if (actionCount > 20) {
             warnings.push(`⚠️ High action frequency: ${actionCount} actions in last ${timeWindowMinutes} minutes`);
         }
         
         // Check for device deactivations
-        const [deactivations] = await query(
+        const deactivationsResult = await query(
             `SELECT COUNT(*) as count FROM admin_audit_log 
-            WHERE admin_user_id = ? AND action = 'DEVICE_DEACTIVATED' 
-            AND created_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)`,
+            WHERE admin_user_id = $1 AND action = 'DEVICE_DEACTIVATED' 
+            AND created_at > (NOW() - ($2::text || ' minutes')::interval)`,
             [adminUserId, timeWindowMinutes]
         );
         
-        const deactivationCount = (deactivations as any[])[0]?.count || 0;
+        const deactivationCount = (deactivationsResult.rows?.[0] as any)?.count || 0;
         if (deactivationCount > 5) {
             warnings.push(`⚠️ Multiple device deactivations: ${deactivationCount} in last ${timeWindowMinutes} minutes`);
         }

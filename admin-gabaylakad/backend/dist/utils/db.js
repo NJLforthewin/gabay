@@ -10,31 +10,37 @@ exports.getDeviceDetails = getDeviceDetails;
 exports.getUserDetails = getUserDetails;
 exports.getDeviceActiveUsers = getDeviceActiveUsers;
 exports.isDeviceInUse = isDeviceInUse;
-const promise_1 = __importDefault(require("mysql2/promise"));
+const pg_1 = require("pg");
+const dotenv_1 = __importDefault(require("dotenv"));
+dotenv_1.default.config();
 let pool = null;
+let isConnected = false;
 async function initializeDatabase() {
     // Security Check: Fail if credentials are missing
     if (!process.env.DB_HOST || !process.env.DB_USER || !process.env.DB_PASSWORD) {
         throw new Error('❌ Database credentials missing! Check your .env file or Render Environment Variables.');
     }
-    pool = promise_1.default.createPool({
-        host: process.env.DB_HOST,
-        user: process.env.DB_USER,
-        password: process.env.DB_PASSWORD,
-        database: process.env.DB_NAME,
-        port: parseInt(process.env.DB_PORT || '3306'),
-        waitForConnections: true,
-        connectionLimit: 10,
-        queueLimit: 0,
-        // Required for many remote database connections (like Hostinger -> Render)
-        ssl: { rejectUnauthorized: false }
-    });
     try {
-        const connection = await pool.getConnection();
-        console.log('✓ [admin] Database pool initialized successfully');
-        connection.release();
+        pool = new pg_1.Pool({
+            host: process.env.DB_HOST,
+            user: process.env.DB_USER,
+            password: process.env.DB_PASSWORD,
+            database: process.env.DB_NAME,
+            port: parseInt(process.env.DB_PORT || '5432'),
+            ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
+            connectionTimeoutMillis: 10000,
+            idleTimeoutMillis: 30000,
+            max: 20
+        });
+        // Test connection
+        const client = await pool.connect();
+        await client.query('SELECT NOW()');
+        client.release();
+        isConnected = true;
+        console.log('✓ [admin] PostgreSQL database pool initialized successfully');
     }
     catch (error) {
+        isConnected = false;
         console.error('❌ [admin] Database connection failed:', error);
         throw error;
     }
@@ -54,25 +60,25 @@ async function query(sql, values) {
     }
 }
 /**
- * Transaction wrapper using PoolConnection
+ * Transaction wrapper using PoolClient
  * Automatically handles commit/rollback and connection release
  */
 async function transaction(callback, errorMessage = 'Transaction failed') {
     if (!pool)
         throw new Error('Database not initialized');
-    const connection = await pool.getConnection();
+    const client = await pool.connect();
     try {
-        await connection.beginTransaction();
+        await client.query('BEGIN');
         console.log(`📍 [admin-transaction] Transaction started`);
-        const result = await callback(connection);
-        await connection.commit();
+        const result = await callback(client);
+        await client.query('COMMIT');
         console.log(`✓ [admin-transaction] Transaction committed`);
         return result;
     }
     catch (error) {
         const rollbackError = error instanceof Error ? error.message : String(error);
         try {
-            await connection.rollback();
+            await client.query('ROLLBACK');
             console.error(`⚠️ [admin-transaction] Rolled back due to: ${rollbackError}`);
         }
         catch (rbError) {
@@ -81,7 +87,7 @@ async function transaction(callback, errorMessage = 'Transaction failed') {
         throw new Error(`${errorMessage}: ${rollbackError}`);
     }
     finally {
-        connection.release();
+        client.release();
     }
 }
 // ==========================================
@@ -89,8 +95,8 @@ async function transaction(callback, errorMessage = 'Transaction failed') {
 // ==========================================
 async function getDeviceDetails(deviceId) {
     try {
-        const [rows] = await query('SELECT * FROM device WHERE device_id = ?', [deviceId]);
-        return rows.length > 0 ? rows[0] : null;
+        const result = await query('SELECT * FROM device WHERE device_id = $1', [deviceId]);
+        return result.rows.length > 0 ? result.rows[0] : null;
     }
     catch (error) {
         console.error('[admin-db] Failed to get device details:', error);
@@ -99,8 +105,8 @@ async function getDeviceDetails(deviceId) {
 }
 async function getUserDetails(userId) {
     try {
-        const [rows] = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
-        return rows.length > 0 ? rows[0] : null;
+        const result = await query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
+        return result.rows.length > 0 ? result.rows[0] : null;
     }
     catch (error) {
         console.error('[admin-db] Failed to get user details:', error);
@@ -109,8 +115,8 @@ async function getUserDetails(userId) {
 }
 async function getDeviceActiveUsers(deviceId) {
     try {
-        const [rows] = await query('SELECT user_id, email, name, is_verified FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
-        return rows;
+        const result = await query('SELECT user_id, email, name, is_verified FROM "user" WHERE device_id = $1 AND is_verified = true', [deviceId]);
+        return result.rows;
     }
     catch (error) {
         console.error('[admin-db] Failed to get device active users:', error);
@@ -119,14 +125,14 @@ async function getDeviceActiveUsers(deviceId) {
 }
 async function isDeviceInUse(deviceId, excludeUserId) {
     try {
-        let sql = 'SELECT COUNT(*) as count FROM user WHERE device_id = ? AND is_verified = 1';
+        let sql = 'SELECT COUNT(*) as count FROM "user" WHERE device_id = $1 AND is_verified = true';
         const params = [deviceId];
         if (excludeUserId) {
-            sql += ' AND user_id != ?';
+            sql += ' AND user_id != $2';
             params.push(excludeUserId);
         }
-        const [rows] = await query(sql, params);
-        return rows[0]?.count > 0;
+        const result = await query(sql, params);
+        return result.rows[0]?.count > 0;
     }
     catch (error) {
         console.error('[admin-db] Failed to check device usage:', error);

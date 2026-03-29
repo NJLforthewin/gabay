@@ -15,7 +15,7 @@ const db_1 = require("../utils/db");
 const getDeviceBySerial = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
         const { serial_number } = req.params;
-        const [rows] = yield (0, db_1.query)('SELECT * FROM device WHERE serial_number = ?', [serial_number]);
+        const [rows] = yield (0, db_1.query)('SELECT * FROM device WHERE serial_number = $1', [serial_number]);
         const devices = rows;
         if (devices.length === 0)
             return res.status(404).json({ message: 'Device not found' });
@@ -33,7 +33,7 @@ const getAllDevices = (req, res) => __awaiter(void 0, void 0, void 0, function* 
         const userId = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;
         let rows;
         if (userId) {
-            [rows] = yield (0, db_1.query)('SELECT * FROM device WHERE user_id = ?', [userId]);
+            [rows] = yield (0, db_1.query)('SELECT * FROM device WHERE user_id = $1', [userId]);
         }
         else {
             [rows] = yield (0, db_1.query)('SELECT * FROM device');
@@ -53,10 +53,10 @@ const getDeviceById = (req, res) => __awaiter(void 0, void 0, void 0, function* 
         const { id } = req.params;
         let rows;
         if (userId) {
-            [rows] = yield (0, db_1.query)('SELECT * FROM device WHERE device_id = ? AND user_id = ?', [id, userId]);
+            [rows] = yield (0, db_1.query)('SELECT * FROM device WHERE device_id = $1 AND user_id = $2', [id, userId]);
         }
         else {
-            [rows] = yield (0, db_1.query)('SELECT * FROM device WHERE device_id = ?', [id]);
+            [rows] = yield (0, db_1.query)('SELECT * FROM device WHERE device_id = $1', [id]);
         }
         const devices = rows;
         if (devices.length === 0)
@@ -76,7 +76,7 @@ const createDevice = (req, res) => __awaiter(void 0, void 0, void 0, function* (
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const device = Object.assign(Object.assign({}, req.body), { user_id: userId });
-        const [result] = yield (0, db_1.query)('INSERT INTO device SET ?', [device]);
+        const [result] = yield (0, db_1.query)('INSERT INTO device SET $1', [device]);
         const insertResult = result;
         res.status(201).json(Object.assign({ device_id: insertResult.insertId }, device));
     }
@@ -93,7 +93,7 @@ const updateDevice = (req, res) => __awaiter(void 0, void 0, void 0, function* (
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
         const device = req.body;
-        const [result] = yield (0, db_1.query)('UPDATE device SET ? WHERE device_id = ? AND user_id = ?', [device, id, userId]);
+        const [result] = yield (0, db_1.query)('UPDATE device SET $1 WHERE device_id = $2 AND user_id = $3', [device, id, userId]);
         const updateResult = result;
         if (updateResult.affectedRows === 0)
             return res.status(404).json({ message: 'Device not found' });
@@ -111,7 +111,7 @@ const deleteDevice = (req, res) => __awaiter(void 0, void 0, void 0, function* (
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const [result] = yield (0, db_1.query)('DELETE FROM device WHERE device_id = ? AND user_id = ?', [id, userId]);
+        const [result] = yield (0, db_1.query)('DELETE FROM device WHERE device_id = $1 AND user_id = $2', [id, userId]);
         const deleteResult = result;
         if (deleteResult.affectedRows === 0)
             return res.status(404).json({ message: 'Device not found' });
@@ -147,7 +147,7 @@ const receiveBatteryStatus = (req, res) => __awaiter(void 0, void 0, void 0, fun
             });
         }
         // Verify device exists and matches serial number
-        const [deviceRows] = yield (0, db_1.query)('SELECT device_id FROM device WHERE device_id = ? AND serial_number = ?', [device_id, serial_number]);
+        const [deviceRows] = yield (0, db_1.query)('SELECT device_id FROM device WHERE device_id = $1 AND serial_number = $2', [device_id, serial_number]);
         if (deviceRows.length === 0) {
             return res.status(404).json({
                 success: false,
@@ -156,11 +156,11 @@ const receiveBatteryStatus = (req, res) => __awaiter(void 0, void 0, void 0, fun
         }
         // Update device table with current battery status
         yield (0, db_1.query)(`UPDATE device 
-             SET battery_level = ?, is_charging = ?, battery_last_update = NOW()
-             WHERE device_id = ?`, [battery_level, is_charging ? 1 : 0, device_id]);
+             SET battery_level = $1, is_charging = $2, battery_last_update = NOW()
+             WHERE device_id = $3`, [battery_level, is_charging ? 1 : 0, device_id]);
         // Insert into device_health table for historical tracking
         yield (0, db_1.query)(`INSERT INTO device_health (device_id, battery_level, battery_is_charging, timestamp)
-             VALUES (?, ?, ?, ?)`, [device_id, battery_level, is_charging ? 1 : 0, timestamp || new Date().toISOString()]);
+             VALUES ($1, $2, $3, $4)`, [device_id, battery_level, is_charging ? 1 : 0, timestamp || new Date().toISOString()]);
         console.log(`[BATTERY] Device ${device_id}: ${battery_level}% ${is_charging ? '(charging)' : '(discharging)'}`);
         return res.status(200).json({
             success: true,
@@ -207,7 +207,7 @@ const receiveDeviceHealth = (req, res) => __awaiter(void 0, void 0, void 0, func
             });
         }
         // Verify device exists
-        const [deviceRows] = yield (0, db_1.query)('SELECT device_id FROM device WHERE device_id = ? AND serial_number = ?', [device_id, serial_number]);
+        const [deviceRows] = yield (0, db_1.query)('SELECT device_id FROM device WHERE device_id = $1 AND serial_number = $2', [device_id, serial_number]);
         if (deviceRows.length === 0) {
             return res.status(404).json({
                 success: false,
@@ -216,11 +216,11 @@ const receiveDeviceHealth = (req, res) => __awaiter(void 0, void 0, void 0, func
         }
         // Update device table with current health metrics
         yield (0, db_1.query)(`UPDATE device 
-             SET wifi_rssi = ?, gps_satellites = ?, device_uptime = ?, health_last_update = NOW()
-             WHERE device_id = ?`, [wifi_rssi || null, gps_satellites || null, uptime_seconds || null, device_id]);
+             SET wifi_rssi = $1, gps_satellites = $2, device_uptime = $3, health_last_update = NOW()
+             WHERE device_id = $4`, [wifi_rssi || null, gps_satellites || null, uptime_seconds || null, device_id]);
         // Insert into device_health table for historical tracking
         yield (0, db_1.query)(`INSERT INTO device_health (device_id, wifi_rssi, gps_satellites, device_uptime, free_ram, timestamp)
-             VALUES (?, ?, ?, ?, ?, ?)`, [device_id, wifi_rssi || null, gps_satellites || null, uptime_seconds || null, free_ram || null, timestamp || new Date().toISOString()]);
+             VALUES ($1, $2, $3, $4, $5, $6)`, [device_id, wifi_rssi || null, gps_satellites || null, uptime_seconds || null, free_ram || null, timestamp || new Date().toISOString()]);
         console.log(`[HEALTH] Device ${device_id}: WiFi ${wifi_rssi}dBm | GPS ${gps_satellites} sats | Free RAM ${free_ram} bytes`);
         return res.status(200).json({
             success: true,
@@ -253,7 +253,7 @@ const getDeviceHealthHistory = (req, res) => __awaiter(void 0, void 0, void 0, f
         const { deviceId } = req.params;
         const hours = parseInt(req.query.hours) || 24;
         // Verify device exists
-        const [deviceRows] = yield (0, db_1.query)('SELECT device_id, serial_number FROM device WHERE device_id = ?', [deviceId]);
+        const [deviceRows] = yield (0, db_1.query)('SELECT device_id, serial_number FROM device WHERE device_id = $1', [deviceId]);
         if (deviceRows.length === 0) {
             return res.status(404).json({ message: 'Device not found' });
         }
@@ -261,12 +261,12 @@ const getDeviceHealthHistory = (req, res) => __awaiter(void 0, void 0, void 0, f
         const [history] = yield (0, db_1.query)(`SELECT id, device_id, battery_level, wifi_rssi, gps_satellites, 
                     device_uptime, free_ram, timestamp
              FROM device_health 
-             WHERE device_id = ? AND timestamp > DATE_SUB(NOW(), INTERVAL ? HOUR)
+             WHERE device_id = $1 AND timestamp > DATE_SUB(NOW(), INTERVAL $2 HOUR)
              ORDER BY timestamp DESC`, [deviceId, hours]);
         // Get current device status
         const [currentStatus] = yield (0, db_1.query)(`SELECT battery_level, battery_last_update, is_charging, wifi_rssi, 
                     gps_satellites, device_uptime, health_last_update
-             FROM device WHERE device_id = ?`, [deviceId]);
+             FROM device WHERE device_id = $1`, [deviceId]);
         const current = currentStatus[0] || {};
         return res.status(200).json({
             success: true,
