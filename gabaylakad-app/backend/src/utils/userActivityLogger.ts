@@ -1,5 +1,4 @@
 import { query as dbQuery } from './db';
-import { ResultSetHeader } from 'mysql2';
 import { Application } from 'express';
 
 export type ActionType =
@@ -36,9 +35,9 @@ export const logUserActivity = async (
   try {
     const payloadJson = payload ? JSON.stringify(payload) : null;
 
-    const [result] = await dbQuery(
+    const result = await dbQuery(
       `INSERT INTO user_activity_log (user_id, action_type, payload, timestamp) 
-       VALUES (?, ?, ?, NOW())`,
+       VALUES ($1, $2, $3, NOW())`,
       [userId, actionType, payloadJson]
     );
 

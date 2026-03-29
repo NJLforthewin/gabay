@@ -1,4 +1,4 @@
-const mysql = require('mysql2');
+const { Pool } = require('pg');
 const config = require('./db.config');
 
 let pool = null;
@@ -18,24 +18,25 @@ async function initializePool() {
     try {
         console.log(`${now} [INFO]: 🔄 [server]: Connection attempt ${connectionAttempts}/${maxRetries + 1}`);
         
-        pool = mysql.createPool({
+        // Create PostgreSQL pool
+        pool = new Pool({
             host: config.host,
             user: config.user,
             password: config.password,
             database: config.database,
             port: config.port,
-            waitForConnections: true,
-            connectionLimit: 10,
-            queueLimit: 0,
-            enableKeepAlive: true,
-            keepAliveInitialDelay: 0
+            ssl: config.ssl,
+            connectionTimeoutMillis: config.connectionTimeoutMillis,
+            idleTimeoutMillis: config.idleTimeoutMillis,
+            max: config.max,
+            allowExitOnIdle: config.allowExitOnIdle
         });
 
         // Test connection
         console.log(`${now} [INFO]: 🧪 [server]: Testing connection...`);
-        const connection = await pool.promise().getConnection();
-        await connection.ping();
-        connection.release();
+        const client = await pool.connect();
+        const result = await client.query('SELECT NOW()');
+        client.release();
         
         isConnected = true;
         console.log(`${now} [INFO]: ✓ [server]: Successfully connected to database`);
@@ -48,7 +49,10 @@ async function initializePool() {
         console.error(`${errorTime} [ERROR]: ❌ [server]: Connection failed - ${err.code || err.message}`);
         
         isConnected = false;
-        pool = null;
+        if (pool) {
+            await pool.end().catch(() => {});
+            pool = null;
+        }
         
         // Retry logic
         if (connectionAttempts < maxRetries + 1) {
@@ -74,15 +78,42 @@ async function initializePool() {
 // Initialize on module load
 initializePool().catch(console.error);
 
+// Export query helper for PostgreSQL
+async function query(sql, params = []) {
+    if (!pool) {
+        throw new Error('Database connection not initialized');
+    }
+    try {
+        const result = await pool.query(sql, params);
+        return result;
+    } catch (err) {
+        console.error('❌ [DB] Query error:', err);
+        throw err;
+    }
+}
+
 module.exports = {
-    promise: () => pool?.promise() || {
-        getConnection: async () => ({
-            execute: async (sql, params) => {
-                console.warn('[DB] Query attempted without database connection:', sql.substring(0, 50));
-                return [[], { insertId: null }];
-            },
-            release: () => {}
-        })
-    },
-    isConnected: () => isConnected
+    pool: () => pool,
+    query,
+    isConnected: () => isConnected,
+    // For compatibility with existing code expecting promise() interface
+    promise: () => ({
+        getConnection: async () => {
+            if (!pool) throw new Error('Database connection not initialized');
+            const client = await pool.connect();
+            return {
+                execute: async (sql, params) => {
+                    const result = await client.query(sql, params);
+                    return [result.rows, result];
+                },
+                query: async (sql, params) => {
+                    return client.query(sql, params);
+                },
+                release: () => client.release(),
+                beginTransaction: () => client.query('BEGIN'),
+                commit: () => client.query('COMMIT'),
+                rollback: () => client.query('ROLLBACK')
+            };
+        }
+    })
 };

@@ -16,27 +16,46 @@ exports.sendResetEmail = void 0;
 const resend_1 = require("resend");
 const nodemailer_1 = __importDefault(require("nodemailer"));
 const isProduction = process.env.NODE_ENV === 'production';
-const resend = new resend_1.Resend(process.env.RESEND_API_KEY);
+let resend = null;
+// Lazy initialize Resend only when needed
+function getResend() {
+    if (!resend) {
+        if (!process.env.RESEND_API_KEY) {
+            throw new Error('RESEND_API_KEY is not set in environment variables');
+        }
+        resend = new resend_1.Resend(process.env.RESEND_API_KEY);
+    }
+    return resend;
+}
 // Ethereal transporter for development
 let etherealTransporter = null;
-// Initialize Ethereal transporter for development
+// Initialize Ethereal transporter for development using credentials from .env.local
 function initEtherealTransporter() {
     return __awaiter(this, void 0, void 0, function* () {
         if (etherealTransporter)
             return etherealTransporter;
         try {
-            // For development, we'll create a test account
-            const testAccount = yield nodemailer_1.default.createTestAccount();
+            // Use Ethereal credentials from environment variables
+            const etherealUser = process.env.EMAIL_USER;
+            const etherealPass = process.env.EMAIL_PASSWORD;
+            const etherealHost = process.env.EMAIL_HOST;
+            const etherealPort = parseInt(process.env.EMAIL_PORT || '587', 10);
+            if (!etherealUser || !etherealPass) {
+                throw new Error('Ethereal email credentials not configured in .env.local (EMAIL_USER, EMAIL_PASSWORD)');
+            }
             etherealTransporter = nodemailer_1.default.createTransport({
-                host: 'smtp.ethereal.email',
-                port: 587,
+                host: etherealHost || 'smtp.ethereal.email',
+                port: etherealPort,
                 secure: false,
                 auth: {
-                    user: testAccount.user,
-                    pass: testAccount.pass,
+                    user: etherealUser,
+                    pass: etherealPass,
                 },
             });
-            console.log('[EMAIL] Ethereal test account created');
+            // Verify connection
+            yield etherealTransporter.verify();
+            console.log('[EMAIL] ✓ Ethereal email account verified');
+            console.log(`[EMAIL] Using: ${etherealUser}`);
             console.log('[EMAIL] View test emails at: https://ethereal.email/messages');
             return etherealTransporter;
         }
@@ -203,7 +222,7 @@ function sendResetEmail(to, verificationCode, type = 'register') {
                 if (isProduction) {
                     // Production: Use Resend
                     console.log(`[EMAIL] Using Resend API with from: ${fromEmail}`);
-                    const response = yield resend.emails.send({
+                    const response = yield getResend().emails.send({
                         from: fromEmail,
                         to,
                         subject,

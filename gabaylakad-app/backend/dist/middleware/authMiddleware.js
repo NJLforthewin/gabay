@@ -77,7 +77,7 @@ const authenticateToken = (req, res, next) => __awaiter(void 0, void 0, void 0, 
         }
         // Check if user account is still active and not deleted
         try {
-            const [userRows] = yield (0, db_1.query)('SELECT is_active, deleted_at FROM user WHERE user_id = ?', [user.userId]);
+            const [userRows] = yield (0, db_1.query)('SELECT is_active, deleted_at FROM "user" WHERE user_id = $1', [user.userId]);
             if (!userRows || userRows.length === 0) {
                 return res.status(404).json({ message: "User not found" });
             }

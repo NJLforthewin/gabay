@@ -8,12 +8,9 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.deleteAlert = exports.updateAlert = exports.createAlert = exports.getAlertById = exports.getAllAlerts = void 0;
-const db_1 = __importDefault(require("../../db/db"));
+const db_1 = require("../utils/db");
 const userActivityLogger_1 = require("../utils/userActivityLogger");
 const getAllAlerts = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     var _a;
@@ -22,7 +19,8 @@ const getAllAlerts = (req, res) => __awaiter(void 0, void 0, void 0, function* (
         if (!userId) {
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         }
-        const [rows] = yield db_1.default.query('SELECT * FROM alert WHERE user_id = ?', [userId]);
+        const result = yield (0, db_1.query)('SELECT * FROM alert WHERE user_id = $1', [userId]);
+        const rows = result[0];
         res.json(rows);
     }
     catch (error) {
@@ -37,7 +35,8 @@ const getAlertById = (req, res) => __awaiter(void 0, void 0, void 0, function* (
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const [rows] = yield db_1.default.query('SELECT * FROM alert WHERE alert_id = ? AND user_id = ?', [id, userId]);
+        const result = yield (0, db_1.query)('SELECT * FROM alert WHERE alert_id = $1 AND user_id = $2', [id, userId]);
+        const rows = result[0];
         const alerts = rows;
         if (alerts.length === 0)
             return res.status(404).json({ message: 'Alert not found' });
@@ -49,40 +48,37 @@ const getAlertById = (req, res) => __awaiter(void 0, void 0, void 0, function* (
 });
 exports.getAlertById = getAlertById;
 const createAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _c;
+    var _c, _d, _e;
     try {
         const userId = (_c = req.user) === null || _c === void 0 ? void 0 : _c.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
-        const alert = Object.assign(Object.assign({}, req.body), { user_id: userId });
-        const [result] = yield db_1.default.query('INSERT INTO alert SET ?', [alert]);
-        const insertResult = result;
+        const { device_id, alert_type, alert_description, trigger_type } = req.body;
+        const result = yield (0, db_1.query)('INSERT INTO alert (device_id, user_id, alert_type, alert_description, trigger_type, timestamp) VALUES ($1, $2, $3, $4, $5, NOW()) RETURNING alert_id', [device_id, userId, alert_type, alert_description, trigger_type]);
+        const rows = result[0];
+        const alert_id = (_d = rows[0]) === null || _d === void 0 ? void 0 : _d.alert_id;
         // Also insert into emergency_log if alert_type is Emergency
-        if (alert.alert_type && alert.alert_type.toLowerCase() === 'emergency') {
+        if (alert_type && alert_type.toLowerCase() === 'emergency') {
             try {
-                const [emergencyResult] = yield db_1.default.query('INSERT INTO emergency_log (device_id, event_type, status, triggered_by, timestamp) VALUES (?, ?, ?, ?, NOW())', [
-                    alert.device_id,
-                    alert.alert_type,
-                    alert.status || null,
-                    alert.trigger_type || null
-                ]);
+                const emergencyResult = yield (0, db_1.query)('INSERT INTO emergency_log (device_id, event_type, status, triggered_by, timestamp) VALUES ($1, $2, $3, $4, NOW()) RETURNING id', [device_id, alert_type, null, trigger_type]);
+                const emergencyRows = emergencyResult[0];
                 // Log user activity for emergency alert
                 yield (0, userActivityLogger_1.logUserActivity)(userId, 'emergency_alert_triggered', {
-                    device_id: alert.device_id,
-                    alert_type: alert.alert_type,
-                    status: alert.status || null,
-                    trigger_type: alert.trigger_type || null,
+                    device_id,
+                    alert_type,
+                    status: null,
+                    trigger_type,
                     timestamp: new Date().toISOString()
                 }, req.app);
                 // Emit real-time emergency alert via socket
                 const io = req.app.get('io');
                 if (io) {
                     io.emit('emergency_alert', {
-                        id: emergencyResult.insertId,
-                        device_id: alert.device_id,
-                        type: alert.alert_type,
-                        triggered_by: alert.trigger_type || null,
-                        status: alert.status || null,
+                        id: (_e = emergencyRows[0]) === null || _e === void 0 ? void 0 : _e.id,
+                        device_id,
+                        type: alert_type,
+                        triggered_by: trigger_type || null,
+                        status: null,
                         timestamp: new Date().toISOString()
                     });
                 }
@@ -91,7 +87,7 @@ const createAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* ()
                 // Failed to write to emergency_log
             }
         }
-        res.status(201).json(Object.assign({ alert_id: insertResult.insertId }, alert));
+        res.status(201).json({ alert_id, device_id, alert_type, alert_description, trigger_type });
     }
     catch (error) {
         res.status(500).json({ message: 'Database error', error });
@@ -99,18 +95,18 @@ const createAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* ()
 });
 exports.createAlert = createAlert;
 const updateAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _d;
+    var _f;
     try {
-        const userId = (_d = req.user) === null || _d === void 0 ? void 0 : _d.userId;
+        const userId = (_f = req.user) === null || _f === void 0 ? void 0 : _f.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const alert = req.body;
-        const [result] = yield db_1.default.query('UPDATE alert SET ? WHERE alert_id = ? AND user_id = ?', [alert, id, userId]);
-        const updateResult = result;
-        if (updateResult.affectedRows === 0)
+        const { is_resolved, resolved_at } = req.body;
+        const result = yield (0, db_1.query)('UPDATE alert SET is_resolved = $1, resolved_at = $2 WHERE alert_id = $3 AND user_id = $4 RETURNING alert_id', [is_resolved, resolved_at, id, userId]);
+        const rows = result[0];
+        if (rows.length === 0)
             return res.status(404).json({ message: 'Alert not found' });
-        res.json(Object.assign({ alert_id: id }, alert));
+        res.json({ alert_id: id, is_resolved, resolved_at });
     }
     catch (error) {
         res.status(500).json({ message: 'Database error', error });
@@ -118,15 +114,14 @@ const updateAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* ()
 });
 exports.updateAlert = updateAlert;
 const deleteAlert = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _e;
+    var _g;
     try {
-        const userId = (_e = req.user) === null || _e === void 0 ? void 0 : _e.userId;
+        const userId = (_g = req.user) === null || _g === void 0 ? void 0 : _g.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const [result] = yield db_1.default.query('DELETE FROM alert WHERE alert_id = ? AND user_id = ?', [id, userId]);
-        const deleteResult = result;
-        if (deleteResult.affectedRows === 0)
+        const [result] = yield (0, db_1.query)('DELETE FROM alert WHERE alert_id = $1 AND user_id = $2 RETURNING alert_id', [id, userId]);
+        if (!result || result.length === 0)
             return res.status(404).json({ message: 'Alert not found' });
         res.json({ message: 'Alert deleted' });
     }

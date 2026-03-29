@@ -8,12 +8,9 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.logBatteryStatus = exports.deleteBattery = exports.updateBattery = exports.createBattery = exports.getBatteryById = exports.getAllBatteries = void 0;
-const db_1 = __importDefault(require("../../db/db"));
+const db_1 = require("../utils/db");
 const smartFilters_1 = require("../utils/smartFilters");
 const getAllBatteries = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     var _a;
@@ -22,7 +19,8 @@ const getAllBatteries = (req, res) => __awaiter(void 0, void 0, void 0, function
         if (!userId) {
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         }
-        const [rows] = yield db_1.default.query('SELECT * FROM battery WHERE user_id = ?', [userId]);
+        const result = yield (0, db_1.query)('SELECT bs.* FROM battery_status bs JOIN device d ON bs.device_id = d.device_id WHERE d.device_id IN (SELECT device_id FROM "user" WHERE user_id = $1)', [userId]);
+        const rows = result[0];
         res.json(rows);
     }
     catch (error) {
@@ -37,7 +35,8 @@ const getBatteryById = (req, res) => __awaiter(void 0, void 0, void 0, function*
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const [rows] = yield db_1.default.query('SELECT * FROM battery WHERE battery_id = ? AND user_id = ?', [id, userId]);
+        const result = yield (0, db_1.query)('SELECT bs.* FROM battery_status bs WHERE bs.battery_id = $1', [id]);
+        const rows = result[0];
         const batteries = rows;
         if (batteries.length === 0)
             return res.status(404).json({ message: 'Battery not found' });
@@ -49,15 +48,16 @@ const getBatteryById = (req, res) => __awaiter(void 0, void 0, void 0, function*
 });
 exports.getBatteryById = getBatteryById;
 const createBattery = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _c;
+    var _c, _d;
     try {
         const userId = (_c = req.user) === null || _c === void 0 ? void 0 : _c.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
-        const battery = Object.assign(Object.assign({}, req.body), { user_id: userId });
-        const [result] = yield db_1.default.query('INSERT INTO battery SET ?', [battery]);
-        const insertResult = result;
-        res.status(201).json(Object.assign({ battery_id: insertResult.insertId }, battery));
+        const { device_id, battery_level } = req.body;
+        const result = yield (0, db_1.query)('INSERT INTO battery_status (device_id, battery_level, timestamp) VALUES ($1, $2, NOW()) RETURNING battery_id', [device_id, battery_level]);
+        const rows = result[0];
+        const battery_id = (_d = rows[0]) === null || _d === void 0 ? void 0 : _d.battery_id;
+        res.status(201).json({ battery_id, device_id, battery_level });
     }
     catch (error) {
         res.status(500).json({ message: 'Database error', error });
@@ -65,18 +65,18 @@ const createBattery = (req, res) => __awaiter(void 0, void 0, void 0, function* 
 });
 exports.createBattery = createBattery;
 const updateBattery = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _d;
+    var _e;
     try {
-        const userId = (_d = req.user) === null || _d === void 0 ? void 0 : _d.userId;
+        const userId = (_e = req.user) === null || _e === void 0 ? void 0 : _e.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const battery = req.body;
-        const [result] = yield db_1.default.query('UPDATE battery SET ? WHERE battery_id = ? AND user_id = ?', [battery, id, userId]);
-        const updateResult = result;
-        if (updateResult.affectedRows === 0)
+        const { battery_level } = req.body;
+        const result = yield (0, db_1.query)('UPDATE battery_status SET battery_level = $1 WHERE battery_id = $2 RETURNING battery_id', [battery_level, id]);
+        const rows = result[0];
+        if (rows.length === 0)
             return res.status(404).json({ message: 'Battery not found' });
-        res.json(Object.assign({ battery_id: id }, battery));
+        res.json({ battery_id: id, battery_level });
     }
     catch (error) {
         res.status(500).json({ message: 'Database error', error });
@@ -84,15 +84,15 @@ const updateBattery = (req, res) => __awaiter(void 0, void 0, void 0, function* 
 });
 exports.updateBattery = updateBattery;
 const deleteBattery = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _e;
+    var _f;
     try {
-        const userId = (_e = req.user) === null || _e === void 0 ? void 0 : _e.userId;
+        const userId = (_f = req.user) === null || _f === void 0 ? void 0 : _f.userId;
         if (!userId)
             return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const [result] = yield db_1.default.query('DELETE FROM battery WHERE battery_id = ? AND user_id = ?', [id, userId]);
-        const deleteResult = result;
-        if (deleteResult.affectedRows === 0)
+        const result = yield (0, db_1.query)('DELETE FROM battery_status WHERE battery_id = $1 RETURNING battery_id', [id]);
+        const rows = result[0];
+        if (rows.length === 0)
             return res.status(404).json({ message: 'Battery not found' });
         res.json({ message: 'Battery deleted' });
     }
@@ -113,6 +113,7 @@ exports.deleteBattery = deleteBattery;
  * }
  */
 const logBatteryStatus = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _g;
     try {
         const { device_id, battery_level } = req.body;
         if (!device_id || battery_level === undefined) {
@@ -123,7 +124,8 @@ const logBatteryStatus = (req, res) => __awaiter(void 0, void 0, void 0, functio
         }
         const numLevel = parseFloat(String(battery_level));
         // Verify device exists
-        const [deviceRows] = yield db_1.default.query('SELECT serial_number FROM device WHERE device_id = ?', [device_id]);
+        const deviceResult = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = $1', [device_id]);
+        const deviceRows = deviceResult[0];
         if (deviceRows.length === 0) {
             return res.status(404).json({ success: false, message: 'Device not found' });
         }
@@ -151,24 +153,24 @@ const logBatteryStatus = (req, res) => __awaiter(void 0, void 0, void 0, functio
         // ✅ CONDITIONALLY save to database
         let battery_id = null;
         if (shouldSave) {
-            const [result] = yield db_1.default.query(`INSERT INTO battery_status (device_id, battery_level, timestamp) 
-                 VALUES (?, ?, NOW())`, [device_id, battery_level]);
-            battery_id = result.insertId;
+            const insertResult = yield (0, db_1.query)(`INSERT INTO battery_status (device_id, battery_level, timestamp) 
+                 VALUES ($1, $2, NOW()) RETURNING battery_id`, [device_id, battery_level]);
+            battery_id = (_g = insertResult[0][0]) === null || _g === void 0 ? void 0 : _g.battery_id;
             console.log(`✅ Battery saved: device ${device_id} = ${battery_level}%`);
             // Update device_status for dashboard
-            yield db_1.default.query(`UPDATE device_status 
-                 SET battery_level_last = ?, updated_at = NOW()
-                 WHERE device_id = ?`, [battery_level, device_id]).catch(() => {
+            yield (0, db_1.query)(`UPDATE device_status 
+                 SET battery_level_last = $1, updated_at = NOW()
+                 WHERE device_id = $2`, [battery_level, device_id]).catch(() => {
                 // Silent fail for device_status update
             });
             // If battery is low, create alert
             if (numLevel < 20) {
                 try {
-                    const [userRows] = yield db_1.default.query('SELECT user_id FROM user WHERE device_id = ?', [device_id]);
-                    if (userRows.length > 0) {
-                        const user_id = userRows[0].user_id;
-                        yield db_1.default.query(`INSERT INTO alert (device_id, user_id, serial_number, alert_type, alert_description, trigger_type, timestamp)
-                             VALUES (?, ?, ?, ?, ?, ?, NOW())`, [device_id, user_id, serial_number, 'Low Battery', `Battery level at ${battery_level}%`, 'battery_low']);
+                    const userResult = yield (0, db_1.query)('SELECT user_id FROM \"user\" WHERE device_id = $1', [device_id]);
+                    if (userResult[0] && userResult[0].length > 0) {
+                        const user_id = userResult[0][0].user_id;
+                        yield (0, db_1.query)(`INSERT INTO alert (device_id, user_id, serial_number, alert_type, alert_description, trigger_type, timestamp)
+                             VALUES ($1, $2, $3, $4, $5, $6, NOW())`, [device_id, user_id, serial_number, 'Low Battery', `Battery level at ${battery_level}%`, 'battery_low']);
                         console.log(`⚠️ Low battery alert created for device ${device_id}`);
                     }
                 }

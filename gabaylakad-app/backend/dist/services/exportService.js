@@ -240,7 +240,7 @@ const generateSpeedAnalysisChart = (journeys) => {
 const generateHistoryPDF = (options) => __awaiter(void 0, void 0, void 0, function* () {
     const { userId, startDate, endDate, adminEmail = process.env.ADMIN_EMAIL || 'gabaylakad.admin@example.com' } = options;
     // 1. Fetch Data
-    const [userRows] = yield (0, db_1.query)('SELECT device_id, first_name, last_name, blind_full_name FROM user WHERE user_id = ?', [userId]);
+    const [userRows] = yield (0, db_1.query)('SELECT device_id, first_name, last_name, blind_full_name FROM "user" WHERE user_id = $1', [userId]);
     const userArray = Array.isArray(userRows) ? userRows : [];
     if (!userArray.length)
         throw new Error('User not found');
@@ -250,15 +250,15 @@ const generateHistoryPDF = (options) => __awaiter(void 0, void 0, void 0, functi
     if (!deviceId)
         throw new Error('No device assigned to user');
     // Fetch device serial number
-    const [deviceRows] = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [deviceId]);
+    const [deviceRows] = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = $1', [deviceId]);
     const deviceArray = Array.isArray(deviceRows) ? deviceRows : [];
     const deviceSerialNumber = deviceArray.length > 0 ? deviceArray[0].serial_number : 'Unknown';
     const dateFilter = startDate && endDate ? ` AND timestamp BETWEEN '${startDate} 00:00:00' AND '${endDate} 23:59:59'` : '';
     const [sensorResRows, emergencyResRows, locationResRows, activityResRows] = yield Promise.all([
-        (0, db_1.query)(`SELECT event_type, payload, timestamp FROM activity_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
-        (0, db_1.query)(`SELECT event_type, triggered_by, status, timestamp FROM emergency_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
-        (0, db_1.query)(`SELECT street_name, place_name, barangay, city_name, timestamp, latitude, longitude FROM location_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
-        (0, db_1.query)(`SELECT event_type, timestamp FROM activity_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId])
+        (0, db_1.query)(`SELECT event_type, payload, timestamp FROM activity_log WHERE device_id = $1 ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
+        (0, db_1.query)(`SELECT event_type, triggered_by, status, timestamp FROM emergency_log WHERE device_id = $1 ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
+        (0, db_1.query)(`SELECT street_name, place_name, barangay, city_name, timestamp, latitude, longitude FROM location_log WHERE device_id = $1 ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
+        (0, db_1.query)(`SELECT event_type, timestamp FROM activity_log WHERE device_id = $1 ${dateFilter} ORDER BY timestamp ASC`, [deviceId])
     ]);
     const sensorLogs = (Array.isArray(sensorResRows) ? sensorResRows : []);
     const emergencyLogs = (Array.isArray(emergencyResRows) ? emergencyResRows : []);

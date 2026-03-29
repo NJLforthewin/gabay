@@ -32,7 +32,7 @@ router.post('/auth', (req, res) => __awaiter(void 0, void 0, void 0, function* (
         }
         // Verify device exists in database
         console.log('[DEVICE-AUTH] Querying database...');
-        const [deviceRows] = yield (0, db_1.query)('SELECT d.*, u.user_id FROM device d LEFT JOIN user u ON d.device_id = u.device_id WHERE d.device_id = ? AND d.serial_number = ?', [device_id, serial_number]);
+        const [deviceRows] = yield (0, db_1.query)('SELECT d.*, u.user_id FROM device d LEFT JOIN "user" u ON d.device_id = u.device_id WHERE d.device_id = $1 AND d.serial_number = $2', [device_id, serial_number]);
         console.log('[DEVICE-AUTH] Query result:', deviceRows);
         if (!deviceRows || deviceRows.length === 0) {
             return res.status(404).json({
@@ -75,7 +75,7 @@ router.post('/location/report', (req, res) => __awaiter(void 0, void 0, void 0, 
             });
         }
         // Verify device exists and credentials match
-        const deviceResult = yield (0, db_1.query)('SELECT * FROM device WHERE device_id = ? AND serial_number = ?', [device_id, serial_number]);
+        const deviceResult = yield (0, db_1.query)('SELECT * FROM device WHERE device_id = $1 AND serial_number = $2', [device_id, serial_number]);
         const rows = Array.isArray(deviceResult) ? deviceResult[0] : deviceResult.rows || [];
         if (!rows || rows.length === 0) {
             return res.status(401).json({

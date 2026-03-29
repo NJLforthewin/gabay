@@ -1,8 +1,7 @@
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
-import pool from '../../db/db';
-import { query as dbQuery } from '../utils/db';
-import { ResultSetHeader } from 'mysql2';
+import { query } from '../utils/db';
+
 
 /**
  * Helper: Format logs with timestamp
@@ -23,7 +22,8 @@ export const getAllReflectors = async (req: AuthRequest, res: Response) => {
            if (!userId) {
               return res.status(401).json({ message: 'Unauthorized: No userId in token' });
            }
-        const [rows] = await pool.query('SELECT * FROM reflector WHERE user_id = ?', [userId]);
+        const result = await query('SELECT * FROM reflector WHERE user_id = $1', [userId]);
+        const rows = result[0];
            res.json(rows);
     } catch (error) {
            res.status(500).json({ message: 'Database error', error: error instanceof Error ? error.message : error });
@@ -35,9 +35,9 @@ export const getReflectorById = async (req: AuthRequest, res: Response) => {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const [rows] = await pool.query('SELECT * FROM reflector WHERE reflector_id = ? AND user_id = ?', [id, userId]);
-        const reflectors = rows as any[];
-        if (reflectors.length === 0) return res.status(404).json({ message: 'Reflector not found' });
+        const result = await query('SELECT * FROM reflector WHERE reflector_id = $1 AND user_id = $2', [id, userId]);
+        const reflectors = result[0];
+        if (!reflectors || reflectors.length === 0) return res.status(404).json({ message: 'Reflector not found' });
         res.json(reflectors[0]);
     } catch (error) {
         res.status(500).json({ message: 'Database error', error });
@@ -49,9 +49,13 @@ export const createReflector = async (req: AuthRequest, res: Response) => {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const reflector = { ...req.body, user_id: userId };
-        const [result] = await pool.query('INSERT INTO reflector SET ?', [reflector]);
-        const insertResult = result as ResultSetHeader;
-        res.status(201).json({ reflector_id: insertResult.insertId, ...reflector });
+        const { name, description, status, user_id } = reflector;
+        const result = await query(
+            'INSERT INTO reflector (name, description, status, user_id) VALUES ($1, $2, $3, $4) RETURNING reflector_id',
+            [name, description, status, user_id]
+        );
+        const insertedId = result[0][0]?.reflector_id;
+        res.status(201).json({ reflector_id: insertedId, ...reflector });
     } catch (error) {
         res.status(500).json({ message: 'Database error', error });
     }
@@ -63,9 +67,11 @@ export const updateReflector = async (req: AuthRequest, res: Response) => {
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
         const reflector = req.body;
-        const [result] = await pool.query('UPDATE reflector SET ? WHERE reflector_id = ? AND user_id = ?', [reflector, id, userId]);
-        const updateResult = result as ResultSetHeader;
-        if (updateResult.affectedRows === 0) return res.status(404).json({ message: 'Reflector not found' });
+        const result = await query(
+            'UPDATE reflector SET name = $1, description = $2, status = $3 WHERE reflector_id = $4 AND user_id = $5 RETURNING reflector_id',
+            [reflector.name, reflector.description, reflector.status, id, userId]
+        );
+        if (!result[0] || result[0].length === 0) return res.status(404).json({ message: 'Reflector not found' });
         res.json({ reflector_id: id, ...reflector });
     } catch (error) {
         res.status(500).json({ message: 'Database error', error });
@@ -77,9 +83,11 @@ export const deleteReflector = async (req: AuthRequest, res: Response) => {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const [result] = await pool.query('DELETE FROM reflector WHERE reflector_id = ? AND user_id = ?', [id, userId]);
-        const deleteResult = result as ResultSetHeader;
-        if (deleteResult.affectedRows === 0) return res.status(404).json({ message: 'Reflector not found' });
+        const result = await query(
+            'DELETE FROM reflector WHERE reflector_id = $1 AND user_id = $2 RETURNING reflector_id',
+            [id, userId]
+        );
+        if (!result[0] || result[0].length === 0) return res.status(404).json({ message: 'Reflector not found' });
         res.json({ message: 'Reflector deleted' });
     } catch (error) {
         res.status(500).json({ message: 'Database error', error });
@@ -107,12 +115,12 @@ export const saveNightReflectorEvent = async (
         const currentStatus = event_type === 'dark_detected' ? 'on' : 'off';
         
         // 1. Get the last recorded status for this device
-        const [lastRecords] = await dbQuery(
-            `SELECT status FROM night_reflector_status WHERE device_id = ? ORDER BY timestamp DESC LIMIT 1`,
+        const result = await query(
+            `SELECT status FROM night_reflector_status WHERE device_id = $1 ORDER BY timestamp DESC LIMIT 1`,
             [device_id]
         );
         
-        const lastRecord = lastRecords as any[];
+        const lastRecord = result[0];
         const lastStatus = lastRecord && lastRecord.length > 0 ? lastRecord[0]?.status : null;
         
         // 2. Check if status has CHANGED
@@ -124,8 +132,8 @@ export const saveNightReflectorEvent = async (
         }
         
         // 3. Status has changed - INSERT to both tables
-        await dbQuery(
-            `INSERT INTO night_reflector_status (device_id, status, timestamp) VALUES (?, ?, ?)`,
+        await query(
+            `INSERT INTO night_reflector_status (device_id, status, timestamp) VALUES ($1, $2, $3)`,
             [device_id, currentStatus, new Date()]
         );
         
@@ -137,8 +145,8 @@ export const saveNightReflectorEvent = async (
             brightness_level: event_type === 'dark_detected' ? 'low' : 'high'
         };
         
-        await dbQuery(
-            `INSERT INTO sensor_log (device_id, sensor_type, sensor_value, timestamp) VALUES (?, ?, ?, ?)`,
+        await query(
+            `INSERT INTO sensor_log (device_id, sensor_type, sensor_value, timestamp) VALUES ($1, $2, $3, $4)`,
             [device_id, event_type, JSON.stringify(payloadToLog), new Date()]
         );
         console.log(formatLog('📡', `Night reflector state change logged to sensor_log`));

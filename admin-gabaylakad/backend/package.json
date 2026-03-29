@@ -19,9 +19,20 @@
     "dotenv": "^16.0.3",
     "express": "^4.17.1",
     "jsonwebtoken": "^9.0.0",
+<<<<<<< HEAD
     "mysql2": "^3.4.0",
     "pg": "^8.20.0",
     "redis": "^4.6.0",
+=======
+    "pg": "^8.16.3",
+    "redis": "^4.6.0",
+    "@types/bcrypt": "^5.0.2",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^4.17.25",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^20.19.27",
+    "@types/pg": "^8.15.5",
+>>>>>>> 09cd0d6c2b7d2a2e2d2c59f3d55693c8166d62a7
     "ts-node": "^10.9.1",
     "typescript": "^5.0.0"
   }

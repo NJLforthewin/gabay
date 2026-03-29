@@ -10,6 +10,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getSensorLogs = exports.getSensorData = void 0;
+const db_1 = require("../utils/db");
 // Existing endpoint (mocked)
 const getSensorData = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     // ...existing code...
@@ -19,24 +20,25 @@ exports.getSensorData = getSensorData;
 const getSensorLogs = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     // Query params: startDate, endDate, deviceId, sensorType
     const { startDate, endDate, deviceId, sensorType } = req.query;
-    const pool = require('../../db/db').default;
     let queryStr = 'SELECT * FROM sensor_log WHERE 1=1';
     const params = [];
+    let paramIndex = 1;
     if (deviceId) {
-        queryStr += ' AND device_id = ?';
+        queryStr += ` AND device_id = $${paramIndex++}`;
         params.push(deviceId);
     }
     if (sensorType) {
-        queryStr += ' AND sensor_type = ?';
+        queryStr += ` AND sensor_type = $${paramIndex++}`;
         params.push(sensorType);
     }
     if (startDate && endDate) {
-        queryStr += ' AND timestamp BETWEEN ? AND ?';
+        queryStr += ` AND timestamp BETWEEN $${paramIndex++} AND $${paramIndex++}`;
         params.push(startDate, endDate);
     }
     queryStr += ' ORDER BY timestamp DESC LIMIT 100';
     try {
-        const [rows] = yield pool.query(queryStr, params);
+        const result = yield (0, db_1.query)(queryStr, params);
+        const rows = result[0];
         res.json({ success: true, data: rows });
     }
     catch (error) {

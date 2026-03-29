@@ -38,7 +38,7 @@ router.post('/auth', async (req: Request, res: Response) => {
         // Verify device exists in database
         console.log('[DEVICE-AUTH] Querying database...');
         const [deviceRows] = await dbQuery(
-            'SELECT d.*, u.user_id FROM device d LEFT JOIN user u ON d.device_id = u.device_id WHERE d.device_id = ? AND d.serial_number = ?',
+            'SELECT d.*, u.user_id FROM device d LEFT JOIN "user" u ON d.device_id = u.device_id WHERE d.device_id = $1 AND d.serial_number = $2',
             [device_id, serial_number]
         );
         console.log('[DEVICE-AUTH] Query result:', deviceRows);
@@ -96,7 +96,7 @@ router.post('/location/report', async (req: Request, res: Response) => {
 
         // Verify device exists and credentials match
         const deviceResult = await dbQuery(
-            'SELECT * FROM device WHERE device_id = ? AND serial_number = ?',
+            'SELECT * FROM device WHERE device_id = $1 AND serial_number = $2',
             [device_id, serial_number]
         );
         

@@ -22,7 +22,7 @@ export const getPowerStatus = async (req: AuthRequest, res: Response) => {
 
         // If no deviceId param, use authenticated user's device
         if (!deviceId && req.user?.userId) {
-            const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [req.user.userId]);
+            const [userRows] = await dbQuery('SELECT device_id FROM "user" WHERE user_id = $1', [req.user.userId]);
             const userRowArr = userRows as any[];
             if (userRowArr.length > 0 && userRowArr[0].device_id) {
                 deviceId = userRowArr[0].device_id;
@@ -34,7 +34,7 @@ export const getPowerStatus = async (req: AuthRequest, res: Response) => {
         }
 
         const [rows] = await dbQuery(
-            'SELECT power_status, last_heartbeat, is_online FROM device_power_control WHERE device_id = ?',
+            'SELECT power_status, last_heartbeat, is_online FROM device_power_control WHERE device_id = $1',
             [deviceId]
         );
 
@@ -73,7 +73,7 @@ export const togglePowerStatus = async (req: AuthRequest, res: Response) => {
 
         // If no deviceId param, use authenticated user's device
         if (!deviceId && req.user?.userId) {
-            const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [req.user.userId]);
+            const [userRows] = await dbQuery('SELECT device_id FROM "user" WHERE user_id = $1', [req.user.userId]);
             const userRowArr = userRows as any[];
             if (userRowArr.length > 0 && userRowArr[0].device_id) {
                 deviceId = userRowArr[0].device_id;
@@ -94,7 +94,7 @@ export const togglePowerStatus = async (req: AuthRequest, res: Response) => {
 
         // Update power status
         const [result] = await dbQuery(
-            'UPDATE device_power_control SET power_status = ? WHERE device_id = ?',
+            'UPDATE device_power_control SET power_status = $1 WHERE device_id = $2',
             [action, deviceId]
         );
 
@@ -126,7 +126,7 @@ export const getOnlineStatus = async (req: AuthRequest, res: Response) => {
 
         // If no deviceId param, use authenticated user's device
         if (!deviceId && req.user?.userId) {
-            const [userRows] = await dbQuery('SELECT device_id FROM user WHERE user_id = ?', [req.user.userId]);
+            const [userRows] = await dbQuery('SELECT device_id FROM "user" WHERE user_id = $1', [req.user.userId]);
             const userRowArr = userRows as any[];
             if (userRowArr.length > 0 && userRowArr[0].device_id) {
                 deviceId = userRowArr[0].device_id;
@@ -140,7 +140,7 @@ export const getOnlineStatus = async (req: AuthRequest, res: Response) => {
         // Get last location/activity update
         const [locRows] = await dbQuery(
             `SELECT timestamp FROM location_log 
-             WHERE device_id = ? 
+             WHERE device_id = $1 
              ORDER BY timestamp DESC LIMIT 1`,
             [deviceId]
         );
@@ -150,7 +150,7 @@ export const getOnlineStatus = async (req: AuthRequest, res: Response) => {
         if (!locRowsArray || locRowsArray.length === 0) {
             // No data ever received from device
             await dbQuery(
-                'UPDATE device_power_control SET is_online = 0 WHERE device_id = ?',
+                'UPDATE device_power_control SET is_online = 0 WHERE device_id = $1',
                 [deviceId]
             );
 
@@ -172,7 +172,7 @@ export const getOnlineStatus = async (req: AuthRequest, res: Response) => {
 
         // Update device_power_control table
         await dbQuery(
-            'UPDATE device_power_control SET is_online = ?, last_heartbeat = ? WHERE device_id = ?',
+            'UPDATE device_power_control SET is_online = $1, last_heartbeat = $2 WHERE device_id = $3',
             [is_online ? 1 : 0, lastUpdate, deviceId]
         );
 
@@ -209,7 +209,7 @@ export const initializePowerControl = async (req: AuthRequest, res: Response) =>
 
         // Check if device already exists in power_control table
         const [existingRows] = await dbQuery(
-            'SELECT device_id FROM device_power_control WHERE device_id = ?',
+            'SELECT device_id FROM device_power_control WHERE device_id = $1',
             [deviceId]
         );
 
@@ -225,7 +225,7 @@ export const initializePowerControl = async (req: AuthRequest, res: Response) =>
 
         // Initialize new device power control entry
         await dbQuery(
-            'INSERT INTO device_power_control (device_id, power_status, is_online) VALUES (?, ?, ?)',
+            'INSERT INTO device_power_control (device_id, power_status, is_online) VALUES ($1, $2, $3)',
             [deviceId, 'ON', 0]
         );
 

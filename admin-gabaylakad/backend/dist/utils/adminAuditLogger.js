@@ -31,7 +31,7 @@ async function logAdminActionWithImpact(adminUserId, action, targetType, targetI
         const impact = impactSummary || 'No additional impact';
         await (0, db_1.query)(`INSERT INTO admin_audit_log 
             (admin_user_id, action, target_type, target_id, target_details, impact_summary, affected_records)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`, [adminUserId, action, targetType, targetId, detailsJson, impact, affectedRecords || 0]);
+            VALUES ($1, $2, $3, $4, $5, $6, $7)`, [adminUserId, action, targetType, targetId, detailsJson, impact, affectedRecords || 0]);
         console.log(formatLog('✓', `${action} on ${targetType} #${targetId} by admin ${adminUserId}. Impact: ${impact}`));
     }
     catch (error) {
@@ -49,7 +49,7 @@ async function logAdminActionFailure(adminUserId, action, targetType, targetId, 
         });
         await (0, db_1.query)(`INSERT INTO admin_audit_log 
             (admin_user_id, action, target_type, target_id, target_details, impact_summary)
-            VALUES (?, ?, ?, ?, ?, ?)`, [adminUserId, `${action}_FAILED`, targetType, targetId, detailsJson, `Failed: ${errorMessage}`]);
+            VALUES ($1, $2, $3, $4, $5, $6)`, [adminUserId, `${action}_FAILED`, targetType, targetId, detailsJson, `Failed: ${errorMessage}`]);
         console.log(formatLog('⚠️', `${action} FAILED on ${targetType} #${targetId}. Error: ${errorMessage}`));
     }
     catch (error) {
@@ -114,13 +114,13 @@ async function getAdminAuditLog(adminUserId, limit = 100, offset = 0) {
         let sql = 'SELECT * FROM admin_audit_log';
         const params = [];
         if (adminUserId) {
-            sql += ' WHERE admin_user_id = ?';
+            sql += ' WHERE admin_user_id = $1';
             params.push(adminUserId);
         }
-        sql += ' ORDER BY created_at DESC LIMIT ? OFFSET ?';
+        sql += ' ORDER BY created_at DESC LIMIT $' + (params.length + 1) + ' OFFSET $' + (params.length + 2);
         params.push(limit, offset);
-        const [rows] = await (0, db_1.query)(sql, params);
-        return rows;
+        const result = await (0, db_1.query)(sql, params);
+        return result.rows;
     }
     catch (error) {
         console.error(formatLog('❌', `Failed to retrieve audit log: ${error instanceof Error ? error.message : String(error)}`));
@@ -135,17 +135,17 @@ async function checkSuspiciousActivity(adminUserId, timeWindowMinutes = 60) {
     const warnings = [];
     try {
         // Check for high action frequency
-        const [recentActions] = await (0, db_1.query)(`SELECT COUNT(*) as count FROM admin_audit_log 
-            WHERE admin_user_id = ? AND created_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)`, [adminUserId, timeWindowMinutes]);
-        const actionCount = recentActions[0]?.count || 0;
+        const recentActionsResult = await (0, db_1.query)(`SELECT COUNT(*) as count FROM admin_audit_log 
+            WHERE admin_user_id = $1 AND created_at > (NOW() - ($2::text || ' minutes')::interval)`, [adminUserId, timeWindowMinutes]);
+        const actionCount = recentActionsResult.rows?.[0]?.count || 0;
         if (actionCount > 20) {
             warnings.push(`⚠️ High action frequency: ${actionCount} actions in last ${timeWindowMinutes} minutes`);
         }
         // Check for device deactivations
-        const [deactivations] = await (0, db_1.query)(`SELECT COUNT(*) as count FROM admin_audit_log 
-            WHERE admin_user_id = ? AND action = 'DEVICE_DEACTIVATED' 
-            AND created_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)`, [adminUserId, timeWindowMinutes]);
-        const deactivationCount = deactivations[0]?.count || 0;
+        const deactivationsResult = await (0, db_1.query)(`SELECT COUNT(*) as count FROM admin_audit_log 
+            WHERE admin_user_id = $1 AND action = 'DEVICE_DEACTIVATED' 
+            AND created_at > (NOW() - ($2::text || ' minutes')::interval)`, [adminUserId, timeWindowMinutes]);
+        const deactivationCount = deactivationsResult.rows?.[0]?.count || 0;
         if (deactivationCount > 5) {
             warnings.push(`⚠️ Multiple device deactivations: ${deactivationCount} in last ${timeWindowMinutes} minutes`);
         }
