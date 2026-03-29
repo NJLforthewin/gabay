@@ -13,8 +13,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.isDbConnected = exports.getClient = exports.query = void 0;
-const promise_1 = __importDefault(require("mysql2/promise"));
+const pg_1 = require("pg");
 const db_config_1 = __importDefault(require("../../db/db.config"));
+const migrate_1 = require("./migrate");
 let pool = null;
 let isConnected = false;
 let connectionAttempts = 0;
@@ -30,23 +31,25 @@ function initializePool() {
         });
         try {
             console.log(`${now} [INFO]: 🔄 [server]: Connection attempt ${connectionAttempts}/${maxRetries + 1}`);
-            pool = promise_1.default.createPool({
+            pool = new pg_1.Pool({
                 host: db_config_1.default.host,
                 user: db_config_1.default.user,
                 password: db_config_1.default.password,
                 database: db_config_1.default.database,
                 port: db_config_1.default.port,
-                waitForConnections: true,
-                connectionLimit: 20,
-                queueLimit: 0,
-                enableKeepAlive: true,
-                keepAliveInitialDelay: 0
+                ssl: db_config_1.default.ssl,
+                connectionTimeoutMillis: db_config_1.default.connectionTimeoutMillis,
+                idleTimeoutMillis: db_config_1.default.idleTimeoutMillis,
+                max: db_config_1.default.max,
+                allowExitOnIdle: db_config_1.default.allowExitOnIdle
             });
             // Test connection
             console.log(`${now} [INFO]: 🧪 [server]: Testing connection...`);
-            const connection = yield pool.getConnection();
-            yield connection.ping();
-            connection.release();
+            const client = yield pool.connect();
+            yield client.query('SELECT NOW()');
+            client.release();
+            // Run database migrations
+            yield (0, migrate_1.runMigrations)(pool);
             isConnected = true;
             console.log(`${now} [INFO]: ✓ [server]: Successfully connected to database`);
             return true;
@@ -58,7 +61,10 @@ function initializePool() {
             });
             console.error(`${errorTime} [ERROR]: ❌ [server]: Connection failed - ${err.code || err.message}`);
             isConnected = false;
-            pool = null;
+            if (pool) {
+                yield pool.end().catch(() => { });
+                pool = null;
+            }
             // Retry logic
             if (connectionAttempts < maxRetries + 1) {
                 const retryTime = new Date().toLocaleString('en-US', {
@@ -91,42 +97,38 @@ const query = (sql, params) => __awaiter(void 0, void 0, void 0, function* () {
         console.warn(`${warnTime} [WARN]: ⚠️ [server]: Database connection unavailable`);
         return [[], { insertId: null }];
     }
-    const connection = yield pool.getConnection();
+    const client = yield pool.connect();
     try {
-        const [result, meta] = yield connection.execute(sql, params);
-        // mysql2 returns different things based on query type:
-        // - SELECT: result is an array of rows, meta is metadata
-        // - INSERT/UPDATE/DELETE: result is ResultSetHeader (with insertId), meta is undefined
-        let rows = [];
+        const result = yield client.query(sql, params);
+        // PostgreSQL returns results differently than MySQL:
+        // - result.rows: array of rows
+        // - result.rowCount: number of affected rows
+        // - result.oid: OID of inserted row (if available)
+        let rows = result.rows || [];
         let insertId = null;
-        if (result && typeof result === 'object' && 'insertId' in result) {
-            // This is INSERT/UPDATE/DELETE - result is ResultSetHeader
-            insertId = result.insertId || null;
-            rows = [];
+        // For INSERT queries, try to get the ID from the returned rows
+        // (usually only works if you use RETURNING id syntax)
+        if (rows.length > 0 && rows[0].id) {
+            insertId = rows[0].id;
         }
-        else if (Array.isArray(result)) {
-            // This is SELECT - result is an array of rows
-            rows = result;
-            insertId = null;
-        }
-        // Return tuple for destructuring: const [rows] = await query(...)
-        return [rows, { insertId }];
+        // Return tuple for destructuring compatibility: const [rows] = await query(...)
+        return [rows, { insertId, rowCount: result.rowCount }];
     }
     catch (err) {
-        if (err.code === 'ETIMEDOUT' || err.code === 'ECONNREFUSED') {
+        if (err.code === 'ETIMEDOUT' || err.code === 'ECONNREFUSED' || err.code === '401' || err.code === '42P01') {
             const errorTime = new Date().toLocaleString('en-US', {
                 year: 'numeric', month: '2-digit', day: '2-digit',
                 hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
             });
-            console.error(`${errorTime} [ERROR]: ❌ [server]: Database connection lost`);
+            console.error(`${errorTime} [ERROR]: ❌ [server]: Database connection lost or query failed`);
             isConnected = false;
             // Return empty result instead of throwing
-            return [[], { insertId: null }];
+            return [[], { insertId: null, error: err.message }];
         }
         throw err;
     }
     finally {
-        connection.release();
+        client.release();
     }
 });
 exports.query = query;
@@ -134,7 +136,7 @@ const getClient = () => __awaiter(void 0, void 0, void 0, function* () {
     if (!isConnected || !pool) {
         throw new Error('Database is not connected');
     }
-    return pool.getConnection();
+    return pool.connect();
 });
 exports.getClient = getClient;
 const isDbConnected = () => isConnected;

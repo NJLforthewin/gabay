@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
-import pool from '../../db/db';
-import { ResultSetHeader } from 'mysql2';
+import { query } from '../utils/db';
 import { shouldSaveBattery } from '../utils/smartFilters';
 
 export const getAllBatteries = async (req: AuthRequest, res: Response) => {
@@ -10,7 +9,8 @@ export const getAllBatteries = async (req: AuthRequest, res: Response) => {
            if (!userId) {
               return res.status(401).json({ message: 'Unauthorized: No userId in token' });
            }
-        const [rows] = await pool.query('SELECT * FROM battery WHERE user_id = ?', [userId]);
+        const result = await query('SELECT bs.* FROM battery_status bs JOIN device d ON bs.device_id = d.device_id WHERE d.device_id IN (SELECT device_id FROM "user" WHERE user_id = $1)', [userId]);
+        const rows = result[0];
            res.json(rows);
     } catch (error) {
            res.status(500).json({ message: 'Database error', error: error instanceof Error ? error.message : error });
@@ -22,7 +22,8 @@ export const getBatteryById = async (req: AuthRequest, res: Response) => {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const [rows] = await pool.query('SELECT * FROM battery WHERE battery_id = ? AND user_id = ?', [id, userId]);
+        const result = await query('SELECT bs.* FROM battery_status bs WHERE bs.battery_id = $1', [id]);
+        const rows = result[0];
         const batteries = rows as any[];
         if (batteries.length === 0) return res.status(404).json({ message: 'Battery not found' });
         res.json(batteries[0]);
@@ -35,10 +36,11 @@ export const createBattery = async (req: AuthRequest, res: Response) => {
     try {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
-        const battery = { ...req.body, user_id: userId };
-        const [result] = await pool.query('INSERT INTO battery SET ?', [battery]);
-        const insertResult = result as ResultSetHeader;
-        res.status(201).json({ battery_id: insertResult.insertId, ...battery });
+        const { device_id, battery_level } = req.body;
+        const result = await query('INSERT INTO battery_status (device_id, battery_level, timestamp) VALUES ($1, $2, NOW()) RETURNING battery_id', [device_id, battery_level]);
+        const rows = result[0];
+        const battery_id = rows[0]?.battery_id;
+        res.status(201).json({ battery_id, device_id, battery_level });
     } catch (error) {
         res.status(500).json({ message: 'Database error', error });
     }
@@ -49,11 +51,11 @@ export const updateBattery = async (req: AuthRequest, res: Response) => {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const battery = req.body;
-        const [result] = await pool.query('UPDATE battery SET ? WHERE battery_id = ? AND user_id = ?', [battery, id, userId]);
-        const updateResult = result as ResultSetHeader;
-        if (updateResult.affectedRows === 0) return res.status(404).json({ message: 'Battery not found' });
-        res.json({ battery_id: id, ...battery });
+        const { battery_level } = req.body;
+        const result = await query('UPDATE battery_status SET battery_level = $1 WHERE battery_id = $2 RETURNING battery_id', [battery_level, id]);
+        const rows = result[0];
+        if (rows.length === 0) return res.status(404).json({ message: 'Battery not found' });
+        res.json({ battery_id: id, battery_level });
     } catch (error) {
         res.status(500).json({ message: 'Database error', error });
     }
@@ -64,9 +66,9 @@ export const deleteBattery = async (req: AuthRequest, res: Response) => {
         const userId = req.user?.userId;
         if (!userId) return res.status(401).json({ message: 'Unauthorized: No userId in token' });
         const { id } = req.params;
-        const [result] = await pool.query('DELETE FROM battery WHERE battery_id = ? AND user_id = ?', [id, userId]);
-        const deleteResult = result as ResultSetHeader;
-        if (deleteResult.affectedRows === 0) return res.status(404).json({ message: 'Battery not found' });
+        const result = await query('DELETE FROM battery_status WHERE battery_id = $1 RETURNING battery_id', [id]);
+        const rows = result[0];
+        if (rows.length === 0) return res.status(404).json({ message: 'Battery not found' });
         res.json({ message: 'Battery deleted' });
     } catch (error) {
         res.status(500).json({ message: 'Database error', error });
@@ -98,16 +100,17 @@ export const logBatteryStatus = async (req: Request, res: Response) => {
         const numLevel = parseFloat(String(battery_level));
 
         // Verify device exists
-        const [deviceRows] = await pool.query(
-            'SELECT serial_number FROM device WHERE device_id = ?',
+        const deviceResult = await query(
+            'SELECT serial_number FROM device WHERE device_id = $1',
             [device_id]
         );
+        const deviceRows = deviceResult[0] as any[];
 
-        if ((deviceRows as any[]).length === 0) {
+        if (deviceRows.length === 0) {
             return res.status(404).json({ success: false, message: 'Device not found' });
         }
 
-        const serial_number = (deviceRows as any[])[0].serial_number;
+        const serial_number = deviceRows[0].serial_number;
 
         // ✅ SMART FILTER: Check if we should save
         const { shouldSave, reason, lastLevel } = await shouldSaveBattery(
@@ -138,19 +141,19 @@ export const logBatteryStatus = async (req: Request, res: Response) => {
         // ✅ CONDITIONALLY save to database
         let battery_id = null;
         if (shouldSave) {
-            const [result] = await pool.query(
+            const insertResult = await query(
                 `INSERT INTO battery_status (device_id, battery_level, timestamp) 
-                 VALUES (?, ?, NOW())`,
+                 VALUES ($1, $2, NOW()) RETURNING battery_id`,
                 [device_id, battery_level]
             );
-            battery_id = (result as ResultSetHeader).insertId;
+            battery_id = insertResult[0][0]?.battery_id;
             console.log(`✅ Battery saved: device ${device_id} = ${battery_level}%`);
 
             // Update device_status for dashboard
-            await pool.query(
+            await query(
                 `UPDATE device_status 
-                 SET battery_level_last = ?, updated_at = NOW()
-                 WHERE device_id = ?`,
+                 SET battery_level_last = $1, updated_at = NOW()
+                 WHERE device_id = $2`,
                 [battery_level, device_id]
             ).catch(() => {
                 // Silent fail for device_status update
@@ -159,16 +162,16 @@ export const logBatteryStatus = async (req: Request, res: Response) => {
             // If battery is low, create alert
             if (numLevel < 20) {
                 try {
-                    const [userRows] = await pool.query(
-                        'SELECT user_id FROM user WHERE device_id = ?',
+                    const userResult = await query(
+                        'SELECT user_id FROM \"user\" WHERE device_id = $1',
                         [device_id]
                     );
 
-                    if ((userRows as any[]).length > 0) {
-                        const user_id = (userRows as any[])[0].user_id;
-                        await pool.query(
+                    if (userResult[0] && userResult[0].length > 0) {
+                        const user_id = userResult[0][0].user_id;
+                        await query(
                             `INSERT INTO alert (device_id, user_id, serial_number, alert_type, alert_description, trigger_type, timestamp)
-                             VALUES (?, ?, ?, ?, ?, ?, NOW())`,
+                             VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
                             [device_id, user_id, serial_number, 'Low Battery', `Battery level at ${battery_level}%`, 'battery_low']
                         );
                         console.log(`⚠️ Low battery alert created for device ${device_id}`);

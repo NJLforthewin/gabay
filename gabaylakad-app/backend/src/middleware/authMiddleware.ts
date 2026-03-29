@@ -77,7 +77,7 @@ export const authenticateToken = async (
 
         // Check if user account is still active and not deleted
         try {
-            const [userRows] = await query('SELECT is_active, deleted_at FROM user WHERE user_id = ?', [user.userId]);
+            const [userRows] = await query('SELECT is_active, deleted_at FROM "user" WHERE user_id = $1', [user.userId]);
             if (!userRows || userRows.length === 0) {
                 return res.status(404).json({ message: "User not found" });
             }

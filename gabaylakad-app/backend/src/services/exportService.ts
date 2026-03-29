@@ -346,7 +346,7 @@ export const generateHistoryPDF = async (options: ExportOptions): Promise<Buffer
   const { userId, startDate, endDate, adminEmail = process.env.ADMIN_EMAIL || 'gabaylakad.admin@example.com' } = options;
 
   // 1. Fetch Data
-  const [userRows] = await query('SELECT device_id, first_name, last_name, blind_full_name FROM user WHERE user_id = ?', [userId]);
+  const [userRows] = await query('SELECT device_id, first_name, last_name, blind_full_name FROM "user" WHERE user_id = $1', [userId]);
   const userArray = Array.isArray(userRows) ? (userRows as any[]) : [];
   if (!userArray.length) throw new Error('User not found');
   
@@ -357,17 +357,17 @@ export const generateHistoryPDF = async (options: ExportOptions): Promise<Buffer
   if (!deviceId) throw new Error('No device assigned to user');
 
   // Fetch device serial number
-  const [deviceRows] = await query('SELECT serial_number FROM device WHERE device_id = ?', [deviceId]);
+  const [deviceRows] = await query('SELECT serial_number FROM device WHERE device_id = $1', [deviceId]);
   const deviceArray = Array.isArray(deviceRows) ? (deviceRows as any[]) : [];
   const deviceSerialNumber = deviceArray.length > 0 ? deviceArray[0].serial_number : 'Unknown';
 
   const dateFilter = startDate && endDate ? ` AND timestamp BETWEEN '${startDate} 00:00:00' AND '${endDate} 23:59:59'` : '';
 
   const [sensorResRows, emergencyResRows, locationResRows, activityResRows] = await Promise.all([
-    query(`SELECT event_type, payload, timestamp FROM activity_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
-    query(`SELECT event_type, triggered_by, status, timestamp FROM emergency_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
-    query(`SELECT street_name, place_name, barangay, city_name, timestamp, latitude, longitude FROM location_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
-    query(`SELECT event_type, timestamp FROM activity_log WHERE device_id = ? ${dateFilter} ORDER BY timestamp ASC`, [deviceId])
+    query(`SELECT event_type, payload, timestamp FROM activity_log WHERE device_id = $1 ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
+    query(`SELECT event_type, triggered_by, status, timestamp FROM emergency_log WHERE device_id = $1 ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
+    query(`SELECT street_name, place_name, barangay, city_name, timestamp, latitude, longitude FROM location_log WHERE device_id = $1 ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
+    query(`SELECT event_type, timestamp FROM activity_log WHERE device_id = $1 ${dateFilter} ORDER BY timestamp ASC`, [deviceId])
   ]);
 
   const sensorLogs = (Array.isArray(sensorResRows) ? sensorResRows : []) as SensorLog[];

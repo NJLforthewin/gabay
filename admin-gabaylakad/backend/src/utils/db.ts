@@ -1,7 +1,10 @@
-import mysql from 'mysql2/promise';
-import { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
+import { Pool, PoolClient, QueryResult } from 'pg';
+import dotenv from 'dotenv';
+
+dotenv.config();
 
 let pool: Pool | null = null;
+let isConnected = false;
 
 export async function initializeDatabase() {
     // Security Check: Fail if credentials are missing
@@ -9,24 +12,28 @@ export async function initializeDatabase() {
         throw new Error('❌ Database credentials missing! Check your .env file or Render Environment Variables.');
     }
 
-    pool = mysql.createPool({
-        host: process.env.DB_HOST,
-        user: process.env.DB_USER,
-        password: process.env.DB_PASSWORD,
-        database: process.env.DB_NAME,
-        port: parseInt(process.env.DB_PORT || '3306'),
-        waitForConnections: true,
-        connectionLimit: 10,
-        queueLimit: 0,
-        // Required for many remote database connections (like Hostinger -> Render)
-        ssl: { rejectUnauthorized: false }
-    });
-
     try {
-        const connection = await pool.getConnection();
-        console.log('✓ [admin] Database pool initialized successfully');
-        connection.release();
+        pool = new Pool({
+            host: process.env.DB_HOST,
+            user: process.env.DB_USER,
+            password: process.env.DB_PASSWORD,
+            database: process.env.DB_NAME,
+            port: parseInt(process.env.DB_PORT || '5432'),
+            ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
+            connectionTimeoutMillis: 10000,
+            idleTimeoutMillis: 30000,
+            max: 20
+        });
+
+        // Test connection
+        const client = await pool.connect();
+        await client.query('SELECT NOW()');
+        client.release();
+        
+        isConnected = true;
+        console.log('✓ [admin] PostgreSQL database pool initialized successfully');
     } catch (error) {
+        isConnected = false;
         console.error('❌ [admin] Database connection failed:', error);
         throw error;
     }
@@ -35,7 +42,7 @@ export async function initializeDatabase() {
 /**
  * General query wrapper
  */
-export async function query(sql: string, values?: any[]): Promise<any> {
+export async function query(sql: string, values?: any[]): Promise<QueryResult> {
     if (!pool) throw new Error('Database not initialized. Call initializeDatabase() first.');
     try {
         return await pool.query(sql, values);
@@ -46,37 +53,37 @@ export async function query(sql: string, values?: any[]): Promise<any> {
 }
 
 /**
- * Transaction wrapper using PoolConnection
+ * Transaction wrapper using PoolClient
  * Automatically handles commit/rollback and connection release
  */
 export async function transaction<T>(
-    callback: (connection: PoolConnection) => Promise<T>,
+    callback: (client: PoolClient) => Promise<T>,
     errorMessage: string = 'Transaction failed'
 ): Promise<T> {
     if (!pool) throw new Error('Database not initialized');
     
-    const connection = await pool.getConnection();
+    const client = await pool.connect();
     
     try {
-        await connection.beginTransaction();
+        await client.query('BEGIN');
         console.log(`📍 [admin-transaction] Transaction started`);
         
-        const result = await callback(connection);
+        const result = await callback(client);
         
-        await connection.commit();
+        await client.query('COMMIT');
         console.log(`✓ [admin-transaction] Transaction committed`);
         return result;
     } catch (error) {
         const rollbackError = error instanceof Error ? error.message : String(error);
         try {
-            await connection.rollback();
+            await client.query('ROLLBACK');
             console.error(`⚠️ [admin-transaction] Rolled back due to: ${rollbackError}`);
         } catch (rbError) {
             console.warn(`⚠️ [admin-transaction] Rollback error:`, rbError instanceof Error ? rbError.message : String(rbError));
         }
         throw new Error(`${errorMessage}: ${rollbackError}`);
     } finally {
-        connection.release();
+        client.release();
     }
 }
 
@@ -86,8 +93,8 @@ export async function transaction<T>(
 
 export async function getDeviceDetails(deviceId: string | number): Promise<any | null> {
     try {
-        const [rows] = await query('SELECT * FROM device WHERE device_id = ?', [deviceId]);
-        return (rows as any[]).length > 0 ? (rows as any[])[0] : null;
+        const result = await query('SELECT * FROM device WHERE device_id = $1', [deviceId]);
+        return result.rows.length > 0 ? result.rows[0] : null;
     } catch (error) {
         console.error('[admin-db] Failed to get device details:', error);
         return null;
@@ -96,8 +103,8 @@ export async function getDeviceDetails(deviceId: string | number): Promise<any |
 
 export async function getUserDetails(userId: string | number): Promise<any | null> {
     try {
-        const [rows] = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
-        return (rows as any[]).length > 0 ? (rows as any[])[0] : null;
+        const result = await query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
+        return result.rows.length > 0 ? result.rows[0] : null;
     } catch (error) {
         console.error('[admin-db] Failed to get user details:', error);
         return null;
@@ -106,8 +113,8 @@ export async function getUserDetails(userId: string | number): Promise<any | nul
 
 export async function getDeviceActiveUsers(deviceId: string | number): Promise<any[]> {
     try {
-        const [rows] = await query('SELECT user_id, email, name, is_verified FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
-        return rows as any[];
+        const result = await query('SELECT user_id, email, name, is_verified FROM "user" WHERE device_id = $1 AND is_verified = true', [deviceId]);
+        return result.rows;
     } catch (error) {
         console.error('[admin-db] Failed to get device active users:', error);
         return [];
@@ -116,16 +123,16 @@ export async function getDeviceActiveUsers(deviceId: string | number): Promise<a
 
 export async function isDeviceInUse(deviceId: string | number, excludeUserId?: number): Promise<boolean> {
     try {
-        let sql = 'SELECT COUNT(*) as count FROM user WHERE device_id = ? AND is_verified = 1';
+        let sql = 'SELECT COUNT(*) as count FROM "user" WHERE device_id = $1 AND is_verified = true';
         const params: any[] = [deviceId];
         
         if (excludeUserId) {
-            sql += ' AND user_id != ?';
+            sql += ' AND user_id != $2';
             params.push(excludeUserId);
         }
         
-        const [rows] = await query(sql, params);
-        return (rows as any[])[0]?.count > 0;
+        const result = await query(sql, params);
+        return result.rows[0]?.count > 0;
     } catch (error) {
         console.error('[admin-db] Failed to check device usage:', error);
         return false;

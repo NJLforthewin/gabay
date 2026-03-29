@@ -31,7 +31,7 @@ const formatLog = (emoji: string, message: string): string => {
  */
 export const listUsers = async (req: AuthRequest, res: Response) => {
     try {
-        const [users] = await query(`
+        const result = await query(`
             SELECT 
                 u.user_id,
                 u.email,
@@ -52,15 +52,16 @@ export const listUsers = async (req: AuthRequest, res: Response) => {
                 d.device_id,
                 d.serial_number,
                 d.is_active as device_active
-            FROM user u
+            FROM "user" u
             LEFT JOIN device d ON u.device_id = d.device_id
             ORDER BY u.created_at DESC
         `);
 
-        console.log(formatLog('📋', `Listed ${users?.length || 0} users`));
+        const users = result.rows;
+        console.log(formatLog('📋', `Listed ${users.length || 0} users`));
         return res.status(200).json({
             message: 'Users retrieved successfully',
-            count: users?.length || 0,
+            count: users.length || 0,
             users: users || []
         });
     } catch (error) {
@@ -84,18 +85,19 @@ export const getUserDetails = async (req: AuthRequest, res: Response) => {
     }
 
     try {
-        const [users] = await query(`
+        const result = await query(`
             SELECT 
                 u.*,
                 d.device_id,
                 d.serial_number,
                 d.is_active as device_active,
                 d.created_at as device_created_at
-            FROM user u
+            FROM "user" u
             LEFT JOIN device d ON u.device_id = d.device_id
-            WHERE u.user_id = ?
+            WHERE u.user_id = $1
         `, [userId]);
 
+        const users = result.rows;
         if (!users || users.length === 0) {
             return res.status(404).json({ message: 'User not found' });
         }
@@ -103,9 +105,9 @@ export const getUserDetails = async (req: AuthRequest, res: Response) => {
         const user = users[0] as any;
 
         // Get recent activity
-        const [activity] = await query(`
+        const activityResult = await query(`
             SELECT event_type, timestamp FROM activity_log 
-            WHERE device_id = ? 
+            WHERE device_id = $1 
             ORDER BY timestamp DESC 
             LIMIT 5
         `, [user.device_id]);
@@ -115,7 +117,7 @@ export const getUserDetails = async (req: AuthRequest, res: Response) => {
             message: 'User details retrieved successfully',
             user: {
                 ...user,
-                recentActivity: activity || []
+                recentActivity: activityResult.rows || []
             }
         });
     } catch (error) {
@@ -153,11 +155,11 @@ export const verifyUser = async (req: AuthRequest, res: Response) => {
 
         // Use transaction to safely verify user
         const result = await transaction(async (conn) => {
-            const [users] = await conn.query('SELECT * FROM user WHERE user_id = ?', [userId]);
-            const user = (users as any[])[0];
+            const userResult = await conn.query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
+            const user = (userResult.rows as any[])[0];
 
             // Update user verification status
-            await conn.query('UPDATE user SET is_verified = 1, verified_at = NOW() WHERE user_id = ?', [userId]);
+            await conn.query('UPDATE "user" SET is_verified = true, verified_at = NOW() WHERE user_id = $1', [userId]);
 
             return { user, device: validation.data?.device };
         }, 'Failed to verify user');
@@ -213,12 +215,12 @@ export const promoteToAdmin = async (req: AuthRequest, res: Response) => {
 
         // Use transaction for safe promotion
         const result = await transaction(async (conn) => {
-            const [users] = await conn.query('SELECT * FROM user WHERE user_id = ?', [userId]);
-            const user = (users as any[])[0];
+            const userResult = await conn.query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
+            const user = (userResult.rows as any[])[0];
 
             // Update user to super admin
             await conn.query(
-                'UPDATE user SET user_type = ?, is_system_admin = 1, promoted_to_admin_at = NOW(), promoted_by = ? WHERE user_id = ?',
+                'UPDATE "user" SET user_type = $1, is_system_admin = true, promoted_to_admin_at = NOW(), promoted_by = $2 WHERE user_id = $3',
                 ['super_admin', adminUserId, userId]
             );
 
@@ -276,12 +278,12 @@ export const demoteFromAdmin = async (req: AuthRequest, res: Response) => {
 
         // Use transaction for safe demotion
         const result = await transaction(async (conn) => {
-            const [users] = await conn.query('SELECT * FROM user WHERE user_id = ?', [userId]);
-            const user = (users as any[])[0];
+            const userResult = await conn.query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
+            const user = (userResult.rows as any[])[0];
 
             // Update user to caregiver
             await conn.query(
-                'UPDATE user SET user_type = ?, is_system_admin = 0, demoted_from_admin_at = NOW(), demoted_by = ? WHERE user_id = ?',
+                'UPDATE "user" SET user_type = $1, is_system_admin = false, demoted_from_admin_at = NOW(), demoted_by = $2 WHERE user_id = $3',
                 ['caregiver', adminUserId, userId]
             );
 
@@ -319,20 +321,21 @@ export const demoteFromAdmin = async (req: AuthRequest, res: Response) => {
  */
 export const getUserStats = async (req: AuthRequest, res: Response) => {
     try {
-        const [stats] = await query(`
+        const result = await query(`
             SELECT 
                 COUNT(*) as total_users,
-                SUM(CASE WHEN is_verified = 1 THEN 1 ELSE 0 END) as verified_count,
-                SUM(CASE WHEN is_verified = 0 THEN 1 ELSE 0 END) as unverified_count,
+                SUM(CASE WHEN is_verified = true THEN 1 ELSE 0 END) as verified_count,
+                SUM(CASE WHEN is_verified = false THEN 1 ELSE 0 END) as unverified_count,
                 SUM(CASE WHEN user_type = 'super_admin' THEN 1 ELSE 0 END) as admin_count,
                 SUM(CASE WHEN device_id IS NOT NULL THEN 1 ELSE 0 END) as users_with_devices
-            FROM user
+            FROM "user" 
         `);
 
+        const stats = result.rows;
         console.log(formatLog('📊', 'User statistics retrieved'));
         return res.status(200).json({
             message: 'User statistics retrieved successfully',
-            stats: stats?.[0] || {
+            stats: stats[0] || {
                 total_users: 0,
                 verified_count: 0,
                 unverified_count: 0,
@@ -363,15 +366,15 @@ export const deactivateUser = async (req: AuthRequest, res: Response) => {
 
     try {
         const result = await transaction(async (conn) => {
-            const [users] = await conn.query('SELECT * FROM user WHERE user_id = ?', [userId]);
-            const user = (users as any[])[0];
+            const userResult = await conn.query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
+            const user = (userResult.rows as any[])[0];
 
             if (!user) {
                 throw new Error('User not found');
             }
 
             // Update user to deactivated status
-            await conn.query('UPDATE user SET is_active = 0 WHERE user_id = ?', [userId]);
+            await conn.query('UPDATE "user" SET is_active = false WHERE user_id = $1', [userId]);
 
             return user;
         }, 'Failed to deactivate user');
@@ -409,15 +412,15 @@ export const activateUser = async (req: AuthRequest, res: Response) => {
 
     try {
         const result = await transaction(async (conn) => {
-            const [users] = await conn.query('SELECT * FROM user WHERE user_id = ?', [userId]);
-            const user = (users as any[])[0];
+            const userResult = await conn.query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
+            const user = (userResult.rows as any[])[0];
 
             if (!user) {
                 throw new Error('User not found');
             }
 
             // Update user to activated status
-            await conn.query('UPDATE user SET is_active = 1 WHERE user_id = ?', [userId]);
+            await conn.query('UPDATE "user" SET is_active = true WHERE user_id = $1', [userId]);
 
             return user;
         }, 'Failed to activate user');
@@ -460,8 +463,8 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
 
     try {
         const result = await transaction(async (conn) => {
-            const [users] = await conn.query('SELECT * FROM user WHERE user_id = ?', [userId]);
-            const user = (users as any[])[0];
+            const userResult = await conn.query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
+            const user = (userResult.rows as any[])[0];
 
             if (!user) {
                 throw new Error('User not found');
@@ -478,7 +481,7 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
 
             // Soft delete: set deleted_at and restore_by timestamps
             await conn.query(
-                'UPDATE user SET deleted_at = NOW(), restore_by = ?, deleted_by = ? WHERE user_id = ?',
+                'UPDATE "user" SET deleted_at = NOW(), restore_by = $1, deleted_by = $2 WHERE user_id = $3',
                 [restoreDeadline, adminUserId, userId]
             );
 
@@ -520,8 +523,8 @@ export const restoreUser = async (req: AuthRequest, res: Response) => {
 
     try {
         const result = await transaction(async (conn) => {
-            const [users] = await conn.query('SELECT * FROM user WHERE user_id = ?', [userId]);
-            const user = (users as any[])[0];
+            const userResult = await conn.query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
+            const user = (userResult.rows as any[])[0];
 
             if (!user) {
                 throw new Error('User not found');
@@ -541,7 +544,7 @@ export const restoreUser = async (req: AuthRequest, res: Response) => {
 
             // Restore user by clearing deletion flags
             await conn.query(
-                'UPDATE user SET deleted_at = NULL, restore_by = NULL, deleted_by = NULL WHERE user_id = ?',
+                'UPDATE "user" SET deleted_at = NULL, restore_by = NULL, deleted_by = NULL WHERE user_id = $1',
                 [userId]
             );
 
@@ -588,8 +591,8 @@ export const permanentlyDeleteUser = async (req: AuthRequest, res: Response) => 
 
     try {
         const result = await transaction(async (conn) => {
-            const [users] = await conn.query('SELECT * FROM user WHERE user_id = ?', [userId]);
-            const user = (users as any[])[0];
+            const userResult = await conn.query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
+            const user = (userResult.rows as any[])[0];
 
             if (!user) {
                 throw new Error('User not found');
@@ -602,7 +605,7 @@ export const permanentlyDeleteUser = async (req: AuthRequest, res: Response) => 
 
             // Archive user data before deletion (optional but recommended)
             // For now, just delete the user record
-            await conn.query('DELETE FROM user WHERE user_id = ?', [userId]);
+            await conn.query('DELETE FROM "user" WHERE user_id = $1', [userId]);
 
             return user;
         }, 'Failed to permanently delete user');

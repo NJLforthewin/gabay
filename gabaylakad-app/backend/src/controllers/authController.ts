@@ -29,7 +29,8 @@ export const checkDevice = async (req: Request, res: Response) => {
     
     try {
         // Check if device exists
-        const [deviceRows] = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
+        const deviceResult = await query('SELECT device_id FROM device WHERE serial_number = $1', [serial_number]);
+        const deviceRows = deviceResult[0];
         
         if (!deviceRows || deviceRows.length === 0) {
             return res.status(200).json({ exists: false, inUse: false });
@@ -38,7 +39,8 @@ export const checkDevice = async (req: Request, res: Response) => {
         const deviceId = deviceRows[0].device_id;
         
         // Check if device is already assigned to a verified user
-        const [userRows] = await query('SELECT user_id FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
+        const userResult = await query('SELECT user_id FROM "user" WHERE device_id = $1 AND is_verified = true', [deviceId]);
+        const userRows = userResult[0];
         const inUse = userRows && userRows.length > 0;
         
         return res.status(200).json({ exists: true, inUse });
@@ -59,7 +61,7 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
         return res.status(400).json({ message: 'Missing required fields' });
     }
     try {
-        const [rows] = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
+        const [rows] = await query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
         const user = rows && rows[0] as any;
         if (!user) {
             return res.status(404).json({ message: 'User not found' });
@@ -69,7 +71,7 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
             return res.status(401).json({ message: 'Current password is incorrect' });
         }
         const hashedPassword = await bcrypt.hash(newPassword, 10);
-        await query('UPDATE user SET password = ?, password_changed_at = NOW() WHERE user_id = ?', [hashedPassword, userId]);
+        await query('UPDATE "user" SET password = $1, password_changed_at = NOW() WHERE user_id = $2', [hashedPassword, userId]);
         
         // Log user activity
         await logUserActivity(userId, 'changePassword', { timestamp: new Date().toISOString() }, req.app);
@@ -128,7 +130,7 @@ export const login = async (req: Request, res: Response) => {
         return res.status(400).json({ message: 'Please fill in all fields' });
     }
     try {
-        const [rows] = await query('SELECT * FROM user WHERE email = ?', [email]);
+        const [rows] = await query('SELECT * FROM "user" WHERE email = $1', [email]);
         const user = rows && rows[0] as any;
         if (!user) {
             const msg = 'User not found';
@@ -142,7 +144,7 @@ export const login = async (req: Request, res: Response) => {
         }
 
         // Check if user account is deactivated
-        if (user.is_active === 0) {
+        if (user.is_active === 0 || user.is_active === false) {
             const msg = 'User account deactivated';
             res.setHeader('X-Login-Error', msg);
             console.log(formatLog('⚠️', `Login blocked: User ${user.user_id} account deactivated`));
@@ -185,7 +187,8 @@ export const login = async (req: Request, res: Response) => {
         if (user.device_id) {
             deviceId = user.device_id;
             try {
-                const [deviceRows] = await query('SELECT serial_number, device_id FROM device WHERE device_id = ?', [user.device_id]);
+                const deviceResult = await query('SELECT serial_number, device_id FROM device WHERE device_id = $1', [user.device_id]);
+                const deviceRows = deviceResult[0];
                 if (deviceRows && deviceRows.length > 0) {
                     deviceSerial = (deviceRows[0] as any).serial_number;
                     const deviceTime = new Date().toLocaleString('en-US', {
@@ -218,7 +221,7 @@ export const login = async (req: Request, res: Response) => {
             isSystemAdmin: user.is_system_admin || 0
         }, process.env.JWT_SECRET || 'your_secret_key', { expiresIn: '10m' });
         const refreshToken = generateRefreshToken();
-        await query('UPDATE user SET refresh_token = ? WHERE user_id = ?', [refreshToken, user.user_id]);
+        await query('UPDATE "user" SET refresh_token = $1 WHERE user_id = $2', [refreshToken, user.user_id]);
         const hashedRefresh = hashRefreshToken(refreshToken);
         await setSession(`refresh:${hashedRefresh}`, String(user.user_id), 30 * 24 * 60 * 60); // 30 days
         res.setHeader('X-Login-Info', '[server] Login successful');
@@ -257,13 +260,13 @@ export const handleRefreshToken = async (req: Request, res: Response) => {
         if (!userId) {
             return res.status(401).json({ message: 'Invalid or expired refresh token' });
         }
-        const [rows] = await query('SELECT * FROM user WHERE user_id = ?', [userId]);
+        const [rows] = await query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
         const user = rows && rows[0] as any;
         if (!user) {
             return res.status(401).json({ message: 'User not found for refresh token' });
         }
         const newRefreshToken = generateRefreshToken();
-        await query('UPDATE user SET refresh_token = ? WHERE user_id = ?', [newRefreshToken, user.user_id]);
+        await query('UPDATE "user" SET refresh_token = $1 WHERE user_id = $2', [newRefreshToken, user.user_id]);
         const newHashedRefresh = hashRefreshToken(newRefreshToken);
         await setSession(`refresh:${newHashedRefresh}`, String(user.user_id), 30 * 24 * 60 * 60); // 30 days
         await setSession(`refresh:${hashedRefresh}`, '', 1);
@@ -322,7 +325,7 @@ export const register = async (req: Request, res: Response) => {
 
     try {
         // Check if email is already registered (verified users only)
-        const [emailRows] = await query('SELECT user_id, is_verified FROM user WHERE email = ?', [normalizedEmail]);
+        const [emailRows] = await query('SELECT user_id, is_verified FROM "user" WHERE email = $1', [normalizedEmail]);
         if (emailRows && emailRows.length > 0) {
             const existingUser = emailRows[0] as any;
             if (existingUser.is_verified) {
@@ -331,7 +334,7 @@ export const register = async (req: Request, res: Response) => {
         }
 
         // Check if serial number exists in database
-        const [deviceRows] = await query('SELECT device_id, is_active FROM device WHERE serial_number = ?', [serial_number]);
+        const [deviceRows] = await query('SELECT device_id, is_active FROM device WHERE serial_number = $1', [serial_number]);
         
         if (!deviceRows || deviceRows.length === 0) {
             return res.status(404).json({ message: `Device with serial number ${serial_number} does not exist in the system.` });
@@ -345,7 +348,7 @@ export const register = async (req: Request, res: Response) => {
 
         // Check if serial number is already in use by a verified user
         const deviceId = deviceData.device_id;
-        const [userRows] = await query('SELECT user_id FROM user WHERE device_id = ? AND is_verified = 1', [deviceId]);
+        const [userRows] = await query('SELECT user_id FROM "user" WHERE device_id = $1 AND is_verified = TRUE', [deviceId]);
         if (userRows && userRows.length > 0) {
             return res.status(409).json({ message: 'This device serial number is already in use by another account.' });
         }
@@ -442,11 +445,29 @@ export const verifyEmail = async (req: Request, res: Response) => {
             return res.status(400).json({ message: 'Invalid verification code.' });
         }
 
-        // Code is valid - now create the user in database
+        // Code is valid - now create or update the user in database
         const name = `${data.firstName} ${data.lastName}`.trim();
         
+        // Use INSERT ... ON CONFLICT to handle duplicate email entries (previous incomplete registrations)
         const insertResult = await query(
-            'INSERT INTO user (name, first_name, last_name, email, phone_number, impairment_level, password, is_verified, verification_code, relationship, blind_full_name, blind_age, blind_phone_number, terms_accepted_at, privacy_accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            `INSERT INTO "user" (name, first_name, last_name, email, phone_number, impairment_level, password, is_verified, verification_code, relationship, blind_full_name, blind_age, blind_phone_number, terms_accepted_at, privacy_accepted_at) 
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+             ON CONFLICT (email) DO UPDATE SET
+               name = EXCLUDED.name,
+               first_name = EXCLUDED.first_name,
+               last_name = EXCLUDED.last_name,
+               phone_number = EXCLUDED.phone_number,
+               impairment_level = EXCLUDED.impairment_level,
+               password = EXCLUDED.password,
+               is_verified = true,
+               verification_code = EXCLUDED.verification_code,
+               relationship = EXCLUDED.relationship,
+               blind_full_name = EXCLUDED.blind_full_name,
+               blind_age = EXCLUDED.blind_age,
+               blind_phone_number = EXCLUDED.blind_phone_number,
+               terms_accepted_at = NOW(),
+               privacy_accepted_at = NOW()
+             RETURNING user_id`,
             [
                 name ?? null,
                 data.firstName ?? null,
@@ -455,7 +476,7 @@ export const verifyEmail = async (req: Request, res: Response) => {
                 data.phone_number ?? null,
                 data.impairment_level ?? null,
                 data.password ?? null,
-                true,  // is_verified = 1 (verified)
+                true,  // is_verified = true
                 code ?? null,
                 data.relationship ?? null,
                 data.blind_full_name ?? null,
@@ -466,7 +487,9 @@ export const verifyEmail = async (req: Request, res: Response) => {
             ]
         );
 
-        const userId = (insertResult as any).insertId;
+        // insertResult is [rows, metadata] tuple from PostgreSQL query wrapper
+        const rows = insertResult[0] || [];
+        const userId = rows[0]?.user_id;
         
         if (!userId) {
             console.error(formatLog('❌', 'User creation failed'));
@@ -477,7 +500,7 @@ export const verifyEmail = async (req: Request, res: Response) => {
 
         // Register the device after user creation
         // CRITICAL: Verify device is still available (double-check from registration phase)
-        const [existingDeviceRows] = await query('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
+        const [existingDeviceRows] = await query('SELECT device_id FROM device WHERE serial_number = $1', [serial_number]);
 
         let deviceId: number;
         if (existingDeviceRows && existingDeviceRows.length > 0) {
@@ -485,12 +508,12 @@ export const verifyEmail = async (req: Request, res: Response) => {
             console.log(formatLog('📑', 'Device found'));
             
             // Check if this device is already assigned to another verified user
-            const [existingUsers] = await query('SELECT user_id, email FROM user WHERE device_id = ? AND is_verified = 1 AND user_id != ?', [deviceId, userId]);
+            const [existingUsers] = await query('SELECT user_id, email FROM "user" WHERE device_id = $1 AND is_verified = TRUE AND user_id != $2', [deviceId, userId]);
             
             if (existingUsers && existingUsers.length > 0) {
                 console.error(formatLog('❌', 'Device already in use by another user'));
                 // Delete the user we just created since the device is taken
-                await query('DELETE FROM user WHERE user_id = ?', [userId]);
+                await query('DELETE FROM "user" WHERE user_id = $1', [userId]);
                 console.error(formatLog('❌', 'Verification failed: Device conflict'));
                 return res.status(409).json({ 
                     message: 'Device serial is already assigned to another account. Please use a different device.',
@@ -498,18 +521,17 @@ export const verifyEmail = async (req: Request, res: Response) => {
                 });
             }
         } else {
-            const deviceResult = await query('INSERT INTO device (serial_number) VALUES (?)', [serial_number]);
-            const [, meta] = deviceResult as any;
-            deviceId = meta.insertId;
+            const [deviceRows] = await query('INSERT INTO device (serial_number) VALUES ($1) RETURNING device_id', [serial_number]);
+            deviceId = deviceRows?.[0]?.device_id;
             console.log(formatLog('✓', 'Device created'));
         }
 
         // Associate device with user
-        const updateResult = await query('UPDATE user SET device_id = ? WHERE user_id = ?', [deviceId, userId]);
+        const updateResult = await query('UPDATE "user" SET device_id = $1 WHERE user_id = $2', [deviceId, userId]);
         
-        // Check if update was successful
-        const updateMeta = (updateResult as any[]).length > 1 ? (updateResult as any[])[1] : null;
-        if (!updateMeta || updateMeta.affectedRows === 0) {
+        // Check if update was successful - updateResult is [rows, metadata] tuple
+        const metadata = updateResult[1];
+        if (!metadata || metadata.rowCount === 0) {
             console.error(formatLog('❌', 'Failed to link device to user'));
             return res.status(500).json({ message: 'Failed to link device to user account' });
         }
@@ -556,7 +578,7 @@ export const forgotPassword = async (req: Request, res: Response) => {
         return res.status(400).json({ message: 'If your email exists, you will receive a reset link.' });
     }
     try {
-        const [rows] = await query('SELECT * FROM user WHERE email = ?', [email.trim()]);
+        const [rows] = await query('SELECT * FROM "user" WHERE email = $1', [email.trim()]);
         const user = rows && rows[0] as any;
         if (!user) {
             return res.status(200).json({ message: 'If your email exists, you will receive a reset link.' });
@@ -568,7 +590,7 @@ export const forgotPassword = async (req: Request, res: Response) => {
         if (hashedToken === undefined || expires === undefined || userId === undefined) {
             return res.status(500).json({ message: 'Internal error: missing parameters for password reset.' });
         }
-        await query('UPDATE user SET reset_token = ?, reset_token_expires = ? WHERE user_id = ?', [hashedToken, expires, userId]);
+        await query('UPDATE "user" SET reset_token = $1, reset_token_expires = $2 WHERE user_id = $3', [hashedToken, expires, userId]);
     
     // Log user activity
     if (user && user.user_id) {
@@ -590,13 +612,13 @@ export const resetPassword = async (req: Request, res: Response) => {
     }
     try {
         const hashedToken = hashToken(resetToken);
-        const [rows] = await query('SELECT * FROM user WHERE reset_token = ?', [hashedToken]);
+        const [rows] = await query('SELECT * FROM "user" WHERE reset_token = $1', [hashedToken]);
         const user = rows && rows[0] as any;
         if (!user || !user.reset_token_expires || new Date(user.reset_token_expires) < new Date()) {
             return res.status(400).json({ message: 'Invalid or expired token' });
         }
         const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await query('UPDATE user SET password = ?, password_changed_at = NOW(), reset_token = NULL, reset_token_expires = NULL WHERE user_id = ?', [hashedPassword, user.user_id]);
+    await query('UPDATE "user" SET password = $1, password_changed_at = NOW(), reset_token = NULL, reset_token_expires = NULL WHERE user_id = $2', [hashedPassword, user.user_id]);
         
         // Log user activity
         await logUserActivity(user.user_id, 'resetPassword', { timestamp: new Date().toISOString() }, req.app);

@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  redis-local:
+    image: redis:7-alpine
+    container_name: gabaylakad-redis-local
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --requirepass "redis-local-password"
+    volumes:
+      - redis-data:/data
+    environment:
+      - REDIS_PASSWORD=redis-local-password
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "redis-local-password", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis-data:
+    driver: local

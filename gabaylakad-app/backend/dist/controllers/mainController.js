@@ -22,12 +22,12 @@ const updateProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* 
         }
         let { first_name, last_name, phone_number, email, relationship, blind_full_name, blind_phone_number, blind_age, impairment_level, serial_number, avatar } = req.body;
         // First, fetch the current user profile to compare changes
-        const [currentUserRows] = yield (0, db_1.query)('SELECT * FROM user WHERE user_id = ?', [userId]);
+        const [currentUserRows] = yield (0, db_1.query)('SELECT * FROM "user" WHERE user_id = $1', [userId]);
         const currentUser = currentUserRows[0] || {};
         // Only update device_id if serial_number is provided; otherwise keep existing device_id
         let device_id = currentUser.device_id;
         if (serial_number) {
-            const [deviceRows] = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = ?', [serial_number]);
+            const [deviceRows] = yield (0, db_1.query)('SELECT device_id FROM device WHERE serial_number = $1', [serial_number]);
             if (deviceRows.length > 0) {
                 device_id = deviceRows[0].device_id;
             }
@@ -49,7 +49,7 @@ const updateProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* 
             });
         }
         // Update user profile fields including avatar
-        yield (0, db_1.query)(`UPDATE user SET first_name = ?, last_name = ?, phone_number = ?, email = ?, relationship = ?, impairment_level = ?, device_id = ?, avatar = ? WHERE user_id = ?`, [first_name, last_name, phone_number, email, relationship, impairment_level, device_id, avatar, userId]);
+        yield (0, db_1.query)(`UPDATE "user" SET first_name = $1, last_name = $2, phone_number = $3, email = $4, relationship = $5, impairment_level = $6, device_id = $7, avatar = $8 WHERE user_id = $9`, [first_name, last_name, phone_number, email, relationship, impairment_level, device_id, avatar, userId]);
         // Log user activities ONLY for fields that actually changed
         const changedFields = {};
         const timestamp = new Date().toISOString();
@@ -77,7 +77,7 @@ const updateProfile = (req, res) => __awaiter(void 0, void 0, void 0, function* 
             yield (0, userActivityLogger_1.logUserActivity)(userId, 'relationship_updated', { relationship, timestamp }, req.app);
         }
         // Return updated profile
-        const [userRows] = yield (0, db_1.query)('SELECT * FROM user WHERE user_id = ?', [userId]);
+        const [userRows] = yield (0, db_1.query)('SELECT * FROM "user" WHERE user_id = $1', [userId]);
         const user = userRows[0] || null;
         res.json(user);
     }
@@ -97,7 +97,7 @@ const dashboard = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         // Get all user fields needed for dashboard
         let userResult;
         try {
-            userResult = yield (0, db_1.query)('SELECT user_id, name, first_name, last_name, email, phone_number, impairment_level, device_id, is_verified, created_at, updated_at, relationship, blind_full_name, blind_age, blind_phone_number, avatar FROM user WHERE user_id = ?', [userId]);
+            userResult = yield (0, db_1.query)('SELECT user_id, name, first_name, last_name, email, phone_number, impairment_level, device_id, is_verified, created_at, updated_at, relationship, blind_full_name, blind_age, blind_phone_number, avatar FROM "user" WHERE user_id = $1', [userId]);
         }
         catch (dbErr) {
             console.error('[DASHBOARD] DB error on user lookup:', dbErr);
@@ -113,7 +113,7 @@ const dashboard = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         let serial_number = null;
         if (user && user.device_id) {
             try {
-                const [deviceRows] = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
+                const [deviceRows] = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = $1', [user.device_id]);
                 if (deviceRows.length > 0) {
                     serial_number = deviceRows[0].serial_number;
                 }
@@ -126,7 +126,7 @@ const dashboard = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         // Example: Get recent history (limit 5)
         let recent = [];
         try {
-            const [historyResult] = yield (0, db_1.query)('SELECT action, date FROM history WHERE user_id = ? ORDER BY date DESC LIMIT 5', [userId]);
+            const [historyResult] = yield (0, db_1.query)('SELECT action, date FROM history WHERE user_id = $1 ORDER BY date DESC LIMIT 5', [userId]);
             // Ensure result is always an array of {action, date}
             if (Array.isArray(historyResult) && historyResult.length > 0) {
                 recent = historyResult.map((row) => {
@@ -179,7 +179,7 @@ const getUserProfile = (req, res) => __awaiter(void 0, void 0, void 0, function*
     });
     console.log(`${now} [INFO]: 🔍 [server]: Profile lookup started`);
     try {
-        const [userRows] = yield (0, db_1.query)('SELECT * FROM user WHERE user_id = ?', [userId]);
+        const [userRows] = yield (0, db_1.query)('SELECT * FROM "user" WHERE user_id = $1', [userId]);
         const user = userRows[0] || null;
         if (!user) {
             const errorTime = new Date().toLocaleString('en-US', {
@@ -192,7 +192,7 @@ const getUserProfile = (req, res) => __awaiter(void 0, void 0, void 0, function*
         // Always attach device serial number from device table
         let serial_number = null;
         if (user && user.device_id) {
-            const deviceRes = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = ?', [user.device_id]);
+            const deviceRes = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = $1', [user.device_id]);
             const deviceRows = Array.isArray(deviceRes.rows) ? deviceRes.rows : [];
             serial_number = ((_e = deviceRows[0]) === null || _e === void 0 ? void 0 : _e.serial_number) || null;
         }
