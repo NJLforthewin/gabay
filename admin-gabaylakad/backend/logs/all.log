@@ -220,3 +220,19 @@
 2026-03-30 19:08:20:820 info: 📋 [server]: Listed 50 devices
 2026-03-30 19:08:24:824 info: 03/30/2026, 19:08:24 [INFO]: 📋 [server]: Listed 1 users
 2026-03-30 19:08:24:824 info: 03/30/2026, 19:08:24 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:10:15:1015 info: 03/30/2026, 19:10:15 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:10:15:1015 info: 03/30/2026, 19:10:15 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:10:18:1018 info: 03/30/2026, 19:10:18 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:10:18:1018 info: 03/30/2026, 19:10:18 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:10:24:1024 info: 📍 [admin-transaction] Transaction started
+2026-03-30 19:10:24:1024 info: ✓ [admin-transaction] Transaction committed
+2026-03-30 19:10:24:1024 info: 03/30/2026, 19:10:24 [INFO]: ✓ [server]: User 8 restored by admin 1
+2026-03-30 19:10:24:1024 info: 03/30/2026, 19:10:24 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:10:26:1026 info: 03/30/2026, 19:10:26 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:10:26:1026 info: 03/30/2026, 19:10:26 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:10:33:1033 info: 📋 [server]: Listed 50 devices
+2026-03-30 19:10:33:1033 info: 📋 [server]: Listed 50 devices
+2026-03-30 19:10:34:1034 info: 03/30/2026, 19:10:34 [INFO]: 📊 [server]: User statistics retrieved
+2026-03-30 19:10:34:1034 info: 03/30/2026, 19:10:34 [INFO]: 📊 [server]: User statistics retrieved
+2026-03-30 19:10:46:1046 info: 03/30/2026, 19:10:46 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:10:46:1046 info: 03/30/2026, 19:10:46 [INFO]: 📋 [server]: Listed 1 users
