@@ -1,13 +1,4 @@
 "use strict";
-var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -21,7 +12,7 @@ const deviceController_1 = require("../controllers/deviceController");
 const powerController_1 = require("../controllers/powerController");
 const router = (0, express_1.Router)();
 // Device auto-authentication endpoint (no user auth needed)
-router.post('/auth', (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+router.post('/auth', async (req, res) => {
     try {
         const { device_id, serial_number } = req.body;
         console.log('[DEVICE-AUTH] Request received:', { device_id, serial_number });
@@ -32,7 +23,7 @@ router.post('/auth', (req, res) => __awaiter(void 0, void 0, void 0, function* (
         }
         // Verify device exists in database
         console.log('[DEVICE-AUTH] Querying database...');
-        const [deviceRows] = yield (0, db_1.query)('SELECT d.*, u.user_id FROM device d LEFT JOIN "user" u ON d.device_id = u.device_id WHERE d.device_id = $1 AND d.serial_number = $2', [device_id, serial_number]);
+        const [deviceRows] = await (0, db_1.query)('SELECT d.*, u.user_id FROM device d LEFT JOIN "user" u ON d.device_id = u.device_id WHERE d.device_id = $1 AND d.serial_number = $2', [device_id, serial_number]);
         console.log('[DEVICE-AUTH] Query result:', deviceRows);
         if (!deviceRows || deviceRows.length === 0) {
             return res.status(404).json({
@@ -68,10 +59,10 @@ router.post('/auth', (req, res) => __awaiter(void 0, void 0, void 0, function* (
             error: 'Failed to authenticate device'
         });
     }
-}));
+});
 // Device location endpoint - allows devices to report their location
 // Accepts either device token (from /auth) or basic device_id + serial_number
-router.post('/location/report', (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+router.post('/location/report', async (req, res) => {
     try {
         const { device_id, serial_number, latitude, longitude, altitude, speed, heading, accuracy, signal_strength, timestamp } = req.body;
         // Validate required fields
@@ -81,7 +72,7 @@ router.post('/location/report', (req, res) => __awaiter(void 0, void 0, void 0, 
             });
         }
         // Verify device exists and credentials match
-        const deviceResult = yield (0, db_1.query)('SELECT * FROM device WHERE device_id = $1 AND serial_number = $2', [device_id, serial_number]);
+        const deviceResult = await (0, db_1.query)('SELECT * FROM device WHERE device_id = $1 AND serial_number = $2', [device_id, serial_number]);
         const rows = Array.isArray(deviceResult) ? deviceResult[0] : deviceResult.rows || [];
         if (!rows || rows.length === 0) {
             return res.status(401).json({
@@ -123,7 +114,7 @@ router.post('/location/report', (req, res) => __awaiter(void 0, void 0, void 0, 
             error: 'Failed to process location data'
         });
     }
-}));
+});
 router.get('/', authMiddleware_1.authenticateToken, deviceController_1.getAllDevices);
 router.get('/serial/:serial_number', authMiddleware_1.authenticateToken, deviceController_1.getDeviceBySerial);
 router.get('/:id', authMiddleware_1.authenticateToken, deviceController_1.getDeviceById);

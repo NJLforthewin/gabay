@@ -22,15 +22,6 @@ var __importStar = (this && this.__importStar) || function (mod) {
     __setModuleDefault(result, mod);
     return result;
 };
-var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -133,8 +124,7 @@ app.get('/api/status', (req, res) => {
     });
 });
 app.post('/api/log', (req, res) => {
-    var _a;
-    const msg = ((_a = req.body) === null || _a === void 0 ? void 0 : _a.message) || '[Frontend] No message';
+    const msg = req.body?.message || '[Frontend] No message';
     console.log('[FRONTEND LOG]', msg);
     res.status(200).json({ status: 'ok' });
 });
@@ -156,9 +146,9 @@ app.use('/api', mainRoutes_1.default);
 app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'ok', message: 'API is running' });
 });
-app.get('/api/health/db', (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+app.get('/api/health/db', async (req, res) => {
     try {
-        const result = yield dbModule.query('SELECT 1 AS test');
+        const result = await dbModule.query('SELECT 1 AS test');
         res.status(200).json({
             status: 'ok',
             message: 'Database connection successful',
@@ -168,7 +158,7 @@ app.get('/api/health/db', (req, res) => __awaiter(void 0, void 0, void 0, functi
     }
     catch (error) {
         const errorMsg = error instanceof Error ? error.message : String(error);
-        const code = (error === null || error === void 0 ? void 0 : error.code) || 'UNKNOWN';
+        const code = error?.code || 'UNKNOWN';
         // Distinguish between connection errors and query errors
         let diagnosis = 'Unknown error';
         if (code === 'ETIMEDOUT') {
@@ -196,8 +186,8 @@ app.get('/api/health/db', (req, res) => __awaiter(void 0, void 0, void 0, functi
             port: process.env.DB_PORT
         });
     }
-}));
-app.get('/api/diagnostics/network', (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+});
+app.get('/api/diagnostics/network', async (req, res) => {
     const net = require('net');
     const dbHost = process.env.DB_HOST;
     const dbPort = parseInt(process.env.DB_PORT || '3306', 10);
@@ -251,7 +241,7 @@ app.get('/api/diagnostics/network', (req, res) => __awaiter(void 0, void 0, void
         });
     });
     socket.connect(dbPort, dbHost);
-}));
+});
 app.use((err, req, res, next) => {
     const errorTime = new Date().toLocaleString('en-US', {
         year: 'numeric', month: '2-digit', day: '2-digit',

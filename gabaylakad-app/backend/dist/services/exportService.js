@@ -1,13 +1,4 @@
 "use strict";
-var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -237,10 +228,10 @@ const generateSpeedAnalysisChart = (journeys) => {
 // ==========================================
 // 6. MAIN PDF GENERATOR
 // ==========================================
-const generateHistoryPDF = (options) => __awaiter(void 0, void 0, void 0, function* () {
+const generateHistoryPDF = async (options) => {
     const { userId, startDate, endDate, adminEmail = process.env.ADMIN_EMAIL || 'gabaylakad.admin@example.com' } = options;
     // 1. Fetch Data
-    const [userRows] = yield (0, db_1.query)('SELECT device_id, first_name, last_name, blind_full_name FROM "user" WHERE user_id = $1', [userId]);
+    const [userRows] = await (0, db_1.query)('SELECT device_id, first_name, last_name, blind_full_name FROM "user" WHERE user_id = $1', [userId]);
     const userArray = Array.isArray(userRows) ? userRows : [];
     if (!userArray.length)
         throw new Error('User not found');
@@ -250,11 +241,11 @@ const generateHistoryPDF = (options) => __awaiter(void 0, void 0, void 0, functi
     if (!deviceId)
         throw new Error('No device assigned to user');
     // Fetch device serial number
-    const [deviceRows] = yield (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = $1', [deviceId]);
+    const [deviceRows] = await (0, db_1.query)('SELECT serial_number FROM device WHERE device_id = $1', [deviceId]);
     const deviceArray = Array.isArray(deviceRows) ? deviceRows : [];
     const deviceSerialNumber = deviceArray.length > 0 ? deviceArray[0].serial_number : 'Unknown';
     const dateFilter = startDate && endDate ? ` AND timestamp BETWEEN '${startDate} 00:00:00' AND '${endDate} 23:59:59'` : '';
-    const [sensorResRows, emergencyResRows, locationResRows, activityResRows] = yield Promise.all([
+    const [sensorResRows, emergencyResRows, locationResRows, activityResRows] = await Promise.all([
         (0, db_1.query)(`SELECT event_type, payload, timestamp FROM activity_log WHERE device_id = $1 ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
         (0, db_1.query)(`SELECT event_type, triggered_by, status, timestamp FROM emergency_log WHERE device_id = $1 ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
         (0, db_1.query)(`SELECT street_name, place_name, barangay, city_name, timestamp, latitude, longitude FROM location_log WHERE device_id = $1 ${dateFilter} ORDER BY timestamp ASC`, [deviceId]),
@@ -453,5 +444,5 @@ const generateHistoryPDF = (options) => __awaiter(void 0, void 0, void 0, functi
         doc.text(`Page ${i} of ${pageCount}`, pageWidth - LAYOUT.margin, pageHeight - 8, { align: 'right' });
     }
     return Buffer.from(doc.output('arraybuffer'));
-});
+};
 exports.generateHistoryPDF = generateHistoryPDF;

@@ -1,13 +1,4 @@
 "use strict";
-var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -21,9 +12,9 @@ const secretKey = process.env.JWT_SECRET;
 if (!secretKey) {
     console.error('❌ [auth] JWT_SECRET not configured in environment variables - authentication will fail');
 }
-const authenticateToken = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
+const authenticateToken = async (req, res, next) => {
     const rawAuthHeader = req.headers["authorization"];
-    const token = rawAuthHeader === null || rawAuthHeader === void 0 ? void 0 : rawAuthHeader.split(" ")[1];
+    const token = rawAuthHeader?.split(" ")[1];
     const requestPath = req.path;
     const requestMethod = req.method;
     if (!token) {
@@ -40,7 +31,7 @@ const authenticateToken = (req, res, next) => __awaiter(void 0, void 0, void 0, 
         // Check if token is blacklisted (Redis optional)
         let isBlacklisted = false;
         try {
-            isBlacklisted = !!(yield redisClient_1.default.get(`bl:${token}`));
+            isBlacklisted = !!(await redisClient_1.default.get(`bl:${token}`));
         }
         catch (redisErr) {
             // Redis not available - proceed without blacklist check
@@ -61,7 +52,7 @@ const authenticateToken = (req, res, next) => __awaiter(void 0, void 0, void 0, 
     if (!secretKey) {
         return res.status(500).json({ message: "Internal server error: Server not properly configured" });
     }
-    jsonwebtoken_1.default.verify(token, secretKey, (err, user) => __awaiter(void 0, void 0, void 0, function* () {
+    jsonwebtoken_1.default.verify(token, secretKey, async (err, user) => {
         if (err) {
             const now = new Date().toLocaleString('en-US', {
                 year: 'numeric', month: '2-digit', day: '2-digit',
@@ -85,7 +76,7 @@ const authenticateToken = (req, res, next) => __awaiter(void 0, void 0, void 0, 
         }
         // Check if user account is still active and not deleted
         try {
-            const [userRows] = yield (0, db_1.query)('SELECT is_active, deleted_at FROM "user" WHERE user_id = $1', [user.userId]);
+            const [userRows] = await (0, db_1.query)('SELECT is_active, deleted_at FROM "user" WHERE user_id = $1', [user.userId]);
             if (!userRows || userRows.length === 0) {
                 return res.status(404).json({ message: "User not found" });
             }
@@ -122,8 +113,8 @@ const authenticateToken = (req, res, next) => __awaiter(void 0, void 0, void 0, 
         const newToken = jsonwebtoken_1.default.sign({ userId: user.userId, email: user.email, userType: user.userType, isSystemAdmin: user.isSystemAdmin }, secretKey, { expiresIn: "10m" });
         res.setHeader("X-Refreshed-Token", newToken);
         next();
-    }));
-});
+    });
+};
 exports.authenticateToken = authenticateToken;
 const checkRole = (roles) => {
     return (req, res, next) => {
