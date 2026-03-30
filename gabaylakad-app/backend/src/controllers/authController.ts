@@ -28,29 +28,40 @@ export const checkDevice = async (req: Request, res: Response) => {
     }
     
     try {
+        console.log(formatLog('🔍', `Checking device with serial: "${serial_number}"`));
+        
         // Check if device exists
         const deviceResult = await query('SELECT device_id FROM device WHERE serial_number = $1', [serial_number]);
         const deviceRows = deviceResult[0];
         
+        console.log(formatLog('📊', `Query result: ${JSON.stringify(deviceResult)}`));
+        console.log(formatLog('📊', `Device rows: ${JSON.stringify(deviceRows)}`));
+        
         if (!deviceRows || deviceRows.length === 0) {
+            console.log(formatLog('⚠️', `Device not found: "${serial_number}"`));
             return res.status(200).json({ exists: false, inUse: false });
         }
         
         const deviceId = deviceRows[0].device_id;
+        console.log(formatLog('✓', `Device found with ID: ${deviceId}`));
         
         // Check if device is already assigned to a verified user
         const userResult = await query('SELECT user_id FROM "user" WHERE device_id = $1 AND is_verified = true', [deviceId]);
         const userRows = userResult[0];
         const inUse = userRows && userRows.length > 0;
         
+        console.log(formatLog('✓', `Device in use: ${inUse}`));
+        
         return res.status(200).json({ exists: true, inUse });
-    } catch (err) {
+    } catch (err: any) {
         const errorTime = new Date().toLocaleString('en-US', {
           year: 'numeric', month: '2-digit', day: '2-digit',
           hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
         });
-        console.error(formatLog('❌', 'Device check failed'));
-        return res.status(500).json({ message: 'Device check failed', error: err });
+        console.error(formatLog('❌', `Device check failed: ${err.message || err}`));
+        console.error(formatLog('❌', `Serial Number: ${serial_number}`));
+        console.error(formatLog('❌', `Error Details: ${JSON.stringify(err)}`));
+        return res.status(500).json({ message: 'Device check failed', error: err.message || err });
     }
 };
 

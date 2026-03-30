@@ -264,3 +264,73 @@
 2026-03-30 19:32:54:3254 info: [admin] Database schema verified
 2026-03-30 19:32:54:3254 info: [admin] Server running on port 6969
 2026-03-30 19:32:54:3254 info: [admin] Admin routes at http://localhost:6969/api/admin
+2026-03-30 21:08:35:835 info: ✓ [admin] PostgreSQL database pool initialized successfully
+2026-03-30 21:08:35:835 info: [admin] Database initialized
+2026-03-30 21:08:35:835 debug: 🔧 Initializing database schema...
+
+2026-03-30 21:08:35:835 debug:   ℹ️  admin_audit_log already exists
+
+2026-03-30 21:08:35:835 debug:   ℹ️  device_health already exists
+
+2026-03-30 21:08:35:835 debug:   ℹ️  device_alerts already exists
+
+2026-03-30 21:08:35:835 debug: 🎯 Schema Verification:
+2026-03-30 21:08:35:835 debug:   ✓ device
+2026-03-30 21:08:35:835 debug:   ✓ user
+2026-03-30 21:08:35:835 debug:   ✓ activity_log
+2026-03-30 21:08:35:835 debug:   ✓ battery_status
+2026-03-30 21:08:35:835 debug:   ✓ admin_audit_log
+2026-03-30 21:08:35:835 debug:   ✓ device_health
+2026-03-30 21:08:35:835 debug:   ✓ device_alerts
+2026-03-30 21:08:35:835 debug:   ✓ sensor_log
+2026-03-30 21:08:35:835 debug:   ✓ night_reflector_status
+2026-03-30 21:08:35:835 debug:   ✓ location_log
+2026-03-30 21:08:35:835 debug:   ✓ alert
+2026-03-30 21:08:35:835 debug: 
+✨ All required tables are present!
+
+2026-03-30 21:08:35:835 info: [admin] Database schema verified
+2026-03-30 21:08:35:835 info: [admin] Server running on port 6969
+2026-03-30 21:08:35:835 info: [admin] Admin routes at http://localhost:6969/api/admin
+2026-03-30 21:10:09:109 info: ✓ [admin] PostgreSQL database pool initialized successfully
+2026-03-30 21:10:09:109 info: [admin] Database initialized
+2026-03-30 21:10:09:109 debug: 🔧 Initializing database schema...
+
+2026-03-30 21:10:09:109 debug:   ℹ️  admin_audit_log already exists
+
+2026-03-30 21:10:09:109 debug:   ℹ️  device_health already exists
+
+2026-03-30 21:10:09:109 debug:   ℹ️  device_alerts already exists
+
+2026-03-30 21:10:09:109 debug: 🎯 Schema Verification:
+2026-03-30 21:10:09:109 debug:   ✓ device
+2026-03-30 21:10:09:109 debug:   ✓ user
+2026-03-30 21:10:09:109 debug:   ✓ activity_log
+2026-03-30 21:10:09:109 debug:   ✓ battery_status
+2026-03-30 21:10:09:109 debug:   ✓ admin_audit_log
+2026-03-30 21:10:09:109 debug:   ✓ device_health
+2026-03-30 21:10:09:109 debug:   ✓ device_alerts
+2026-03-30 21:10:09:109 debug:   ✓ sensor_log
+2026-03-30 21:10:09:109 debug:   ✓ night_reflector_status
+2026-03-30 21:10:09:109 debug:   ✓ location_log
+2026-03-30 21:10:09:109 debug:   ✓ alert
+2026-03-30 21:10:09:109 debug: 
+✨ All required tables are present!
+
+2026-03-30 21:10:09:109 info: [admin] Database schema verified
+2026-03-30 21:10:09:109 info: [admin] Server running on port 6969
+2026-03-30 21:10:09:109 info: [admin] Admin routes at http://localhost:6969/api/admin
+2026-03-30 21:12:48:1248 info: 03/30/2026, 21:12:48 [INFO]: 📊 [server]: User statistics retrieved
+2026-03-30 21:12:48:1248 info: 📋 [server]: Listed 50 devices
+2026-03-30 21:12:48:1248 info: 📋 [server]: Listed 50 devices
+2026-03-30 21:12:48:1248 info: 03/30/2026, 21:12:48 [INFO]: 📊 [server]: User statistics retrieved
+2026-03-30 21:12:58:1258 info: 📋 [server]: Listed 50 devices
+2026-03-30 21:12:58:1258 info: 📋 [server]: Listed 50 devices
+2026-03-30 21:13:02:132 info: 03/30/2026, 21:13:02 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 21:13:03:133 info: 03/30/2026, 21:13:03 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 21:13:08:138 info: 📋 [server]: Listed 50 devices
+2026-03-30 21:13:08:138 info: 📋 [server]: Listed 50 devices
+2026-03-30 21:13:13:1313 info: 📍 [admin-transaction] Transaction started
+2026-03-30 21:13:14:1314 info: ✓ [admin-transaction] Transaction committed
+2026-03-30 21:13:14:1314 info: ✓ [server]: Device 50 deactivated by admin 1
+2026-03-30 21:13:14:1314 info: 📋 [server]: Listed 50 devices
