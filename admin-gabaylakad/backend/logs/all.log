@@ -236,3 +236,31 @@
 2026-03-30 19:10:34:1034 info: 03/30/2026, 19:10:34 [INFO]: 📊 [server]: User statistics retrieved
 2026-03-30 19:10:46:1046 info: 03/30/2026, 19:10:46 [INFO]: 📋 [server]: Listed 1 users
 2026-03-30 19:10:46:1046 info: 03/30/2026, 19:10:46 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:32:54:3254 info: ✓ [admin] PostgreSQL database pool initialized successfully
+2026-03-30 19:32:54:3254 info: [admin] Database initialized
+2026-03-30 19:32:54:3254 debug: 🔧 Initializing database schema...
+
+2026-03-30 19:32:54:3254 debug:   ℹ️  admin_audit_log already exists
+
+2026-03-30 19:32:54:3254 debug:   ℹ️  device_health already exists
+
+2026-03-30 19:32:54:3254 debug:   ℹ️  device_alerts already exists
+
+2026-03-30 19:32:54:3254 debug: 🎯 Schema Verification:
+2026-03-30 19:32:54:3254 debug:   ✓ device
+2026-03-30 19:32:54:3254 debug:   ✓ user
+2026-03-30 19:32:54:3254 debug:   ✓ activity_log
+2026-03-30 19:32:54:3254 debug:   ✓ battery_status
+2026-03-30 19:32:54:3254 debug:   ✓ admin_audit_log
+2026-03-30 19:32:54:3254 debug:   ✓ device_health
+2026-03-30 19:32:54:3254 debug:   ✓ device_alerts
+2026-03-30 19:32:54:3254 debug:   ✓ sensor_log
+2026-03-30 19:32:54:3254 debug:   ✓ night_reflector_status
+2026-03-30 19:32:54:3254 debug:   ✓ location_log
+2026-03-30 19:32:54:3254 debug:   ✓ alert
+2026-03-30 19:32:54:3254 debug: 
+✨ All required tables are present!
+
+2026-03-30 19:32:54:3254 info: [admin] Database schema verified
+2026-03-30 19:32:54:3254 info: [admin] Server running on port 6969
+2026-03-30 19:32:54:3254 info: [admin] Admin routes at http://localhost:6969/api/admin
