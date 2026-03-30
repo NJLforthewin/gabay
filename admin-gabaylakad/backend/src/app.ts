@@ -13,7 +13,7 @@ const PORT = process.env.PORT || 5001;
 
 // Middleware
 const corsOptions = {
-    origin: process.env.CORS_ORIGIN || process.env.FRONTEND_ORIGIN || 'http://localhost:3001',
+    origin: process.env.CORS_ORIGIN || process.env.FRONTEND_ORIGIN || (process.env.NODE_ENV === 'development' ? 'http://localhost:3001' : undefined),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
@@ -53,7 +53,7 @@ async function startServer() {
             logger.info(`[admin] Server running on port ${PORT}`);
             const env = process.env.NODE_ENV || 'development';
             const baseUrl = env === 'production' 
-                ? 'https://admin-backend-gabay.onrender.com'
+                ? 'https://gabay-admin-backend.onrender.com'
                 : `http://localhost:${PORT}`;
             logger.info(`[admin] Admin routes at ${baseUrl}/api/admin`);
         });
