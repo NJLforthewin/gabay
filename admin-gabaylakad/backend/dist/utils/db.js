@@ -12,6 +12,7 @@ exports.getDeviceActiveUsers = getDeviceActiveUsers;
 exports.isDeviceInUse = isDeviceInUse;
 const pg_1 = require("pg");
 const dotenv_1 = __importDefault(require("dotenv"));
+const logger_1 = __importDefault(require("./logger"));
 dotenv_1.default.config();
 let pool = null;
 let isConnected = false;
@@ -37,11 +38,11 @@ async function initializeDatabase() {
         await client.query('SELECT NOW()');
         client.release();
         isConnected = true;
-        console.log('✓ [admin] PostgreSQL database pool initialized successfully');
+        logger_1.default.info('✓ [admin] PostgreSQL database pool initialized successfully');
     }
     catch (error) {
         isConnected = false;
-        console.error('❌ [admin] Database connection failed:', error);
+        logger_1.default.error('❌ [admin] Database connection failed:', error);
         throw error;
     }
 }
@@ -55,7 +56,7 @@ async function query(sql, values) {
         return await pool.query(sql, values);
     }
     catch (error) {
-        console.error('❌ [admin] Query error:', error);
+        logger_1.default.error('❌ [admin] Query error:', error);
         throw error;
     }
 }
@@ -69,17 +70,17 @@ async function transaction(callback, errorMessage = 'Transaction failed') {
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
-        console.log(`📍 [admin-transaction] Transaction started`);
+        logger_1.default.info(`📍 [admin-transaction] Transaction started`);
         const result = await callback(client);
         await client.query('COMMIT');
-        console.log(`✓ [admin-transaction] Transaction committed`);
+        logger_1.default.info(`✓ [admin-transaction] Transaction committed`);
         return result;
     }
     catch (error) {
         const rollbackError = error instanceof Error ? error.message : String(error);
         try {
             await client.query('ROLLBACK');
-            console.error(`⚠️ [admin-transaction] Rolled back due to: ${rollbackError}`);
+            logger_1.default.error(`⚠️ [admin-transaction] Rolled back due to: ${rollbackError}`);
         }
         catch (rbError) {
             console.warn(`⚠️ [admin-transaction] Rollback error:`, rbError instanceof Error ? rbError.message : String(rbError));
@@ -99,7 +100,7 @@ async function getDeviceDetails(deviceId) {
         return result.rows.length > 0 ? result.rows[0] : null;
     }
     catch (error) {
-        console.error('[admin-db] Failed to get device details:', error);
+        logger_1.default.error('[admin-db] Failed to get device details:', error);
         return null;
     }
 }
@@ -109,7 +110,7 @@ async function getUserDetails(userId) {
         return result.rows.length > 0 ? result.rows[0] : null;
     }
     catch (error) {
-        console.error('[admin-db] Failed to get user details:', error);
+        logger_1.default.error('[admin-db] Failed to get user details:', error);
         return null;
     }
 }
@@ -119,7 +120,7 @@ async function getDeviceActiveUsers(deviceId) {
         return result.rows;
     }
     catch (error) {
-        console.error('[admin-db] Failed to get device active users:', error);
+        logger_1.default.error('[admin-db] Failed to get device active users:', error);
         return [];
     }
 }
@@ -135,7 +136,7 @@ async function isDeviceInUse(deviceId, excludeUserId) {
         return result.rows[0]?.count > 0;
     }
     catch (error) {
-        console.error('[admin-db] Failed to check device usage:', error);
+        logger_1.default.error('[admin-db] Failed to check device usage:', error);
         return false;
     }
 }

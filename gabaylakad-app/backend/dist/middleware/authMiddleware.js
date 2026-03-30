@@ -16,7 +16,11 @@ exports.checkRole = exports.authenticateToken = void 0;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const redisClient_1 = __importDefault(require("../utils/redisClient"));
 const db_1 = require("../utils/db");
-const secretKey = process.env.JWT_SECRET || "your_secret_key";
+// Verify JWT_SECRET is configured at startup
+const secretKey = process.env.JWT_SECRET;
+if (!secretKey) {
+    console.error('❌ [auth] JWT_SECRET not configured in environment variables - authentication will fail');
+}
 const authenticateToken = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     const rawAuthHeader = req.headers["authorization"];
     const token = rawAuthHeader === null || rawAuthHeader === void 0 ? void 0 : rawAuthHeader.split(" ")[1];
@@ -52,6 +56,10 @@ const authenticateToken = (req, res, next) => __awaiter(void 0, void 0, void 0, 
         return res.status(500).json({
             message: "Internal server error",
         });
+    }
+    // Ensure JWT_SECRET is configured
+    if (!secretKey) {
+        return res.status(500).json({ message: "Internal server error: Server not properly configured" });
     }
     jsonwebtoken_1.default.verify(token, secretKey, (err, user) => __awaiter(void 0, void 0, void 0, function* () {
         if (err) {

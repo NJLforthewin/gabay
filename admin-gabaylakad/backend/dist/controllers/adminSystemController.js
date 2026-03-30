@@ -108,14 +108,14 @@ const getAuditLog = async (req, res) => {
                 aal.audit_id,
                 aal.admin_user_id,
                 u.email as admin_email,
-                u.name as admin_name,
+                CONCAT(u.first_name, ' ', u.last_name) as admin_name,
                 aal.action,
                 aal.target_type,
                 aal.target_id,
                 aal.target_details,
                 aal.timestamp
             FROM admin_audit_log aal
-            LEFT JOIN user u ON aal.admin_user_id = u.user_id
+            LEFT JOIN "user" u ON aal.admin_user_id = u.user_id
             ${whereClause}
             ORDER BY aal.timestamp DESC
             LIMIT $${params.length + 1} OFFSET $${params.length + 2}

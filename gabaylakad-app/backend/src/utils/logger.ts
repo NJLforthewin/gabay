@@ -1,4 +1,43 @@
 import { Request, Response, NextFunction } from 'express';
+import winston from 'winston';
+import path from 'path';
+import fs from 'fs';
+
+// Create logs directory if it doesn't exist
+const logsDir = path.join(__dirname, '../../logs');
+if (!fs.existsSync(logsDir)) {
+  fs.mkdirSync(logsDir, { recursive: true });
+}
+
+// Winston logger setup
+const winstonLogger = winston.createLogger({
+  level: process.env.NODE_ENV === 'development' ? 'debug' : 'warn',
+  format: winston.format.combine(
+    winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss:ms' }),
+    winston.format.printf(info => `${info.timestamp} ${info.level}: ${info.message}`)
+  ),
+  transports: [
+    new winston.transports.File({
+      filename: path.join(logsDir, 'error.log'),
+      level: 'error',
+    }),
+    new winston.transports.File({
+      filename: path.join(logsDir, 'all.log'),
+    }),
+  ],
+});
+
+// Add console transport only in development
+if (process.env.NODE_ENV === 'development') {
+  winstonLogger.add(
+    new winston.transports.Console({
+      format: winston.format.combine(
+        winston.format.colorize(),
+        winston.format.printf(info => `${info.timestamp} ${info.level}: ${info.message}`)
+      ),
+    })
+  );
+}
 
 interface LogOptions {
   timestamp?: boolean;
@@ -39,13 +78,9 @@ export class Logger {
 
     const logEntry = `${now} [${level}]: ${icon} [${category}]: ${message}`;
     
-    if (level === 'ERROR') {
-      console.error(logEntry);
-    } else if (level === 'WARN') {
-      console.warn(logEntry);
-    } else {
-      console.log(logEntry);
-    }
+    // Log using Winston
+    const winstonLevel = level.toLowerCase();
+    winstonLogger.log(winstonLevel, logEntry);
 
     return logEntry;
   }

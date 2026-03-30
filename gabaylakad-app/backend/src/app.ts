@@ -19,14 +19,15 @@ import historyRoutes from './routes/historyRoutes';
 import waterRoutes from './routes/waterRoutes';
 
 const app = express();
-const allowedOrigins = [
-  process.env.FRONTEND_ORIGIN || 'http://localhost:3000',
-  'https://gabaylakad.online',  // Your real domain
-  'https://www.gabaylakad.online',  // www version
-  'https://gabay-admin.netlify.app',  // Admin frontend - production
-  'http://localhost:3000',  // Development - Main app frontend
-  'http://localhost:3001'  // Development - Admin frontend
-];
+
+// Parse allowed CORS origins from environment variable
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',').map(origin => origin.trim())
+  : [
+      process.env.FRONTEND_ORIGIN || 'http://localhost:3000',
+      process.env.ADMIN_FRONTEND_URL || 'http://localhost:3001'
+    ];
+
 app.use(cors({ 
   origin: (origin, callback) => {
     if (!origin || allowedOrigins.includes(origin)) {

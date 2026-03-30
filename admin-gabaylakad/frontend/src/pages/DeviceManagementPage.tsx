@@ -94,7 +94,7 @@ const DeviceManagementPage: React.FC = () => {
           </thead>
           <tbody>
             {devices.map((device, idx) => {
-              const isActive = device.is_active?.data?.[0];
+              const isActive = device.is_active;
               return (
                 <tr key={`${device.device_id}-${idx}`} style={styles.row}>
                   <td style={styles.td}>{device.device_id}</td>

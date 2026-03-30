@@ -28,7 +28,7 @@ async function runSchema() {
         if (existingDevices[0].count < 50) {
             const deviceInserts = [];
             for (let i = 1; i <= 50; i++) {
-                const serial = 'GL' + i.toString().padStart(3, '0');
+                const serial = i.toString().padStart(3, '0');
                 deviceInserts.push([serial, 1]);
             }
             for (const [serial, isActive] of deviceInserts) {

@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { userApi } from '../services/api';
+import ConfirmationModal from '../components/ConfirmationModal';
 
 const ArchivedUsersPage: React.FC = () => {
   const { token } = useAuth();
   const [users, setUsers] = useState<any[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<string | null>(null);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -39,17 +42,24 @@ const ArchivedUsersPage: React.FC = () => {
     }
   };
 
-  const handlePermanentDelete = async (userId: string) => {
-    const confirmText = 'I understand this is irreversible. Delete permanently.';
-    const userInput = window.prompt('WARNING: This will PERMANENTLY DELETE the user. Type:\n\n' + confirmText);
-    if (userInput !== confirmText) return;
+  const handlePermanentDelete = (userId: string) => {
+    setUserToDelete(userId);
+    setShowDeleteModal(true);
+  };
 
+  const handleConfirmDelete = async () => {
+    if (!userToDelete) return;
+    
     try {
-      await userApi.permanentlyDeleteUser(token!, userId);
+      await userApi.permanentlyDeleteUser(token!, userToDelete);
       setError('User permanently deleted');
+      setShowDeleteModal(false);
+      setUserToDelete(null);
       fetchUsers();
     } catch (err: any) {
       setError('Error permanently deleting user');
+      setShowDeleteModal(false);
+      setUserToDelete(null);
     }
   };
 
@@ -69,6 +79,19 @@ const ArchivedUsersPage: React.FC = () => {
 
   return (
     <div style={styles.container}>
+      <ConfirmationModal
+        isOpen={showDeleteModal}
+        title="⚠️ PERMANENT USER DELETION"
+        description="This action is IRREVERSIBLE. The user account and all associated data will be permanently deleted from the DATABASE. Type the confirmation text below to proceed."
+        requiredInput="I understand this is irreversible. Delete permanently."
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          setShowDeleteModal(false);
+          setUserToDelete(null);
+        }}
+        isDangerous={true}
+      />
+
       <div style={styles.header}>
         <h1>Index of /admin/archived-users</h1>
         <p>Parent Directory: <a href="/dashboard" style={styles.link}>../dashboard</a></p>

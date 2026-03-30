@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { deviceApi } from '../services/api';
+import { deviceApi, userApi } from '../services/api';
 
 const DeviceDetailPage: React.FC = () => {
   const { deviceId } = useParams<{ deviceId: string }>();
@@ -9,6 +9,7 @@ const DeviceDetailPage: React.FC = () => {
   const { token } = useAuth();
   
   const [device, setDevice] = useState<any>(null);
+  const [user, setUser] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [alerts, setAlerts] = useState<any[]>([]);
   const [sensors, setSensors] = useState<any>(null);
@@ -25,6 +26,24 @@ const DeviceDetailPage: React.FC = () => {
       setLoading(true);
       setError('');
       try {
+        // First fetch basic device info and user info
+        const deviceStatusRes = await deviceApi.getDeviceStatus(token, deviceId);
+        const deviceStatusData = deviceStatusRes.data.device;
+        
+        // Try to fetch user data if device has a user associated
+        if (deviceStatusData.device_id) {
+          try {
+            const allUsersRes = await userApi.listUsers(token);
+            const associatedUser = allUsersRes.data.users?.find((u: any) => u.device_id === parseInt(deviceId));
+            if (associatedUser) {
+              setUser(associatedUser);
+            }
+          } catch (err) {
+            console.log('Could not fetch user info');
+          }
+        }
+        
+        // Then fetch all the detailed info
         const [healthRes, historyRes, alertsRes, sensorsRes, nightRes, gsmRes, locationRes] = await Promise.all([
           deviceApi.getDeviceHealth(token, deviceId),
           deviceApi.getDeviceHealthHistory(token, deviceId, 24),
@@ -35,15 +54,16 @@ const DeviceDetailPage: React.FC = () => {
           deviceApi.getDeviceLocation(token, deviceId)
         ]);
 
-        setDevice(healthRes.data.device);
+        setDevice(healthRes.data.device || null);
         setHistory(historyRes.data.history || []);
-        setAlerts(alertsRes.data.active_alerts || []);
-        setSensors(sensorsRes.data.sensors);
-        setNightReflector(nightRes.data.status);
-        setGsmStatus(gsmRes.data.status);
-        setLocation(locationRes.data.location);
+        setAlerts(alertsRes.data.active_alerts || alertsRes.data.alerts || []);
+        setSensors(sensorsRes.data.sensors && sensorsRes.data.sensors.length > 0 ? sensorsRes.data.sensors : null);
+        setNightReflector(nightRes.data.status || null);
+        setGsmStatus(gsmRes.data.status || null);
+        setLocation(locationRes.data.location || null);
       } catch (err: any) {
         setError(err.response?.data?.message || 'Failed to fetch device details');
+        console.error('Device fetch error:', err);
       }
       setLoading(false);
     };
@@ -184,19 +204,17 @@ const DeviceDetailPage: React.FC = () => {
       <div style={styles.statusBanner}>
         <div style={styles.statusRow}>
            <span>STATUS: </span>
-           {device.health_status === 'green' ? (
+           {device.status === 'ONLINE' ? (
              <span style={{color: 'green', fontWeight: 'bold'}}>[ ONLINE / NORMAL ]</span>
-           ) : device.health_status === 'yellow' ? (
-             <span style={{color: '#b8860b', fontWeight: 'bold'}}>[ WARNING / DEGRADED ]</span>
            ) : (
-             <span style={{color: 'red', fontWeight: 'bold'}}>[ CRITICAL / OFFLINE ]</span>
+             <span style={{color: 'red', fontWeight: 'bold'}}>[ OFFLINE / CRITICAL ]</span>
            )}
         </div>
         
-        {device.active_alerts.length > 0 && (
+        {alerts && alerts.length > 0 && (
           <div style={{marginTop: '5px', color: 'red'}}>
-            {device.active_alerts.map((alert: string, i: number) => (
-              <div key={i}>&gt;&gt; SYSTEM ALERT: {alert.toUpperCase()}</div>
+            {alerts.map((alert: any, i: number) => (
+              <div key={i}>&gt;&gt; SYSTEM ALERT: {alert.alert_description || alert.toUpperCase()}</div>
             ))}
           </div>
         )}
@@ -222,15 +240,13 @@ const DeviceDetailPage: React.FC = () => {
               <div>
                 <h3 style={styles.sectionTitle}>HARDWARE</h3>
                 <div className="grid-code-block">
-                  {device.hardware_metrics.battery_level !== null ? (
+                  {device && device.battery_level !== null && device.battery_level !== undefined ? (
                     <>
-                      <div style={styles.kvRow}><span style={styles.key}>BATT</span><span style={styles.val}>{renderProgressBar(device.hardware_metrics.battery_level)} {device.hardware_metrics.battery_level}%</span></div>
-                      <div style={styles.kvRow}><span style={styles.key}>PWR</span><span style={styles.val}>{device.hardware_metrics.is_charging ? 'CHARGING' : 'BATTERY'}</span></div>
-                      <div style={styles.kvRow}><span style={styles.key}>WIFI</span><span style={styles.val}>{device.hardware_metrics.wifi_rssi} dBm</span></div>
-                      <div style={styles.kvRow}><span style={styles.key}>GPS</span><span style={styles.val}>{device.hardware_metrics.gps_satellites} Sats</span></div>
-                      <div style={styles.kvRow}><span style={styles.key}>VER</span><span style={styles.val}>{device.hardware_metrics.firmware_version}</span></div>
+                      <div style={styles.kvRow}><span style={styles.key}>BATT</span><span style={styles.val}>{renderProgressBar(device.battery_level)} {device.battery_level}%</span></div>
+                      <div style={styles.kvRow}><span style={styles.key}>STATUS</span><span style={styles.val}>{device.status}</span></div>
+                      <div style={styles.kvRow}><span style={styles.key}>UPDATED</span><span style={styles.val}>{device.last_updated ? new Date(device.last_updated).toLocaleString() : 'PENDING'}</span></div>
                     </>
-                  ) : <div>NO_DATA</div>}
+                  ) : <div style={{color: '#666'}}>AWAITING_FIRST_BATTERY_READING...</div>}
                 </div>
               </div>
 
@@ -238,13 +254,13 @@ const DeviceDetailPage: React.FC = () => {
               <div>
                 <h3 style={styles.sectionTitle}>SENSORS</h3>
                 <div className="grid-code-block">
-                  {sensors ? (
+                  {sensors && Array.isArray(sensors) && sensors.length > 0 ? (
                     <>
-                      <div style={styles.kvRow}><span style={styles.key}>OBSTACLE</span><span style={styles.val}>{sensors.obstacle ? JSON.parse(sensors.obstacle.value).distance + 'cm' : 'N/A'}</span></div>
-                      <div style={styles.kvRow}><span style={styles.key}>WATER</span><span style={styles.val}>{sensors.water_detected ? sensors.water_detected.status : 'N/A'}</span></div>
-                      <div style={styles.kvRow}><span style={styles.key}>VIBRATION</span><span style={styles.val}>{sensors.vibration ? 'DETECTED' : 'NONE'}</span></div>
+                      <div style={styles.kvRow}><span style={styles.key}>OBSTACLE</span><span style={styles.val}>READING</span></div>
+                      <div style={styles.kvRow}><span style={styles.key}>WATER</span><span style={styles.val}>READING</span></div>
+                      <div style={styles.kvRow}><span style={styles.key}>VIBRATION</span><span style={styles.val}>READING</span></div>
                     </>
-                  ) : <div>NO_DATA</div>}
+                  ) : <div style={{color: '#666'}}>AWAITING_SENSOR_DATA...</div>}
                 </div>
               </div>
 
@@ -300,10 +316,10 @@ const DeviceDetailPage: React.FC = () => {
                   <div style={{borderBottom: '1px solid #000', marginBottom: '10px', fontWeight: 'bold', paddingBottom: '5px'}}>
                     01. ACCOUNT_HOLDER
                   </div>
-                  <div style={styles.kvRowWide}><span style={styles.key}>NAME        :</span> {device.caregiver_info?.name || 'N/A'}</div>
-                  <div style={styles.kvRowWide}><span style={styles.key}>EMAIL       :</span> {device.caregiver_info?.email || 'N/A'}</div>
-                  <div style={styles.kvRowWide}><span style={styles.key}>PHONE       :</span> {device.caregiver_info?.phone_number || 'N/A'}</div>
-                  <div style={styles.kvRowWide}><span style={styles.key}>RELATIONSHIP:</span> {device.caregiver_info?.relationship || 'N/A'}</div>
+                  <div style={styles.kvRowWide}><span style={styles.key}>NAME        :</span> {user?.display_name || 'N/A'}</div>
+                  <div style={styles.kvRowWide}><span style={styles.key}>EMAIL       :</span> {user?.email || 'N/A'}</div>
+                  <div style={styles.kvRowWide}><span style={styles.key}>PHONE       :</span> {user?.phone_number || 'N/A'}</div>
+                  <div style={styles.kvRowWide}><span style={styles.key}>RELATIONSHIP:</span> {user?.relationship || 'N/A'}</div>
                 </div>
                 
                 {/* BLIND PERSON */}
@@ -311,10 +327,10 @@ const DeviceDetailPage: React.FC = () => {
                   <div style={{borderBottom: '1px solid #000', marginBottom: '10px', fontWeight: 'bold', paddingBottom: '5px'}}>
                     02. DEVICE_HOLDER
                   </div>
-                  <div style={styles.kvRowWide}><span style={styles.key}>FULL_NAME   :</span> {device.blind_person_info?.full_name || 'N/A'}</div>
-                  <div style={styles.kvRowWide}><span style={styles.key}>AGE         :</span> {device.blind_person_info?.age || 'N/A'}</div>
-                  <div style={styles.kvRowWide}><span style={styles.key}>CONTACT_NUM :</span> {device.blind_person_info?.phone_number || 'N/A'}</div>
-                  <div style={styles.kvRowWide}><span style={styles.key}>DEVICE_ID   :</span> {device.device_id}</div>
+                  <div style={styles.kvRowWide}><span style={styles.key}>FULL_NAME   :</span> {user?.blind_full_name || 'N/A'}</div>
+                  <div style={styles.kvRowWide}><span style={styles.key}>AGE         :</span> {user?.blind_age || 'N/A'}</div>
+                  <div style={styles.kvRowWide}><span style={styles.key}>CONTACT_NUM :</span> {user?.blind_phone_number || 'N/A'}</div>
+                  <div style={styles.kvRowWide}><span style={styles.key}>DEVICE_ID   :</span> {device?.device_id || 'N/A'}</div>
                 </div>
 
                 {/* EMERGENCY */}
@@ -322,12 +338,8 @@ const DeviceDetailPage: React.FC = () => {
                   <div style={{borderBottom: '1px solid #000', marginBottom: '10px', fontWeight: 'bold', paddingBottom: '5px'}}>
                     03. EMERGENCY_CONTACT
                   </div>
-                  {device.emergency_contact ? (
-                    <>
-                      <div style={styles.kvRowWide}><span style={styles.key}>NAME        :</span> {device.emergency_contact.emergency_contact_name}</div>
-                      <div style={styles.kvRowWide}><span style={styles.key}>PHONE       :</span> {device.emergency_contact.emergency_contact_phone}</div>
-                      <div style={styles.kvRowWide}><span style={styles.key}>PRIORITY    :</span> HIGH</div>
-                    </>
+                  {!user ? (
+                    <div style={{color: '#666', fontStyle: 'italic'}}>&gt;&gt; NO USER ASSIGNED TO DEVICE</div>
                   ) : (
                      <div style={{color: 'red', fontWeight: 'bold'}}>&gt;&gt; WARNING: NO CONTACT CONFIGURED</div>
                   )}

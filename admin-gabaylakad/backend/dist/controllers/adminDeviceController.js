@@ -1,13 +1,13 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getDeviceLocation = exports.getDeviceGsmStatus = exports.getDeviceNightReflectorStatus = exports.getDeviceSensorStatus = exports.getDashboardDeviceStats = exports.acknowledgeAlert = exports.getDeviceAlerts = exports.getDeviceHealthHistory = exports.getDeviceHealth = exports.getDeviceStats = exports.deactivateDevice = exports.activateDevice = exports.getDeviceStatus = exports.listDevices = void 0;
+const logger_1 = __importDefault(require("../utils/logger"));
 const db_1 = require("../utils/db");
 const formatLog = (emoji, message) => {
-    const now = new Date().toLocaleString('en-US', {
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-    });
-    return `${now} [INFO]: ${emoji} [server]: ${message}`;
+    return `${emoji} [server]: ${message}`;
 };
 /**
  * GET /api/admin/devices
@@ -16,7 +16,7 @@ const formatLog = (emoji, message) => {
 const listDevices = async (req, res) => {
     try {
         const result = await (0, db_1.query)('SELECT * FROM device ORDER BY created_at DESC');
-        console.log(formatLog('📋', `Listed ${result.rows.length} devices`));
+        logger_1.default.info(formatLog('📋', `Listed ${result.rows.length} devices`));
         return res.status(200).json({
             message: 'Devices retrieved successfully',
             count: result.rows.length,
@@ -24,7 +24,7 @@ const listDevices = async (req, res) => {
         });
     }
     catch (error) {
-        console.error(formatLog('❌', 'Failed to list devices'));
+        logger_1.default.error(formatLog('❌', 'Failed to list devices'));
         return res.status(500).json({
             message: 'Failed to retrieve devices',
             error: error instanceof Error ? error.message : String(error)
@@ -50,7 +50,7 @@ const getDeviceStatus = async (req, res) => {
         });
     }
     catch (error) {
-        console.error(formatLog('❌', 'Failed to get device status'));
+        logger_1.default.error(formatLog('❌', 'Failed to get device status'));
         return res.status(500).json({
             message: 'Failed to retrieve device status',
             error: error instanceof Error ? error.message : String(error)
@@ -69,9 +69,9 @@ const activateDevice = async (req, res) => {
         return res.status(400).json({ message: 'Device ID and admin user required' });
     try {
         await (0, db_1.transaction)(async (client) => {
-            await client.query('UPDATE device SET is_active = true, activated_by = $1, activated_at = NOW() WHERE device_id = $2', [adminUserId, deviceId]);
+            await client.query('UPDATE device SET is_active = true, updated_at = NOW() WHERE device_id = $1', [deviceId]);
         }, 'Failed to activate device');
-        console.log(formatLog('✓', `Device ${deviceId} activated by admin ${adminUserId}`));
+        logger_1.default.info(formatLog('✓', `Device ${deviceId} activated by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'Device activated successfully',
             device_id: deviceId,
@@ -79,7 +79,7 @@ const activateDevice = async (req, res) => {
         });
     }
     catch (error) {
-        console.error(formatLog('❌', 'Failed to activate device'));
+        logger_1.default.error(formatLog('❌', 'Failed to activate device'));
         return res.status(500).json({
             message: 'Failed to activate device',
             error: error instanceof Error ? error.message : String(error)
@@ -98,9 +98,9 @@ const deactivateDevice = async (req, res) => {
         return res.status(400).json({ message: 'Device ID and admin user required' });
     try {
         await (0, db_1.transaction)(async (client) => {
-            await client.query('UPDATE device SET is_active = false, deactivated_by = $1, deactivated_at = NOW() WHERE device_id = $2', [adminUserId, deviceId]);
+            await client.query('UPDATE device SET is_active = false, updated_at = NOW() WHERE device_id = $1', [deviceId]);
         }, 'Failed to deactivate device');
-        console.log(formatLog('✓', `Device ${deviceId} deactivated by admin ${adminUserId}`));
+        logger_1.default.info(formatLog('✓', `Device ${deviceId} deactivated by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'Device deactivated successfully',
             device_id: deviceId,
@@ -108,7 +108,7 @@ const deactivateDevice = async (req, res) => {
         });
     }
     catch (error) {
-        console.error(formatLog('❌', 'Failed to deactivate device'));
+        logger_1.default.error(formatLog('❌', 'Failed to deactivate device'));
         return res.status(500).json({
             message: 'Failed to deactivate device',
             error: error instanceof Error ? error.message : String(error)
@@ -145,10 +145,32 @@ const getDeviceHealth = async (req, res) => {
     if (!deviceId)
         return res.status(400).json({ message: 'Device ID is required' });
     try {
-        const result = await (0, db_1.query)('SELECT device_id, serial_number, battery_level FROM device WHERE device_id = $1', [deviceId]);
+        const result = await (0, db_1.query)(`
+            SELECT 
+                d.device_id, 
+                d.serial_number, 
+                d.is_active,
+                b.battery_level,
+                b.timestamp as last_battery_update
+            FROM device d
+            LEFT JOIN battery_status b ON d.device_id = b.device_id
+            WHERE d.device_id = $1
+            ORDER BY b.timestamp DESC
+            LIMIT 1
+        `, [deviceId]);
         if (!result.rows.length)
             return res.status(404).json({ message: 'Device not found' });
-        return res.status(200).json({ message: 'Device health retrieved successfully', device: result.rows[0] });
+        const deviceData = result.rows[0];
+        return res.status(200).json({
+            message: 'Device health retrieved successfully',
+            device: {
+                device_id: deviceData.device_id,
+                serial_number: deviceData.serial_number,
+                status: deviceData.is_active ? 'ONLINE' : 'OFFLINE',
+                battery_level: deviceData.battery_level || 0,
+                last_updated: deviceData.last_battery_update || null
+            }
+        });
     }
     catch (error) {
         return res.status(500).json({

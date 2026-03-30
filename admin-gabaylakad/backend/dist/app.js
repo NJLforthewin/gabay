@@ -6,13 +6,21 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const dotenv_1 = __importDefault(require("dotenv"));
+const logger_1 = __importDefault(require("./utils/logger"));
 const db_1 = require("./utils/db");
+const initializeSchema_1 = require("./utils/initializeSchema");
 const adminRoutes_1 = __importDefault(require("./routes/adminRoutes"));
 dotenv_1.default.config();
 const app = (0, express_1.default)();
 const PORT = process.env.PORT || 5001;
 // Middleware
-app.use((0, cors_1.default)());
+const corsOptions = {
+    origin: process.env.FRONTEND_ORIGIN || 'http://localhost:3001',
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization']
+};
+app.use((0, cors_1.default)(corsOptions));
 app.use(express_1.default.json());
 // Health check endpoint (no auth required)
 app.get('/health', (req, res) => {
@@ -32,19 +40,22 @@ async function startServer() {
     try {
         // Initialize database connection pool
         await (0, db_1.initializeDatabase)();
-        console.log('✓ [admin] Database initialized');
+        logger_1.default.info('[admin] Database initialized');
+        // Initialize database schema (create missing tables)
+        await (0, initializeSchema_1.initializeDatabaseSchema)();
+        logger_1.default.info('[admin] Database schema verified');
         // Start Express server
         app.listen(PORT, () => {
-            console.log(`⚡ [admin] Server running on port ${PORT}`);
+            logger_1.default.info(`[admin] Server running on port ${PORT}`);
             const env = process.env.NODE_ENV || 'development';
             const baseUrl = env === 'production'
                 ? 'https://admin-backend-gabay.onrender.com'
                 : `http://localhost:${PORT}`;
-            console.log(`📋 [admin] Admin routes at ${baseUrl}/api/admin`);
+            logger_1.default.info(`[admin] Admin routes at ${baseUrl}/api/admin`);
         });
     }
     catch (error) {
-        console.error('❌ [admin] Failed to start server:', error);
+        logger_1.default.error('[admin] Failed to start server:', error);
         process.exit(1);
     }
 }

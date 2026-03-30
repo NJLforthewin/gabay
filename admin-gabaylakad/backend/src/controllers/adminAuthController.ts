@@ -1,12 +1,6 @@
 import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 
-// Hardcoded admin credentials (for now - can be moved to database later)
-const ADMIN_CREDENTIALS = {
-  username: 'admin',
-  password: 'admin123'
-};
-
 export const adminLogin = (req: Request, res: Response) => {
   const { username, password } = req.body;
 
@@ -15,8 +9,18 @@ export const adminLogin = (req: Request, res: Response) => {
     return res.status(400).json({ message: 'Username and password are required' });
   }
 
+  // Get admin credentials from environment variables
+  const ADMIN_USERNAME = process.env.ADMIN_USERNAME;
+  const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+
+  // Check if credentials are configured
+  if (!ADMIN_USERNAME || !ADMIN_PASSWORD) {
+    console.error('❌ [admin-auth] Admin credentials not configured in environment variables');
+    return res.status(500).json({ message: 'Server configuration error' });
+  }
+
   // Check credentials
-  if (username !== ADMIN_CREDENTIALS.username || password !== ADMIN_CREDENTIALS.password) {
+  if (username !== ADMIN_USERNAME || password !== ADMIN_PASSWORD) {
     return res.status(401).json({ message: 'Invalid credentials' });
   }
 
@@ -29,7 +33,7 @@ export const adminLogin = (req: Request, res: Response) => {
         userType: 'super_admin',
         isSystemAdmin: 1
       },
-      process.env.JWT_SECRET || '74a72d5ce25b42f476ffc131749119e3ba4a0640cbba03ad399e48e97a772a1b',
+      process.env.JWT_SECRET as string,
       { expiresIn: '24h' }
     );
 

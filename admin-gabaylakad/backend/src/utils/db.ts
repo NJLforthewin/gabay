@@ -1,5 +1,6 @@
 import { Pool, PoolClient, QueryResult } from 'pg';
 import dotenv from 'dotenv';
+import logger from './logger';
 
 dotenv.config();
 
@@ -31,10 +32,10 @@ export async function initializeDatabase() {
         client.release();
         
         isConnected = true;
-        console.log('✓ [admin] PostgreSQL database pool initialized successfully');
+        logger.info('✓ [admin] PostgreSQL database pool initialized successfully');
     } catch (error) {
         isConnected = false;
-        console.error('❌ [admin] Database connection failed:', error);
+        logger.error('❌ [admin] Database connection failed:', error);
         throw error;
     }
 }
@@ -47,7 +48,7 @@ export async function query(sql: string, values?: any[]): Promise<QueryResult> {
     try {
         return await pool.query(sql, values);
     } catch (error) {
-        console.error('❌ [admin] Query error:', error);
+        logger.error('❌ [admin] Query error:', error);
         throw error;
     }
 }
@@ -66,18 +67,18 @@ export async function transaction<T>(
     
     try {
         await client.query('BEGIN');
-        console.log(`📍 [admin-transaction] Transaction started`);
+        logger.info(`📍 [admin-transaction] Transaction started`);
         
         const result = await callback(client);
         
         await client.query('COMMIT');
-        console.log(`✓ [admin-transaction] Transaction committed`);
+        logger.info(`✓ [admin-transaction] Transaction committed`);
         return result;
     } catch (error) {
         const rollbackError = error instanceof Error ? error.message : String(error);
         try {
             await client.query('ROLLBACK');
-            console.error(`⚠️ [admin-transaction] Rolled back due to: ${rollbackError}`);
+            logger.error(`⚠️ [admin-transaction] Rolled back due to: ${rollbackError}`);
         } catch (rbError) {
             console.warn(`⚠️ [admin-transaction] Rollback error:`, rbError instanceof Error ? rbError.message : String(rbError));
         }
@@ -96,7 +97,7 @@ export async function getDeviceDetails(deviceId: string | number): Promise<any |
         const result = await query('SELECT * FROM device WHERE device_id = $1', [deviceId]);
         return result.rows.length > 0 ? result.rows[0] : null;
     } catch (error) {
-        console.error('[admin-db] Failed to get device details:', error);
+        logger.error('[admin-db] Failed to get device details:', error);
         return null;
     }
 }
@@ -106,7 +107,7 @@ export async function getUserDetails(userId: string | number): Promise<any | nul
         const result = await query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
         return result.rows.length > 0 ? result.rows[0] : null;
     } catch (error) {
-        console.error('[admin-db] Failed to get user details:', error);
+        logger.error('[admin-db] Failed to get user details:', error);
         return null;
     }
 }
@@ -116,7 +117,7 @@ export async function getDeviceActiveUsers(deviceId: string | number): Promise<a
         const result = await query('SELECT user_id, email, name, is_verified FROM "user" WHERE device_id = $1 AND is_verified = true', [deviceId]);
         return result.rows;
     } catch (error) {
-        console.error('[admin-db] Failed to get device active users:', error);
+        logger.error('[admin-db] Failed to get device active users:', error);
         return [];
     }
 }
@@ -134,7 +135,7 @@ export async function isDeviceInUse(deviceId: string | number, excludeUserId?: n
         const result = await query(sql, params);
         return result.rows[0]?.count > 0;
     } catch (error) {
-        console.error('[admin-db] Failed to check device usage:', error);
+        logger.error('[admin-db] Failed to check device usage:', error);
         return false;
     }
 }

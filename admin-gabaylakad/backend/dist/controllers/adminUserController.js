@@ -1,6 +1,10 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.permanentlyDeleteUser = exports.restoreUser = exports.deleteUser = exports.activateUser = exports.deactivateUser = exports.getUserStats = exports.demoteFromAdmin = exports.promoteToAdmin = exports.verifyUser = exports.getUserDetails = exports.listUsers = void 0;
+const logger_1 = __importDefault(require("../utils/logger"));
 const db_1 = require("../utils/db");
 const adminValidators_1 = require("../utils/adminValidators");
 const adminAuditLogger_1 = require("../utils/adminAuditLogger");
@@ -38,6 +42,9 @@ const listUsers = async (req, res) => {
                 u.deleted_at,
                 u.restore_by,
                 u.deleted_by,
+                u.blind_full_name,
+                u.blind_age,
+                u.blind_phone_number,
                 d.device_id,
                 d.serial_number,
                 d.is_active as device_active
@@ -46,7 +53,7 @@ const listUsers = async (req, res) => {
             ORDER BY u.created_at DESC
         `);
         const users = result.rows;
-        console.log(formatLog('📋', `Listed ${users.length || 0} users`));
+        logger_1.default.info(formatLog('📋', `Listed ${users.length || 0} users`));
         return res.status(200).json({
             message: 'Users retrieved successfully',
             count: users.length || 0,
@@ -95,7 +102,7 @@ const getUserDetails = async (req, res) => {
             ORDER BY timestamp DESC 
             LIMIT 5
         `, [user.device_id]);
-        console.log(formatLog('✓', `User details retrieved for user ${userId}`));
+        logger_1.default.info(formatLog('✓', `User details retrieved for user ${userId}`));
         return res.status(200).json({
             message: 'User details retrieved successfully',
             user: {
@@ -105,7 +112,7 @@ const getUserDetails = async (req, res) => {
         });
     }
     catch (error) {
-        console.error(formatLog('❌', 'Failed to get user details'));
+        logger_1.default.error(formatLog('❌', 'Failed to get user details'));
         return res.status(500).json({
             message: 'Failed to retrieve user details',
             error: error instanceof Error ? error.message : String(error)
@@ -127,7 +134,7 @@ const verifyUser = async (req, res) => {
         // Validate user verification preconditions
         const validation = await (0, adminValidators_1.validateUserVerification)(userId);
         if (!validation.valid) {
-            console.log(formatLog('⚠️', `Verification blocked: ${validation.error}`));
+            logger_1.default.warn(formatLog('⚠️', `Verification blocked: ${validation.error}`));
             await (0, adminAuditLogger_1.logAdminActionFailure)(adminUserId, 'USER_VERIFY', 'user', Number(userId), validation.error || 'Unknown error', { userId });
             return res.status(400).json({
                 message: validation.error,
@@ -139,12 +146,12 @@ const verifyUser = async (req, res) => {
             const userResult = await conn.query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
             const user = userResult.rows[0];
             // Update user verification status
-            await conn.query('UPDATE "user" SET is_verified = true, verified_at = NOW() WHERE user_id = $1', [userId]);
+            await conn.query('UPDATE "user" SET is_verified = true WHERE user_id = $1', [userId]);
             return { user, device: validation.data?.device };
         }, 'Failed to verify user');
         // Log the successful verification with impact details
         await (0, adminAuditLogger_1.logUserVerification)(adminUserId, Number(userId), result.user, result.device);
-        console.log(formatLog('✓', `User ${userId} verified by admin ${adminUserId}`));
+        logger_1.default.info(formatLog('✓', `User ${userId} verified by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'User verified successfully',
             user: {
@@ -181,7 +188,7 @@ const promoteToAdmin = async (req, res) => {
         // Validate promotion preconditions
         const validation = await (0, adminValidators_1.validateUserPromotion)(userId);
         if (!validation.valid) {
-            console.log(formatLog('⚠️', `Promotion blocked: ${validation.error}`));
+            logger_1.default.warn(formatLog('⚠️', `Promotion blocked: ${validation.error}`));
             await (0, adminAuditLogger_1.logAdminActionFailure)(adminUserId, 'USER_PROMOTE_ADMIN', 'user', Number(userId), validation.error || 'Unknown error', { userId });
             return res.status(400).json({
                 message: validation.error,
@@ -193,12 +200,12 @@ const promoteToAdmin = async (req, res) => {
             const userResult = await conn.query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
             const user = userResult.rows[0];
             // Update user to super admin
-            await conn.query('UPDATE "user" SET user_type = $1, is_system_admin = true, promoted_to_admin_at = NOW(), promoted_by = $2 WHERE user_id = $3', ['super_admin', adminUserId, userId]);
+            await conn.query('UPDATE "user" SET user_type = $1, is_system_admin = true WHERE user_id = $2', ['super_admin', userId]);
             return { user };
         }, 'Failed to promote user to admin');
         // Log the successful promotion
         await (0, adminAuditLogger_1.logUserPromotion)(adminUserId, Number(userId), result.user);
-        console.log(formatLog('✓', `User ${userId} promoted to admin by ${adminUserId}`));
+        logger_1.default.info(formatLog('✓', `User ${userId} promoted to admin by ${adminUserId}`));
         return res.status(200).json({
             message: 'User promoted to super admin successfully',
             user: {
@@ -235,7 +242,7 @@ const demoteFromAdmin = async (req, res) => {
         // Validate demotion preconditions
         const validation = await (0, adminValidators_1.validateUserDemotion)(userId, adminUserId);
         if (!validation.valid) {
-            console.log(formatLog('⚠️', `Demotion blocked: ${validation.error}`));
+            logger_1.default.warn(formatLog('⚠️', `Demotion blocked: ${validation.error}`));
             await (0, adminAuditLogger_1.logAdminActionFailure)(adminUserId, 'USER_DEMOTE_ADMIN', 'user', Number(userId), validation.error || 'Unknown error', { userId });
             return res.status(400).json({
                 message: validation.error,
@@ -247,12 +254,12 @@ const demoteFromAdmin = async (req, res) => {
             const userResult = await conn.query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
             const user = userResult.rows[0];
             // Update user to caregiver
-            await conn.query('UPDATE "user" SET user_type = $1, is_system_admin = false, demoted_from_admin_at = NOW(), demoted_by = $2 WHERE user_id = $3', ['caregiver', adminUserId, userId]);
+            await conn.query('UPDATE "user" SET user_type = $1, is_system_admin = false WHERE user_id = $2', ['caregiver', userId]);
             return { user };
         }, 'Failed to demote user from admin');
         // Log the successful demotion
         await (0, adminAuditLogger_1.logUserDemotion)(adminUserId, Number(userId), result.user);
-        console.log(formatLog('✓', `User ${userId} demoted from admin by ${adminUserId}`));
+        logger_1.default.info(formatLog('✓', `User ${userId} demoted from admin by ${adminUserId}`));
         return res.status(200).json({
             message: 'User demoted successfully',
             user: {
@@ -291,7 +298,7 @@ const getUserStats = async (req, res) => {
             FROM "user" 
         `);
         const stats = result.rows;
-        console.log(formatLog('📊', 'User statistics retrieved'));
+        logger_1.default.info(formatLog('📊', 'User statistics retrieved'));
         return res.status(200).json({
             message: 'User statistics retrieved successfully',
             stats: stats[0] || {
@@ -333,7 +340,7 @@ const deactivateUser = async (req, res) => {
             await conn.query('UPDATE "user" SET is_active = false WHERE user_id = $1', [userId]);
             return user;
         }, 'Failed to deactivate user');
-        console.log(formatLog('✓', `User ${userId} deactivated by admin ${adminUserId}`));
+        logger_1.default.info(formatLog('✓', `User ${userId} deactivated by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'User deactivated successfully',
             user: {
@@ -374,7 +381,7 @@ const activateUser = async (req, res) => {
             await conn.query('UPDATE "user" SET is_active = true WHERE user_id = $1', [userId]);
             return user;
         }, 'Failed to activate user');
-        console.log(formatLog('✓', `User ${userId} activated by admin ${adminUserId}`));
+        logger_1.default.info(formatLog('✓', `User ${userId} activated by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'User activated successfully',
             user: {
@@ -426,7 +433,7 @@ const deleteUser = async (req, res) => {
             await conn.query('UPDATE "user" SET deleted_at = NOW(), restore_by = $1, deleted_by = $2 WHERE user_id = $3', [restoreDeadline, adminUserId, userId]);
             return { user, restoreDeadline };
         }, 'Failed to delete user');
-        console.log(formatLog('✓', `User ${userId} deleted by admin ${adminUserId}. Restore deadline: ${result.restoreDeadline}`));
+        logger_1.default.info(formatLog('✓', `User ${userId} deleted by admin ${adminUserId}. Restore deadline: ${result.restoreDeadline}`));
         return res.status(200).json({
             message: 'User account marked for deletion',
             user: {
@@ -479,7 +486,7 @@ const restoreUser = async (req, res) => {
             await conn.query('UPDATE "user" SET deleted_at = NULL, restore_by = NULL, deleted_by = NULL WHERE user_id = $1', [userId]);
             return user;
         }, 'Failed to restore user');
-        console.log(formatLog('✓', `User ${userId} restored by admin ${adminUserId}`));
+        logger_1.default.info(formatLog('✓', `User ${userId} restored by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'User account restored successfully',
             user: {
@@ -531,7 +538,7 @@ const permanentlyDeleteUser = async (req, res) => {
             await conn.query('DELETE FROM "user" WHERE user_id = $1', [userId]);
             return user;
         }, 'Failed to permanently delete user');
-        console.log(formatLog('🔥', `User ${userId} PERMANENTLY DELETED by admin ${adminUserId}`));
+        logger_1.default.info(formatLog('🔥', `User ${userId} PERMANENTLY DELETED by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'User account permanently deleted',
             deleted_user: {

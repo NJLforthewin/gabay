@@ -52,6 +52,13 @@ router.post('/auth', async (req: Request, res: Response) => {
         const device = (deviceRows as any[])[0];
         const userId = device.user_id || device_id; // Use user_id if available, otherwise use device_id as fallback
 
+        // Get JWT secret from environment
+        const jwtSecret = process.env.JWT_SECRET;
+        if (!jwtSecret) {
+            console.error('[DEVICE-AUTH] ❌ JWT_SECRET not configured');
+            return res.status(500).json({ error: 'Server configuration error' });
+        }
+
         // Generate JWT token for device (24 hour validity)
         const token = jwt.sign(
             { 
@@ -60,7 +67,7 @@ router.post('/auth', async (req: Request, res: Response) => {
                 serial_number: serial_number,
                 type: 'device'
             },
-            process.env.JWT_SECRET || 'your-secret-key',
+            jwtSecret,
             { expiresIn: '24h' }
         );
 

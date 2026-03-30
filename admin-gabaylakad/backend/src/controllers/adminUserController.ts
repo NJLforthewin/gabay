@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import logger from '../utils/logger';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { query, transaction, getUserDetails as getDbUserDetails } from '../utils/db';
 import { 
@@ -49,6 +50,9 @@ export const listUsers = async (req: AuthRequest, res: Response) => {
                 u.deleted_at,
                 u.restore_by,
                 u.deleted_by,
+                u.blind_full_name,
+                u.blind_age,
+                u.blind_phone_number,
                 d.device_id,
                 d.serial_number,
                 d.is_active as device_active
@@ -58,7 +62,7 @@ export const listUsers = async (req: AuthRequest, res: Response) => {
         `);
 
         const users = result.rows;
-        console.log(formatLog('📋', `Listed ${users.length || 0} users`));
+        logger.info(formatLog('📋', `Listed ${users.length || 0} users`));
         return res.status(200).json({
             message: 'Users retrieved successfully',
             count: users.length || 0,
@@ -112,7 +116,7 @@ export const getUserDetails = async (req: AuthRequest, res: Response) => {
             LIMIT 5
         `, [user.device_id]);
 
-        console.log(formatLog('✓', `User details retrieved for user ${userId}`));
+        logger.info(formatLog('✓', `User details retrieved for user ${userId}`));
         return res.status(200).json({
             message: 'User details retrieved successfully',
             user: {
@@ -121,7 +125,7 @@ export const getUserDetails = async (req: AuthRequest, res: Response) => {
             }
         });
     } catch (error) {
-        console.error(formatLog('❌', 'Failed to get user details'));
+        logger.error(formatLog('❌', 'Failed to get user details'));
         return res.status(500).json({
             message: 'Failed to retrieve user details',
             error: error instanceof Error ? error.message : String(error)
@@ -145,7 +149,7 @@ export const verifyUser = async (req: AuthRequest, res: Response) => {
         // Validate user verification preconditions
         const validation = await validateUserVerification(userId);
         if (!validation.valid) {
-            console.log(formatLog('⚠️', `Verification blocked: ${validation.error}`));
+            logger.warn(formatLog('⚠️', `Verification blocked: ${validation.error}`));
             await logAdminActionFailure(adminUserId, 'USER_VERIFY', 'user', Number(userId), validation.error || 'Unknown error', { userId });
             return res.status(400).json({ 
                 message: validation.error,
@@ -159,7 +163,7 @@ export const verifyUser = async (req: AuthRequest, res: Response) => {
             const user = (userResult.rows as any[])[0];
 
             // Update user verification status
-            await conn.query('UPDATE "user" SET is_verified = true, verified_at = NOW() WHERE user_id = $1', [userId]);
+            await conn.query('UPDATE "user" SET is_verified = true WHERE user_id = $1', [userId]);
 
             return { user, device: validation.data?.device };
         }, 'Failed to verify user');
@@ -167,7 +171,7 @@ export const verifyUser = async (req: AuthRequest, res: Response) => {
         // Log the successful verification with impact details
         await logUserVerification(adminUserId, Number(userId), result.user, result.device);
 
-        console.log(formatLog('✓', `User ${userId} verified by admin ${adminUserId}`));
+        logger.info(formatLog('✓', `User ${userId} verified by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'User verified successfully',
             user: {
@@ -205,7 +209,7 @@ export const promoteToAdmin = async (req: AuthRequest, res: Response) => {
         // Validate promotion preconditions
         const validation = await validateUserPromotion(userId);
         if (!validation.valid) {
-            console.log(formatLog('⚠️', `Promotion blocked: ${validation.error}`));
+            logger.warn(formatLog('⚠️', `Promotion blocked: ${validation.error}`));
             await logAdminActionFailure(adminUserId, 'USER_PROMOTE_ADMIN', 'user', Number(userId), validation.error || 'Unknown error', { userId });
             return res.status(400).json({ 
                 message: validation.error,
@@ -220,8 +224,8 @@ export const promoteToAdmin = async (req: AuthRequest, res: Response) => {
 
             // Update user to super admin
             await conn.query(
-                'UPDATE "user" SET user_type = $1, is_system_admin = true, promoted_to_admin_at = NOW(), promoted_by = $2 WHERE user_id = $3',
-                ['super_admin', adminUserId, userId]
+                'UPDATE "user" SET user_type = $1, is_system_admin = true WHERE user_id = $2',
+                ['super_admin', userId]
             );
 
             return { user };
@@ -230,7 +234,7 @@ export const promoteToAdmin = async (req: AuthRequest, res: Response) => {
         // Log the successful promotion
         await logUserPromotion(adminUserId, Number(userId), result.user);
 
-        console.log(formatLog('✓', `User ${userId} promoted to admin by ${adminUserId}`));
+        logger.info(formatLog('✓', `User ${userId} promoted to admin by ${adminUserId}`));
         return res.status(200).json({
             message: 'User promoted to super admin successfully',
             user: {
@@ -268,7 +272,7 @@ export const demoteFromAdmin = async (req: AuthRequest, res: Response) => {
         // Validate demotion preconditions
         const validation = await validateUserDemotion(userId, adminUserId);
         if (!validation.valid) {
-            console.log(formatLog('⚠️', `Demotion blocked: ${validation.error}`));
+            logger.warn(formatLog('⚠️', `Demotion blocked: ${validation.error}`));
             await logAdminActionFailure(adminUserId, 'USER_DEMOTE_ADMIN', 'user', Number(userId), validation.error || 'Unknown error', { userId });
             return res.status(400).json({ 
                 message: validation.error,
@@ -283,8 +287,8 @@ export const demoteFromAdmin = async (req: AuthRequest, res: Response) => {
 
             // Update user to caregiver
             await conn.query(
-                'UPDATE "user" SET user_type = $1, is_system_admin = false, demoted_from_admin_at = NOW(), demoted_by = $2 WHERE user_id = $3',
-                ['caregiver', adminUserId, userId]
+                'UPDATE "user" SET user_type = $1, is_system_admin = false WHERE user_id = $2',
+                ['caregiver', userId]
             );
 
             return { user };
@@ -293,7 +297,7 @@ export const demoteFromAdmin = async (req: AuthRequest, res: Response) => {
         // Log the successful demotion
         await logUserDemotion(adminUserId, Number(userId), result.user);
 
-        console.log(formatLog('✓', `User ${userId} demoted from admin by ${adminUserId}`));
+        logger.info(formatLog('✓', `User ${userId} demoted from admin by ${adminUserId}`));
         return res.status(200).json({
             message: 'User demoted successfully',
             user: {
@@ -332,7 +336,7 @@ export const getUserStats = async (req: AuthRequest, res: Response) => {
         `);
 
         const stats = result.rows;
-        console.log(formatLog('📊', 'User statistics retrieved'));
+        logger.info(formatLog('📊', 'User statistics retrieved'));
         return res.status(200).json({
             message: 'User statistics retrieved successfully',
             stats: stats[0] || {
@@ -379,7 +383,7 @@ export const deactivateUser = async (req: AuthRequest, res: Response) => {
             return user;
         }, 'Failed to deactivate user');
 
-        console.log(formatLog('✓', `User ${userId} deactivated by admin ${adminUserId}`));
+        logger.info(formatLog('✓', `User ${userId} deactivated by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'User deactivated successfully',
             user: {
@@ -425,7 +429,7 @@ export const activateUser = async (req: AuthRequest, res: Response) => {
             return user;
         }, 'Failed to activate user');
 
-        console.log(formatLog('✓', `User ${userId} activated by admin ${adminUserId}`));
+        logger.info(formatLog('✓', `User ${userId} activated by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'User activated successfully',
             user: {
@@ -488,7 +492,7 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
             return { user, restoreDeadline };
         }, 'Failed to delete user');
 
-        console.log(formatLog('✓', `User ${userId} deleted by admin ${adminUserId}. Restore deadline: ${result.restoreDeadline}`));
+        logger.info(formatLog('✓', `User ${userId} deleted by admin ${adminUserId}. Restore deadline: ${result.restoreDeadline}`));
         return res.status(200).json({
             message: 'User account marked for deletion',
             user: {
@@ -551,7 +555,7 @@ export const restoreUser = async (req: AuthRequest, res: Response) => {
             return user;
         }, 'Failed to restore user');
 
-        console.log(formatLog('✓', `User ${userId} restored by admin ${adminUserId}`));
+        logger.info(formatLog('✓', `User ${userId} restored by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'User account restored successfully',
             user: {
@@ -610,7 +614,7 @@ export const permanentlyDeleteUser = async (req: AuthRequest, res: Response) => 
             return user;
         }, 'Failed to permanently delete user');
 
-        console.log(formatLog('🔥', `User ${userId} PERMANENTLY DELETED by admin ${adminUserId}`));
+        logger.info(formatLog('🔥', `User ${userId} PERMANENTLY DELETED by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'User account permanently deleted',
             deleted_user: {

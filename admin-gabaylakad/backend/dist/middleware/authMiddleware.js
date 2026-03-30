@@ -13,8 +13,14 @@ const authenticateToken = (req, res, next) => {
         console.log(`❌ [auth] No token provided for ${req.method} ${req.path}`);
         return res.status(401).json({ message: 'No token provided' });
     }
+    // Verify JWT_SECRET is configured
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret) {
+        console.error('❌ [auth] JWT_SECRET not configured in environment variables');
+        return res.status(500).json({ message: 'Server configuration error' });
+    }
     try {
-        const decoded = jsonwebtoken_1.default.verify(token, process.env.JWT_SECRET || 'your_secret_key');
+        const decoded = jsonwebtoken_1.default.verify(token, jwtSecret);
         req.user = {
             userId: decoded.userId,
             email: decoded.email,

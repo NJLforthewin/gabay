@@ -1,14 +1,11 @@
 ﻿import { Request, Response } from 'express';
+import logger from '../utils/logger';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { query, transaction } from '../utils/db';
 import { PoolClient } from 'pg';
 
 const formatLog = (emoji: string, message: string): string => {
-    const now = new Date().toLocaleString('en-US', {
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-    });
-    return `${now} [INFO]: ${emoji} [server]: ${message}`;
+    return `${emoji} [server]: ${message}`;
 };
 
 /**
@@ -18,14 +15,14 @@ const formatLog = (emoji: string, message: string): string => {
 export const listDevices = async (req: AuthRequest, res: Response) => {
     try {
         const result = await query('SELECT * FROM device ORDER BY created_at DESC');
-        console.log(formatLog('📋', `Listed ${result.rows.length} devices`));
+        logger.info(formatLog('📋', `Listed ${result.rows.length} devices`));
         return res.status(200).json({
             message: 'Devices retrieved successfully',
             count: result.rows.length,
             devices: result.rows
         });
     } catch (error) {
-        console.error(formatLog('❌', 'Failed to list devices'));
+        logger.error(formatLog('❌', 'Failed to list devices'));
         return res.status(500).json({
             message: 'Failed to retrieve devices',
             error: error instanceof Error ? error.message : String(error)
@@ -49,7 +46,7 @@ export const getDeviceStatus = async (req: AuthRequest, res: Response) => {
             device: result.rows[0]
         });
     } catch (error) {
-        console.error(formatLog('❌', 'Failed to get device status'));
+        logger.error(formatLog('❌', 'Failed to get device status'));
         return res.status(500).json({
             message: 'Failed to retrieve device status',
             error: error instanceof Error ? error.message : String(error)
@@ -69,19 +66,19 @@ export const activateDevice = async (req: AuthRequest, res: Response) => {
     try {
         await transaction(async (client: PoolClient) => {
             await client.query(
-                'UPDATE device SET is_active = true, activated_by = $1, activated_at = NOW() WHERE device_id = $2',
-                [adminUserId, deviceId]
+                'UPDATE device SET is_active = true, updated_at = NOW() WHERE device_id = $1',
+                [deviceId]
             );
         }, 'Failed to activate device');
 
-        console.log(formatLog('✓', `Device ${deviceId} activated by admin ${adminUserId}`));
+        logger.info(formatLog('✓', `Device ${deviceId} activated by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'Device activated successfully',
             device_id: deviceId,
             is_active: true
         });
     } catch (error) {
-        console.error(formatLog('❌', 'Failed to activate device'));
+        logger.error(formatLog('❌', 'Failed to activate device'));
         return res.status(500).json({
             message: 'Failed to activate device',
             error: error instanceof Error ? error.message : String(error)
@@ -101,19 +98,19 @@ export const deactivateDevice = async (req: AuthRequest, res: Response) => {
     try {
         await transaction(async (client: PoolClient) => {
             await client.query(
-                'UPDATE device SET is_active = false, deactivated_by = $1, deactivated_at = NOW() WHERE device_id = $2',
-                [adminUserId, deviceId]
+                'UPDATE device SET is_active = false, updated_at = NOW() WHERE device_id = $1',
+                [deviceId]
             );
         }, 'Failed to deactivate device');
 
-        console.log(formatLog('✓', `Device ${deviceId} deactivated by admin ${adminUserId}`));
+        logger.info(formatLog('✓', `Device ${deviceId} deactivated by admin ${adminUserId}`));
         return res.status(200).json({
             message: 'Device deactivated successfully',
             device_id: deviceId,
             is_active: false
         });
     } catch (error) {
-        console.error(formatLog('❌', 'Failed to deactivate device'));
+        logger.error(formatLog('❌', 'Failed to deactivate device'));
         return res.status(500).json({
             message: 'Failed to deactivate device',
             error: error instanceof Error ? error.message : String(error)
@@ -150,9 +147,33 @@ export const getDeviceHealth = async (req: AuthRequest, res: Response) => {
     const { deviceId } = req.params;
     if (!deviceId) return res.status(400).json({ message: 'Device ID is required' });
     try {
-        const result = await query('SELECT device_id, serial_number, battery_level FROM device WHERE device_id = $1', [deviceId]);
+        const result = await query(`
+            SELECT 
+                d.device_id, 
+                d.serial_number, 
+                d.is_active,
+                b.battery_level,
+                b.timestamp as last_battery_update
+            FROM device d
+            LEFT JOIN battery_status b ON d.device_id = b.device_id
+            WHERE d.device_id = $1
+            ORDER BY b.timestamp DESC
+            LIMIT 1
+        `, [deviceId]);
+        
         if (!result.rows.length) return res.status(404).json({ message: 'Device not found' });
-        return res.status(200).json({ message: 'Device health retrieved successfully', device: result.rows[0] });
+        
+        const deviceData = result.rows[0];
+        return res.status(200).json({ 
+            message: 'Device health retrieved successfully', 
+            device: {
+                device_id: deviceData.device_id,
+                serial_number: deviceData.serial_number,
+                status: deviceData.is_active ? 'ONLINE' : 'OFFLINE',
+                battery_level: deviceData.battery_level || 0,
+                last_updated: deviceData.last_battery_update || null
+            }
+        });
     } catch (error) {
         return res.status(500).json({
             message: 'Failed to retrieve device health',

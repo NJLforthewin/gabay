@@ -102,8 +102,8 @@ const UserManagementPage: React.FC = () => {
   // Separate users by status (ACTIVE and DEACTIVATED only)
   // For ARCHIVED users, see /admin/archived-users page
   const adminUsers = users.filter(u => u.user_type === 'super_admin');
-  const activeUsers = users.filter(u => u.user_type !== 'super_admin' && u.is_active === 1 && u.deleted_at === null);
-  const deactivatedUsers = users.filter(u => u.user_type !== 'super_admin' && u.is_active === 0 && u.deleted_at === null);
+  const activeUsers = users.filter(u => u.user_type !== 'super_admin' && u.is_active === true && u.deleted_at === null);
+  const deactivatedUsers = users.filter(u => u.user_type !== 'super_admin' && u.is_active === false && u.deleted_at === null);
 
   return (
     <div style={styles.container}>

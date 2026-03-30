@@ -7,7 +7,11 @@ export type AuthRequest = Request & {
     user?: any;
 };
 
-const secretKey = process.env.JWT_SECRET || "your_secret_key";
+// Verify JWT_SECRET is configured at startup
+const secretKey = process.env.JWT_SECRET;
+if (!secretKey) {
+    console.error('❌ [auth] JWT_SECRET not configured in environment variables - authentication will fail');
+}
 
 export const authenticateToken = async (
     req: AuthRequest,
@@ -49,6 +53,11 @@ export const authenticateToken = async (
         return res.status(500).json({
             message: "Internal server error",
         });
+    }
+
+    // Ensure JWT_SECRET is configured
+    if (!secretKey) {
+        return res.status(500).json({ message: "Internal server error: Server not properly configured" });
     }
 
     jwt.verify(token, secretKey, async (err: any, user: any) => {

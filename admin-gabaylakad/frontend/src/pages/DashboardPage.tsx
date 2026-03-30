@@ -32,8 +32,8 @@ const DashboardPage: React.FC = () => {
         users: usersRes.data?.stats || {},
         overview: {
           total_devices: deviceList.length || 0,
-          active_devices: deviceList.filter((d: any) => d.is_active?.data?.[0]).length || 0,
-          inactive_devices: deviceList.filter((d: any) => !d.is_active?.data?.[0]).length || 0,
+          active_devices: deviceList.filter((d: any) => d.is_active === true).length || 0,
+          inactive_devices: deviceList.filter((d: any) => d.is_active === false).length || 0,
           total_users: usersRes.data?.stats?.total_users || 0,
           verified_users: usersRes.data?.stats?.verified_count || 0,
           admin_users: usersRes.data?.stats?.admin_count || 0,
@@ -55,7 +55,7 @@ const DashboardPage: React.FC = () => {
     }
   }, [token]);
 
-  // Search handler - search by device serial, user name, email, phone, caregiver info
+  // Search handler - search by device serial number and ID
   useEffect(() => {
     if (!searchQuery.trim()) {
       setFilteredDevices(devices);
@@ -65,13 +65,8 @@ const DashboardPage: React.FC = () => {
     const query = searchQuery.toLowerCase();
     const filtered = devices.filter((device: any) => {
       const serialMatch = device.serial_number?.toLowerCase().includes(query);
-      const userMatch = device.user_name?.toLowerCase().includes(query);
-      const emailMatch = device.email?.toLowerCase().includes(query);
-      const phoneMatch = device.phone_number?.toLowerCase().includes(query);
-      const caregiverMatch = device.caregiver_name?.toLowerCase().includes(query) ||
-                             device.caregiver_phone?.toLowerCase().includes(query);
-      
-      return serialMatch || userMatch || emailMatch || phoneMatch || caregiverMatch;
+      const idMatch = device.device_id?.toString().includes(query);
+      return serialMatch || idMatch;
     });
 
     setFilteredDevices(filtered);
@@ -174,10 +169,8 @@ const DashboardPage: React.FC = () => {
               <table style={styles.deviceTable}>
                 <thead>
                   <tr>
+                    <th style={styles.th}>DEVICE_ID</th>
                     <th style={styles.th}>SERIAL</th>
-                    <th style={styles.th}>USER</th>
-                    <th style={styles.th}>EMAIL</th>
-                    <th style={styles.th}>PHONE</th>
                     <th style={styles.th}>STATUS</th>
                     <th style={styles.th}>ACTION</th>
                   </tr>
@@ -185,12 +178,10 @@ const DashboardPage: React.FC = () => {
                 <tbody>
                   {filteredDevices.map((device: any, idx: number) => (
                     <tr key={idx}>
+                      <td style={styles.td}>{device.device_id}</td>
                       <td style={styles.td}>{device.serial_number}</td>
-                      <td style={styles.td}>{device.user_name || 'N/A'}</td>
-                      <td style={styles.td}>{device.email || 'N/A'}</td>
-                      <td style={styles.td}>{device.phone_number || 'N/A'}</td>
                       <td style={styles.td}>
-                        {device.is_active?.data?.[0] ? (
+                        {device.is_active === true ? (
                           <span style={{ color: 'green' }}>ACTIVE</span>
                         ) : (
                           <span style={{ color: 'red' }}>OFFLINE</span>
