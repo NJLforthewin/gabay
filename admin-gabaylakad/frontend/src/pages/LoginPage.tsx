@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { authApi } from '../services/api';
 
 const LoginPage: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -19,9 +19,8 @@ const LoginPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // Call the admin backend login endpoint
-      const loginUrl = import.meta.env.VITE_API_LOGIN_URL || 'http://localhost:5001/api/admin/login';
-      const response = await axios.post(loginUrl, {
+      // Use the pre-configured API client
+      const response = await authApi.login({
         username,
         password
       });
