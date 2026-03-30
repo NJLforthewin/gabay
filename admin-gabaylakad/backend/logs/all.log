@@ -98,3 +98,125 @@
 2026-03-30 18:34:07:347 info: [admin] Database schema verified
 2026-03-30 18:34:07:347 info: [admin] Server running on port 6969
 2026-03-30 18:34:07:347 info: [admin] Admin routes at http://localhost:6969/api/admin
+2026-03-30 19:02:10:210 info: ✓ [admin] PostgreSQL database pool initialized successfully
+2026-03-30 19:02:10:210 info: [admin] Database initialized
+2026-03-30 19:02:10:210 debug: 🔧 Initializing database schema...
+
+2026-03-30 19:02:10:210 debug:   ℹ️  admin_audit_log already exists
+
+2026-03-30 19:02:10:210 debug:   ℹ️  device_health already exists
+
+2026-03-30 19:02:10:210 debug:   ℹ️  device_alerts already exists
+
+2026-03-30 19:02:11:211 debug: 🎯 Schema Verification:
+2026-03-30 19:02:11:211 debug:   ✓ device
+2026-03-30 19:02:11:211 debug:   ✓ user
+2026-03-30 19:02:11:211 debug:   ✓ activity_log
+2026-03-30 19:02:11:211 debug:   ✓ battery_status
+2026-03-30 19:02:11:211 debug:   ✓ admin_audit_log
+2026-03-30 19:02:11:211 debug:   ✓ device_health
+2026-03-30 19:02:11:211 debug:   ✓ device_alerts
+2026-03-30 19:02:11:211 debug:   ✓ sensor_log
+2026-03-30 19:02:11:211 debug:   ✓ night_reflector_status
+2026-03-30 19:02:11:211 debug:   ✓ location_log
+2026-03-30 19:02:11:211 debug:   ✓ alert
+2026-03-30 19:02:11:211 debug: 
+✨ All required tables are present!
+
+2026-03-30 19:02:11:211 info: [admin] Database schema verified
+2026-03-30 19:02:11:211 info: [admin] Server running on port 6969
+2026-03-30 19:02:11:211 info: [admin] Admin routes at http://localhost:6969/api/admin
+2026-03-30 19:02:18:218 info: 03/30/2026, 19:02:18 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:02:18:218 info: 03/30/2026, 19:02:18 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:02:27:227 info: 03/30/2026, 19:02:27 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:02:27:227 info: 03/30/2026, 19:02:27 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:02:56:256 info: 03/30/2026, 19:02:56 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:02:56:256 info: 03/30/2026, 19:02:56 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:02:58:258 info: 03/30/2026, 19:02:58 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:02:58:258 info: 03/30/2026, 19:02:58 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:02:59:259 info: 03/30/2026, 19:02:59 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:02:59:259 info: 03/30/2026, 19:02:59 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:02:59:259 info: 03/30/2026, 19:02:59 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:02:59:259 info: 03/30/2026, 19:02:59 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:03:01:31 info: 03/30/2026, 19:03:01 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:03:01:31 info: 03/30/2026, 19:03:01 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:03:05:35 info: 📋 [server]: Listed 50 devices
+2026-03-30 19:03:05:35 info: 📋 [server]: Listed 50 devices
+2026-03-30 19:03:06:36 info: 03/30/2026, 19:03:06 [INFO]: 📊 [server]: User statistics retrieved
+2026-03-30 19:03:06:36 info: 03/30/2026, 19:03:06 [INFO]: 📊 [server]: User statistics retrieved
+2026-03-30 19:03:08:38 info: 03/30/2026, 19:03:08 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:03:08:38 info: 03/30/2026, 19:03:08 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:04:31:431 info: ✓ [admin] PostgreSQL database pool initialized successfully
+2026-03-30 19:04:31:431 info: [admin] Database initialized
+2026-03-30 19:04:31:431 debug: 🔧 Initializing database schema...
+
+2026-03-30 19:04:31:431 debug:   ℹ️  admin_audit_log already exists
+
+2026-03-30 19:04:31:431 debug:   ℹ️  device_health already exists
+
+2026-03-30 19:04:31:431 debug:   ℹ️  device_alerts already exists
+
+2026-03-30 19:04:31:431 debug: 🎯 Schema Verification:
+2026-03-30 19:04:31:431 debug:   ✓ device
+2026-03-30 19:04:31:431 debug:   ✓ user
+2026-03-30 19:04:31:431 debug:   ✓ activity_log
+2026-03-30 19:04:31:431 debug:   ✓ battery_status
+2026-03-30 19:04:31:431 debug:   ✓ admin_audit_log
+2026-03-30 19:04:31:431 debug:   ✓ device_health
+2026-03-30 19:04:31:431 debug:   ✓ device_alerts
+2026-03-30 19:04:31:431 debug:   ✓ sensor_log
+2026-03-30 19:04:31:431 debug:   ✓ night_reflector_status
+2026-03-30 19:04:31:431 debug:   ✓ location_log
+2026-03-30 19:04:31:431 debug:   ✓ alert
+2026-03-30 19:04:31:431 debug: 
+✨ All required tables are present!
+
+2026-03-30 19:04:31:431 info: [admin] Database schema verified
+2026-03-30 19:04:31:431 info: [admin] Server running on port 6969
+2026-03-30 19:04:31:431 info: [admin] Admin routes at http://localhost:6969/api/admin
+2026-03-30 19:04:35:435 info: 03/30/2026, 19:04:35 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:04:36:436 info: 03/30/2026, 19:04:36 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:06:01:61 info: ✓ [admin] PostgreSQL database pool initialized successfully
+2026-03-30 19:06:01:61 info: [admin] Database initialized
+2026-03-30 19:06:01:61 debug: 🔧 Initializing database schema...
+
+2026-03-30 19:06:01:61 debug:   ℹ️  admin_audit_log already exists
+
+2026-03-30 19:06:01:61 debug:   ℹ️  device_health already exists
+
+2026-03-30 19:06:01:61 debug:   ℹ️  device_alerts already exists
+
+2026-03-30 19:06:01:61 debug: 🎯 Schema Verification:
+2026-03-30 19:06:01:61 debug:   ✓ device
+2026-03-30 19:06:01:61 debug:   ✓ user
+2026-03-30 19:06:01:61 debug:   ✓ activity_log
+2026-03-30 19:06:01:61 debug:   ✓ battery_status
+2026-03-30 19:06:01:61 debug:   ✓ admin_audit_log
+2026-03-30 19:06:01:61 debug:   ✓ device_health
+2026-03-30 19:06:01:61 debug:   ✓ device_alerts
+2026-03-30 19:06:01:61 debug:   ✓ sensor_log
+2026-03-30 19:06:01:61 debug:   ✓ night_reflector_status
+2026-03-30 19:06:01:61 debug:   ✓ location_log
+2026-03-30 19:06:01:61 debug:   ✓ alert
+2026-03-30 19:06:01:61 debug: 
+✨ All required tables are present!
+
+2026-03-30 19:06:01:61 info: [admin] Database schema verified
+2026-03-30 19:06:01:61 info: [admin] Server running on port 6969
+2026-03-30 19:06:01:61 info: [admin] Admin routes at http://localhost:6969/api/admin
+2026-03-30 19:06:01:61 info: 03/30/2026, 19:06:01 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:06:02:62 info: 03/30/2026, 19:06:02 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:06:04:64 info: 📍 [admin-transaction] Transaction started
+2026-03-30 19:06:04:64 info: ✓ [admin-transaction] Transaction committed
+2026-03-30 19:06:04:64 info: 03/30/2026, 19:06:04 [INFO]: ✓ [server]: User 8 deleted by admin 1. Restore deadline: Wed Apr 29 2026 19:06:04 GMT+0800 (Singapore Standard Time)
+2026-03-30 19:06:04:64 info: 03/30/2026, 19:06:04 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:06:07:67 info: 03/30/2026, 19:06:07 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:06:07:67 info: 03/30/2026, 19:06:07 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:07:21:721 info: 03/30/2026, 19:07:21 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:07:21:721 info: 03/30/2026, 19:07:21 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:08:17:817 info: 03/30/2026, 19:08:17 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:08:17:817 info: 03/30/2026, 19:08:17 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:08:19:819 info: 📋 [server]: Listed 50 devices
+2026-03-30 19:08:20:820 info: 📋 [server]: Listed 50 devices
+2026-03-30 19:08:24:824 info: 03/30/2026, 19:08:24 [INFO]: 📋 [server]: Listed 1 users
+2026-03-30 19:08:24:824 info: 03/30/2026, 19:08:24 [INFO]: 📋 [server]: Listed 1 users

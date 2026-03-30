@@ -10,6 +10,8 @@ const ArchivedUsersPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [userToDelete, setUserToDelete] = useState<string | null>(null);
+  const [showRestoreModal, setShowRestoreModal] = useState(false);
+  const [userToRestore, setUserToRestore] = useState<string | null>(null);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -32,13 +34,23 @@ const ArchivedUsersPage: React.FC = () => {
   };
 
   const handleRestore = async (userId: string) => {
-    if(!window.confirm('CONFIRM: Restore this user account?')) return;
+    setUserToRestore(userId);
+    setShowRestoreModal(true);
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!userToRestore) return;
+    
     try {
-      await userApi.restoreUser(token!, userId);
+      await userApi.restoreUser(token!, userToRestore);
       setError('User restored successfully');
+      setShowRestoreModal(false);
+      setUserToRestore(null);
       fetchUsers();
     } catch (err: any) {
       setError('Error restoring user');
+      setShowRestoreModal(false);
+      setUserToRestore(null);
     }
   };
 
@@ -90,6 +102,19 @@ const ArchivedUsersPage: React.FC = () => {
           setUserToDelete(null);
         }}
         isDangerous={true}
+      />
+
+      <ConfirmationModal
+        isOpen={showRestoreModal}
+        title="🔄 RESTORE USER ACCOUNT"
+        description="This will restore the user account from the archive. The user will regain access to their account and all associated data. Type the confirmation text below to proceed."
+        requiredInput="I understand. Restore this account."
+        onConfirm={handleConfirmRestore}
+        onCancel={() => {
+          setShowRestoreModal(false);
+          setUserToRestore(null);
+        }}
+        isDangerous={false}
       />
 
       <div style={styles.header}>

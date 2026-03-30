@@ -460,11 +460,6 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
         return res.status(400).json({ message: 'User ID and admin user required' });
     }
 
-    // Prevent deletion of admin users
-    if (userId === '8' || parseInt(userId) === 8) {
-        return res.status(403).json({ message: 'Cannot delete system admin account' });
-    }
-
     try {
         const result = await transaction(async (conn) => {
             const userResult = await conn.query('SELECT * FROM "user" WHERE user_id = $1', [userId]);
@@ -472,6 +467,11 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
 
             if (!user) {
                 throw new Error('User not found');
+            }
+
+            // Prevent deletion of system admin users
+            if (user.is_system_admin === true) {
+                throw new Error('Cannot delete system admin account');
             }
 
             // If already deleted, prevent re-deletion
