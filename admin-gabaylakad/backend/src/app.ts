@@ -13,7 +13,7 @@ const PORT = process.env.PORT || 5001;
 
 // Middleware
 const corsOptions = {
-    origin: process.env.FRONTEND_ORIGIN || 'http://localhost:3001',
+    origin: process.env.CORS_ORIGIN || process.env.FRONTEND_ORIGIN || 'http://localhost:3001',
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
